@@ -9,6 +9,8 @@ edition = "2024"
 # itself, so the app's only credential is its Access sign-in. See README.md.
 
 [dependencies]
+# XIRR (equities::returns), and the items the contract mirrors.
+equities = { path = ".." }
 axum = "0.8"
 bytes = "1.12.2"
 chrono = { version = "0.4.44", features = ["serde"] }
@@ -33,4 +35,3 @@ prost-build = "0.14.6"
 protox = "0.10.0"
 
 [dev-dependencies]
-equities = { path = ".." }
