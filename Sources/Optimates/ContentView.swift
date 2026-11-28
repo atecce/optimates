@@ -1,4 +1,5 @@
 import Charts
+import Equities
 import SwiftUI
 
 struct ContentView: View {
@@ -301,6 +302,12 @@ struct Dashboard: View {
                           range: range.dates(from: Date(timeIntervalSince1970: rangeFrom), to: Date(timeIntervalSince1970: rangeTo)),
                           selected: $selected)
                 }
+                // Market values are in dollars, whatever the statements'
+                // currency.
+                if side == .stocks, let pb = data?["USD"]?[.market(.priceToBook)]?.last?.value,
+                   let roe = data?["USD"]?[.market(.returnOnEquity)]?.last?.value {
+                    ValuationModel(ticker: ticker.uppercased(), priceToBook: pb, roe: roe)
+                }
             }
             .padding()
         }
@@ -544,4 +551,66 @@ func utcDay(_ date: Date) -> String {
     var style = Date.FormatStyle.dateTime.year().month(.abbreviated).day()
     style.timeZone = TimeZone(identifier: "UTC")!
     return date.formatted(style)
+}
+
+/// What price-to-book the company's profitability justifies, against the
+/// market's, with r, g and ω in your hands (VALUATION.md sections 2 and 8).
+/// The models are equities::valuation (Rust), the code the server runs.
+struct ValuationModel: View {
+    let ticker: String
+    /// The market's, and return on equity over the last four quarters.
+    let priceToBook: Double
+    let roe: Double
+
+    /// The cost of equity, book's growth, and how much of the excess over
+    /// r survives each year.
+    @AppStorage("model.r") private var r = 0.09
+    @AppStorage("model.g") private var g = 0.04
+    @AppStorage("model.omega") private var omega = 0.8
+
+    private func percent(_ v: Double) -> String { v.formatted(.percent.precision(.fractionLength(1))) }
+    private func ratio(_ v: Double?) -> String { v.map { $0.formatted(.number.precision(.fractionLength(2))) } ?? "—" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("\(ticker) valuation model").font(.headline)
+            Text("ROE \(percent(roe)), last four quarters; the market prices it at \(ratio(priceToBook))× book.")
+                .font(.callout).foregroundStyle(.secondary)
+            slider("cost of equity r", value: $r, in: 0.02...0.15, step: 0.0025, text: percent(r))
+            slider("book growth g", value: $g, in: -0.02...0.12, step: 0.0025, text: percent(g))
+            slider("persistence ω", value: $omega, in: 0...1, step: 0.01, text: omega.formatted(.number.precision(.fractionLength(2))))
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
+                GridRow {
+                    Text("constant growth, (ROE − g)/(r − g)")
+                    Text(ratio(justifiedPriceToBook(roe: roe, r: r, g: g))).monospacedDigit()
+                }
+                GridRow {
+                    Text("Ohlson at ω, 1 + ω/(1 + r − ω)·(ROE − r)")
+                    Text(ratio(ohlsonPriceToBook(roe: roe, r: r, omega: omega))).monospacedDigit()
+                }
+                GridRow {
+                    Text("the market").bold()
+                    Text(ratio(priceToBook)).bold().monospacedDigit()
+                }
+                GridRow {
+                    Text("the ω the market implies")
+                    Text(impliedPersistence(priceToBook: priceToBook, roe: roe, r: r)
+                        .map { $0.formatted(.number.precision(.fractionLength(2))) } ?? "— (ROE ≤ r, or below book)")
+                        .monospacedDigit()
+                }
+            }
+            .font(.callout)
+            Text("ω near 1: the market prices the excess over r as lasting; near 0, as gone next year. Above 1: as growing.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding()
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func slider(_ label: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double, text: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack { Text(label); Spacer(); Text(text).monospacedDigit() }.font(.callout)
+            Slider(value: value, in: range, step: step)
+        }
+    }
 }

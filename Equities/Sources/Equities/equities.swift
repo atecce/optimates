@@ -1446,6 +1446,30 @@ public func FfiConverterTypePeriodError_lower(_ value: PeriodError) -> RustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionDouble: FfiConverterRustBuffer {
+    typealias SwiftType = Double?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterDouble.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterDouble.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeObservation: FfiConverterRustBuffer {
     typealias SwiftType = [Observation]
 
@@ -1592,6 +1616,51 @@ public func premiumPerYear(rate: Double, base: Double) -> String  {
     )
 })
 }
+/**
+ * The persistence the price implies (VALUATION.md 8): ω = R (m − 1) /
+ * ((ROE − r) + (m − 1)), m the price-to-book: the inverse of
+ * `ohlson_price_to_book`. Meaningful only where ROE > r and m > 1 (a
+ * company earning its keep and priced above book); None otherwise.
+ */
+public func impliedPersistence(priceToBook: Double, roe: Double, r: Double) -> Double?  {
+    return try!  FfiConverterOptionDouble.lift(try! rustCall() {
+    uniffi_equities_fn_func_implied_persistence(
+        FfiConverterDouble.lower(priceToBook),
+        FfiConverterDouble.lower(roe),
+        FfiConverterDouble.lower(r),$0
+    )
+})
+}
+/**
+ * Justified price-to-book with constant ROE and book growing at `g` < `r`
+ * (VALUATION.md 2, the Gordon model in book terms): (ROE − g) / (r − g).
+ * None when `g` ≥ `r`.
+ */
+public func justifiedPriceToBook(roe: Double, r: Double, g: Double) -> Double?  {
+    return try!  FfiConverterOptionDouble.lift(try! rustCall() {
+    uniffi_equities_fn_func_justified_price_to_book(
+        FfiConverterDouble.lower(roe),
+        FfiConverterDouble.lower(r),
+        FfiConverterDouble.lower(g),$0
+    )
+})
+}
+/**
+ * Price-to-book in Ohlson's model with no other information (VALUATION.md
+ * 2): M/B = 1 + ω/(R − ω) · (ROE − r), R = 1 + r, abnormal earnings per unit
+ * of book (last year's book taken as this year's). `omega` is how much of
+ * the excess over r survives each year: 0 gone next year, near 1 lasting.
+ * None when ω ≥ R.
+ */
+public func ohlsonPriceToBook(roe: Double, r: Double, omega: Double) -> Double?  {
+    return try!  FfiConverterOptionDouble.lift(try! rustCall() {
+    uniffi_equities_fn_func_ohlson_price_to_book(
+        FfiConverterDouble.lower(roe),
+        FfiConverterDouble.lower(r),
+        FfiConverterDouble.lower(omega),$0
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -1636,6 +1705,15 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_premium_per_year() != 65505) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_implied_persistence() != 45458) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_justified_price_to_book() != 6791) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_ohlson_price_to_book() != 29937) {
         return InitializationResult.apiChecksumMismatch
     }
 
