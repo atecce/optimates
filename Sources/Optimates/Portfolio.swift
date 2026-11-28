@@ -1,3 +1,4 @@
+import Equities
 import SwiftUI
 
 /// The owner's brokerage accounts (the API's Holdings, from Plaid): each
@@ -159,8 +160,8 @@ func againstMarket(_ excess: Double, rate: Double? = nil, base: Double? = nil) -
 /// The premium in percentage points a year, "+3.1 pts/yr", when both rates are known.
 func premium(_ rate: Double?, _ base: Double?) -> String? {
     guard let rate, let base else { return nil }
-    let points = (rate - base) * 100
-    return (points >= 0 ? "+" : "") + points.formatted(.number.precision(.fractionLength(1))) + " pts/yr"
+    // equities::returns::premium_per_year, the Rust the server runs.
+    return premiumPerYear(rate: rate, base: base)
 }
 
 private func against(_ what: String, _ excess: Double, _ rate: Double?, _ base: Double?) -> String {
