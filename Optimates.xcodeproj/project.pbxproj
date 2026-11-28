@@ -404,8 +404,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/apple/swift-protobuf";
 			requirement = {
-				kind = exactVersion;
-				version = 1.34.1;
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.41.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

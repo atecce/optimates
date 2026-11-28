@@ -15,6 +15,14 @@ lib=${1:-$HOME/equities}
 keep=; [ "$1" = --keep ] && keep=1
 # The directory this script is in.
 cd ${0:A:h} || exit 1
+# A Swift older than 6 (Xcode 15.4) builds the last swift-protobuf it can
+# (Package.swift's OPTIMATES_SWIFT_5_10); the committed pins are the newest,
+# so put them back afterwards.
+if ! swift --version 2>/dev/null | grep -qE "Swift version ([6-9]|[1-9][0-9])\."; then
+  export OPTIMATES_SWIFT_5_10=1
+  resolved=(Package.resolved Optimates.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved)
+  trap 'git checkout -q -- $resolved 2>/dev/null' EXIT
+fi
 
 # libprotoc 3.6.1 is too old for proto3 optional; versions since 3.21 are
 # numbered 21, 22, ...

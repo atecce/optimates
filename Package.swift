@@ -8,15 +8,27 @@
 //
 //     set -a; source ~/.cloudflared/equities-app.env; set +a; swift run Optimates
 
+import Foundation
 import PackageDescription
+
+// swift-protobuf: the newest release, as Xcode Cloud builds it
+// (ci_scripts/ci_post_clone.sh raises it when a newer one is out). A Mac whose
+// Swift is older than 6 (Xcode 15.4, Swift 5.10) can't build those: there,
+// OPTIMATES_SWIFT_5_10=1 (mac.sh and proto.sh set it themselves) builds the
+// last release it can, 1.34.1. The flag is the Mac's; nothing committed
+// depends on it.
+let swift510 = ProcessInfo.processInfo.environment["OPTIMATES_SWIFT_5_10"] != nil
+let protobuf: Package.Dependency = swift510
+    ? .package(url: "https://github.com/apple/swift-protobuf", exact: "1.34.1")
+    : .package(url: "https://github.com/apple/swift-protobuf", from: "1.41.0")
 
 let package = Package(
     name: "Optimates",
     platforms: [.macOS(.v14)],
     dependencies: [
-        // Exact, and the same in Optimates.xcodeproj: proto.sh builds the
-        // code generator from it, so generated code and runtime match.
-        .package(url: "https://github.com/apple/swift-protobuf", exact: "1.34.1"),
+        // The same in Optimates.xcodeproj; proto.sh builds the code generator
+        // from it, so generated code and runtime match.
+        protobuf,
         // atecce/equities' library (the accounting, without the server) as an
         // xcframework released on GitHub: release-library.sh --into . in
         // atecce/equities writes Equities/. The same in Optimates.xcodeproj.

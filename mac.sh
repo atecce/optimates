@@ -4,6 +4,14 @@
 #
 #     ./mac.sh
 cd ${0:A:h} || exit 1
+# A Swift older than 6 (Xcode 15.4) builds the last swift-protobuf it can
+# (Package.swift's OPTIMATES_SWIFT_5_10); the committed pins are the newest,
+# so put them back afterwards.
+if ! swift --version 2>/dev/null | grep -qE "Swift version ([6-9]|[1-9][0-9])\."; then
+  export OPTIMATES_SWIFT_5_10=1
+  resolved=(Package.resolved Optimates.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved)
+  trap 'git checkout -q -- $resolved 2>/dev/null' EXIT
+fi
 swift build -c release || exit 1
 app=.build/Optimates.app
 rm -rf $app && mkdir -p $app/Contents/MacOS
