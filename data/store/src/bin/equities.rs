@@ -98,6 +98,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut db = if postgres && !collect { Some(open_store()?) } else { None };
     let (mut all_items, mut all_market) = (Vec::new(), Vec::new());
     let mut totals = Totals::default();
+    // The 10-year Treasury yield, daily (FRED DGS10): the valuation model's
+    // cost of equity. Without it, no model values.
+    let ten_year = store::sources::fred_series("DGS10").unwrap_or_else(|e| {
+        eprintln!("no DGS10 ({}): market values without the model", e);
+        equities::series::Series::default()
+    });
+
     for equity in tickers {
         let mut items = Vec::new();
         // Tokyo tickers ("7203.T") come from EDINET, the rest from EDGAR.
@@ -150,7 +157,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         // Its closes and splits, if the tiingo cache has the ticker.
         let company_prices = prices.prices(equity.as_str()).ok();
         let market = company_prices.as_deref().map(store::sources::closes_and_splits)
-            .map(|(closes, splits)| equities::valuation::market(equity, &closes, &splits, &valued)).unwrap_or_default();
+            .map(|(closes, splits)| equities::valuation::market(equity, &closes, &splits, &valued, &ten_year)).unwrap_or_default();
         if let Some(last) = market.last() {
             eprintln!("{}: market cap {:.1}B on {}{}{}{}", equity, last.market_cap / 1e9, last.date,
                 last.price_to_book.map(|pb| format!(", price-to-book {:.2}", pb)).unwrap_or_default(),

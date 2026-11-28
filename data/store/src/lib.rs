@@ -35,6 +35,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("010_fred", include_str!("../migrations/010_fred.sql")),
     ("011_listing_currencies", include_str!("../migrations/011_listing_currencies.sql")),
     ("012_portfolio", include_str!("../migrations/012_portfolio.sql")),
+    ("013_market_model", include_str!("../migrations/013_market_model.sql")),
 ];
 
 /// `host=localhost dbname=financials` unless `STORE_URL` says otherwise.
@@ -288,15 +289,19 @@ impl Store {
         }
         let mut buf = Vec::new();
         for ((t, d, c), m) in &rows {
-            writeln!(buf, "{}\t{}\t{}\t{:e}\t{:e}\t{}\t{}\t{}", t, d, c, m.close, m.market_cap,
-                opt(m.price_to_book), opt(m.return_on_equity), opt(m.earnings_yield))?;
+            writeln!(buf, "{}\t{}\t{}\t{:e}\t{:e}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", t, d, c, m.close, m.market_cap,
+                opt(m.price_to_book), opt(m.return_on_equity), opt(m.earnings_yield),
+                opt(m.cost_of_equity), opt(m.persistence), opt(m.fair_price_to_book), opt(m.model_premium))?;
         }
         let mut tx = self.db.transaction()?;
         copy(&mut tx, "CREATE TEMP TABLE tmp_market (LIKE market) ON COMMIT DROP",
-            "COPY tmp_market (ticker, date, currency, close, market_cap, price_to_book, return_on_equity, earnings_yield) FROM STDIN", &buf)?;
+            "COPY tmp_market (ticker, date, currency, close, market_cap, price_to_book, return_on_equity, earnings_yield,
+                              cost_of_equity, persistence, fair_price_to_book, model_premium) FROM STDIN", &buf)?;
         tx.execute("INSERT INTO market SELECT * FROM tmp_market ON CONFLICT (ticker, date, currency) DO UPDATE SET
                     close = EXCLUDED.close, market_cap = EXCLUDED.market_cap, price_to_book = EXCLUDED.price_to_book,
-                    return_on_equity = EXCLUDED.return_on_equity, earnings_yield = EXCLUDED.earnings_yield", &[])?;
+                    return_on_equity = EXCLUDED.return_on_equity, earnings_yield = EXCLUDED.earnings_yield,
+                    cost_of_equity = EXCLUDED.cost_of_equity, persistence = EXCLUDED.persistence,
+                    fair_price_to_book = EXCLUDED.fair_price_to_book, model_premium = EXCLUDED.model_premium", &[])?;
         tx.execute("SELECT refresh_listing(ticker) FROM (SELECT DISTINCT ticker FROM tmp_market) t", &[])?;
         tx.commit()?;
         Ok(rows.len())

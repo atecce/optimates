@@ -38,7 +38,8 @@ use access::Access;
 /// Reported periods `listing_facts` knows.
 const PERIODS: [&str; 5] = ["3m", "6m", "9m", "12m", "pit"];
 /// The `market` table's series.
-const MARKET_FIELDS: [&str; 5] = ["close", "market_cap", "price_to_book", "return_on_equity", "earnings_yield"];
+const MARKET_FIELDS: [&str; 9] = ["close", "market_cap", "price_to_book", "return_on_equity", "earnings_yield",
+    "cost_of_equity", "persistence", "fair_price_to_book", "model_premium"];
 
 struct App {
     store_url: String,
@@ -197,7 +198,8 @@ async fn load_dashboard(db: &Client, ticker: &str, items: &[String], periods: &[
 
     if !fields.is_empty() {
         let rows = db.query(
-            "SELECT date, currency::text, close, market_cap, price_to_book, return_on_equity, earnings_yield
+            "SELECT date, currency::text, close, market_cap, price_to_book, return_on_equity, earnings_yield,
+                    cost_of_equity, persistence, fair_price_to_book, model_premium
              FROM market WHERE ticker = upper($1) ORDER BY date", &[&ticker]).await?;
         for r in rows {
             let (date, currency): (NaiveDate, String) = (r.get(0), r.get(1));
