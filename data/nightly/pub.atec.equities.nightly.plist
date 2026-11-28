@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Morning InfluxDB push of the S&P 500 companies with new filings (run.sh), at 06:00, after
-  the night's EDGAR fetch (edgar/nightly/all.sh), or on wake if the
-  Mac was asleep then. For a checkout elsewhere, substitute its path:
+  Morning: the S&P 500 companies with new filings or new prices into
+  Postgres (run.sh), at 06:00, after the night's EDGAR fetch
+  (edgar/nightly/all.sh) and the day's prices (tiingo/nightly/run.sh), or on
+  wake if the Mac was asleep then. For a checkout elsewhere, substitute its path:
   Install: sed "s|/Users/atec/equities|$LIB|g" pub.atec.equities.nightly.plist > ~/Library/LaunchAgents/pub.atec.equities.nightly.plist &&
            launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/pub.atec.equities.nightly.plist
   Run now: launchctl kickstart gui/$(id -u)/pub.atec.equities.nightly

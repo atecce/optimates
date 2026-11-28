@@ -72,6 +72,14 @@ elif [ ./target/release/store-equities -nt $stamp ]; then
   push=$tickers
 else
   push=$(./target/release/changed $stamp --list $list 2>>$log)
+  # And those whose prices changed (tiingo/nightly/run.sh fetches a long
+  # list's during the day): their market values move with the price.
+  priced=()
+  for t in ${(f)tickers}; do
+    f=tiingo/cache/${${t:l}//./-}.json
+    [ -f $f ] && [ $f -nt $stamp ] && priced+=($t)
+  done
+  push=$(print -l ${(f)push} $priced | grep . | sort -u)
 fi
 echo "=== $name push: $(echo $push | wc -w | tr -d ' ') companies" >> $log
 wait_for_stores || exit 1

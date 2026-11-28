@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The S&P 500's prices into the tiingo cache (tiingo/nightly/run.sh), daily
+  at 14:30 after US markets close, paced to the free plan (about ten hours),
+  so the 4 a.m. run (nightly/run.sh) finds them fresh; or on wake if the Mac
+  was asleep then. For a checkout elsewhere, substitute its path:
+  Install: sed "s|/Users/atec/equities|$LIB|g" pub.atec.tiingo.plist > ~/Library/LaunchAgents/pub.atec.tiingo.plist &&
+           launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/pub.atec.tiingo.plist
+  Run now: launchctl kickstart gui/$(id -u)/pub.atec.tiingo
+  Remove:  launchctl bootout gui/$(id -u)/pub.atec.tiingo && rm ~/Library/LaunchAgents/pub.atec.tiingo.plist
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>pub.atec.tiingo</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/bin/caffeinate</string>
+		<string>-ims</string>
+		<string>/Users/atec/equities/tiingo/nightly/run.sh</string>
+		
+	</array>
+	<key>WorkingDirectory</key>
+	<string>/Users/atec/equities</string>
+	<key>StartCalendarInterval</key>
+	<dict>
+		<key>Hour</key>
+		<integer>14</integer>
+		<key>Minute</key>
+		<integer>30</integer>
+	</dict>
+	<key>StandardOutPath</key>
+	<string>/Users/atec/equities/tiingo/nightly/launchd.log</string>
+	<key>StandardErrorPath</key>
+	<string>/Users/atec/equities/tiingo/nightly/launchd.log</string>
+	<key>SoftResourceLimits</key>
+	<dict>
+		<key>NumberOfFiles</key>
+		<integer>4096</integer>
+	</dict>
+</dict>
+</plist>

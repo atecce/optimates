@@ -15,3 +15,5 @@ log.*
 # The API's log.
 /api.log*
 *.old
+tiingo/nightly/log.*
+tiingo/nightly/launchd.log
