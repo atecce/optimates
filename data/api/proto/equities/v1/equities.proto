@@ -200,6 +200,11 @@ enum Item {
   ITEM_PRINCIPAL_PAYMENTS_ON_PROPERTY_AND_EQUIPMENT_AND_INTANGIBLE_ASSETS = 93;
   ITEM_REPAYMENT_OF_DEBT = 94;
   ITEM_CHANGE_IN_CASH_AND_CASH_EQUIVALENTS = 95;
+  // A bank's two incomes, whose sum is its revenue where it prints no total.
+  ITEM_NET_INTEREST_INCOME = 96;
+  ITEM_NONINTEREST_INCOME = 97;
+  // Net income including minority interests (NetIncome is the parent's).
+  ITEM_PROFIT_LOSS = 98;
 }
 
 message HoldingsRequest {

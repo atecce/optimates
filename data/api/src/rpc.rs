@@ -17,6 +17,8 @@ use axum::routing::post;
 use axum::{Json, Router};
 use chrono::NaiveDate;
 use prost::Message;
+
+use equities::returns::xirr;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
@@ -273,35 +275,6 @@ pub struct Measured {
     pub lots: Vec<(NaiveDate, f64)>,
 }
 
-/// XIRR: the annual rate r at which dated cash flows are worth nothing net,
-///
-///   Σ c_i / (1 + r)^(t_i) = 0,   t_i = (day_i − first day) / 365,
-///
-/// money in negative, money out (or held, at its value) positive. The
-/// money-weighted return of flows at irregular dates (CAPITAL.md, "Rates of
-/// return"). Newton's method from 10%, kept inside a bracket where the sum
-/// changes sign and bisecting when a step would leave it. None when the
-/// flows don't change sign, or no rate in (−99.99%, +1000%) solves them.
-pub fn xirr(flows: &[(NaiveDate, f64)]) -> Option<f64> {
-    let first = flows.iter().map(|f| f.0).min()?;
-    let years: Vec<(f64, f64)> = flows.iter().map(|&(d, c)| ((d - first).num_days() as f64 / 365.0, c)).collect();
-    let npv = |r: f64| years.iter().map(|&(t, c)| c / (1.0 + r).powf(t)).sum::<f64>();
-    let slope = |r: f64| years.iter().map(|&(t, c)| -t * c / (1.0 + r).powf(t + 1.0)).sum::<f64>();
-    let scale: f64 = years.iter().map(|(_, c)| c.abs()).sum();
-    let (mut lo, mut hi) = (-0.9999, 10.0);
-    let (f_lo, f_hi) = (npv(lo), npv(hi));
-    if !(f_lo.is_finite() && f_hi.is_finite()) || f_lo.signum() == f_hi.signum() { return None }
-    let mut r = 0.1_f64.clamp(lo, hi);
-    for _ in 0..200 {
-        let f = npv(r);
-        if f.abs() <= 1e-10 * scale { return Some(r) }
-        if f.signum() == f_lo.signum() { lo = r } else { hi = r }
-        let next = r - f / slope(r);
-        r = if next.is_finite() && next > lo && next < hi { next } else { (lo + hi) / 2.0 };
-        if hi - lo < 1e-12 { return Some(r) }
-    }
-    Some(r)
-}
 
 /// The ratio that turns shares bought on `day` into today's shares: the
 /// product of the splits (day, new shares per old) after that day. A buy on
@@ -692,21 +665,6 @@ mod tests {
         assert!((r - 0.04).abs() < 1e-9);
     }
 
-    #[test]
-    fn xirr_solves_known_rates() {
-        let d = |y, m, day| NaiveDate::from_ymd_opt(y, m, day).unwrap();
-        let close = |a: Option<f64>, b: f64| a.is_some_and(|a| (a - b).abs() < 1e-6);
-        // $100 in, $110 out a year (365 days) later: 10%.
-        assert!(close(xirr(&[(d(2025, 1, 1), -100.0), (d(2026, 1, 1), 110.0)]), 0.10));
-        // $100 in twice, a year apart, $231 out a year after the second:
-        // 100 x 1.1^2 + 100 x 1.1 = 231, so 10%.
-        assert!(close(xirr(&[(d(2023, 1, 1), -100.0), (d(2024, 1, 1), -100.0), (d(2024, 12, 31), 231.0)]), 0.10));
-        // A loss: $100 in, $80 out a year later: -20%.
-        assert!(close(xirr(&[(d(2025, 1, 1), -100.0), (d(2026, 1, 1), 80.0)]), -0.20));
-        // No sign change: no rate.
-        assert_eq!(xirr(&[(d(2025, 1, 1), -100.0), (d(2026, 1, 1), -10.0)]), None);
-        assert_eq!(xirr(&[]), None);
-    }
 
     #[test]
     fn dividends_since_the_oldest_held_buy() {
