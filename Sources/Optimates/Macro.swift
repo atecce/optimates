@@ -1,42 +1,28 @@
+import Equities
 import Foundation
 import SwiftUI
 
 // What the macro panels compute from FRED's series: inflation over a year,
 // the output gap, the Taylor rule. The API serves the series as published;
-// the arithmetic is here, with its tests.
-
-private let utcCalendar: Calendar = {
-    var c = Calendar(identifier: .gregorian)
-    c.timeZone = TimeZone(identifier: "UTC")!
-    return c
-}()
+// the arithmetic is equities::measures (Rust, atecce/equities), the code the
+// server runs, through the Equities package; the tests here pin it.
 
 /// Percent change over twelve months, for an index (CPI, PCE): each point
 /// against the one a year before it, where there is one.
 func yearOverYear(_ points: [Point]) -> [Point] {
-    let byDate = Dictionary(points.map { ($0.time, $0.value) }, uniquingKeysWith: { a, _ in a })
-    return points.compactMap { p in
-        guard let earlier = utcCalendar.date(byAdding: .year, value: -1, to: p.time),
-              let before = byDate[earlier], before != 0 else { return nil }
-        return Point(time: p.time, value: 100 * (p.value / before - 1))
-    }
+    Equities.yearOverYear(points: points.observations).points
 }
 
 /// `actual` against `potential`, in percent of potential, where both have
 /// the date: the output gap, from real GDP and CBO's potential.
 func percentGap(_ actual: [Point], _ potential: [Point]) -> [Point] {
-    let byDate = Dictionary(potential.map { ($0.time, $0.value) }, uniquingKeysWith: { a, _ in a })
-    return actual.compactMap { p in
-        guard let pot = byDate[p.time], pot != 0 else { return nil }
-        return Point(time: p.time, value: 100 * (p.value / pot - 1))
-    }
+    Equities.percentGap(actual: actual.observations, potential: potential.observations).points
 }
 
 /// `a - b` at `a`'s dates, `b` read as of each (its last value on or
 /// before): unemployment against its natural rate.
 func difference(_ a: [Point], _ b: [Point]) -> [Point] {
-    let other = Series(name: "", points: b)
-    return a.compactMap { p in other.value(at: p.time).map { Point(time: p.time, value: p.value - $0) } }
+    Equities.difference(a: a.observations, b: b.observations).points
 }
 
 /// Taylor's rule (1993): i = r* + π + ½(π − π*) + ½·gap, at the inflation
@@ -48,11 +34,15 @@ func taylorRule(inflation: [Point], gap: [Point], rStar: Double, target: Double 
 /// The same with r* changing over time (the New York Fed's estimates, read
 /// as of each date): Taylor's rule as the Fed's own staff would write it now.
 func taylorRule(inflation: [Point], gap: [Point], rStar: [Point], target: Double = 2) -> [Point] {
-    let g = Series(name: "", points: gap), r = Series(name: "", points: rStar)
-    return inflation.compactMap { p in
-        guard let gap = g.value(at: p.time), let rStar = r.value(at: p.time) else { return nil }
-        return Point(time: p.time, value: rStar + p.value + 0.5 * (p.value - target) + 0.5 * gap)
-    }
+    Equities.taylorRule(inflation: inflation.observations, gap: gap.observations, rStar: rStar.observations, target: target).points
+}
+
+// The app's points and equities' observations: the same (a time, a value).
+extension Array where Element == Point {
+    var observations: [Observation] { map { Observation(time: $0.time.timeIntervalSince1970, value: $0.value) } }
+}
+extension Array where Element == Observation {
+    var points: [Point] { map { Point(time: Date(timeIntervalSince1970: $0.time), value: $0.value) } }
 }
 
 /// A chart of a FRED screen: its title, its lines, how its axis reads.

@@ -1,35 +1,29 @@
+import Equities
 import Foundation
 import SwiftUI
 
 // Real estate and the mortgage market, from FRED (fred/realestate.txt in
-// lib): what a house costs, what it costs to borrow for one, what it would
-// rent for, how much is built and sold, and how the debt is doing.
+// atecce/equities): what a house costs, what it costs to borrow for one, what
+// it would rent for, how much is built and sold, and how the debt is doing.
+// The arithmetic is equities::measures (Rust), as in Macro.swift.
 
 /// `a / b` at `a`'s dates (`b` read as of each), scaled to 100 at the first:
 /// price to rent, from a house price index and a rent index.
 func ratioIndex(_ a: [Point], _ b: [Point]) -> [Point] {
-    let other = Series(name: "", points: b)
-    let ratios = a.compactMap { p in other.value(at: p.time).flatMap { $0 == 0 ? nil : Point(time: p.time, value: p.value / $0) } }
-    guard let first = ratios.first?.value, first != 0 else { return [] }
-    return ratios.map { Point(time: $0.time, value: 100 * $0.value / first) }
+    Equities.ratioIndex(a: a.observations, b: b.observations).points
 }
 
 /// The monthly payment on a fixed-rate loan: `principal` at `annualRate`
 /// percent, over `months`.
 func monthlyPayment(principal: Double, annualRate: Double, months: Int = 360) -> Double {
-    let i = annualRate / 100 / 12
-    guard i > 0 else { return principal / Double(months) }
-    return principal * i / (1 - pow(1 + i, -Double(months)))
+    Equities.monthlyPayment(principal: principal, annualRate: annualRate, months: UInt32(months))
 }
 
 /// The monthly payment on the median house sold (`prices`, quarterly),
 /// borrowing all but `down` of it for 30 years at the mortgage rate of the
 /// day (`rates`, read as of each).
 func medianPayment(prices: [Point], rates: [Point], down: Double = 0.2) -> [Point] {
-    let r = Series(name: "", points: rates)
-    return prices.compactMap { p in
-        r.value(at: p.time).map { Point(time: p.time, value: monthlyPayment(principal: p.value * (1 - down), annualRate: $0)) }
-    }
+    Equities.medianPayment(prices: prices.observations, rates: rates.observations, down: down).points
 }
 
 struct RealEstateView: View {
@@ -97,12 +91,11 @@ struct RealEstateView: View {
 
 /// Each value times `by` (millions to trillions: 1e-6).
 func scaled(_ points: [Point], by: Double) -> [Point] {
-    points.map { Point(time: $0.time, value: $0.value * by) }
+    Equities.scaled(points: points.observations, by: by).points
 }
 
 /// `a` as a percent of `b`, at `a`'s dates where `b` has a value; `scale`
 /// first puts `a` in `b`'s units (millions over billions: 1e-3).
 func percentOf(_ a: [Point], _ b: [Point], scale: Double = 1) -> [Point] {
-    let other = Series(name: "", points: b)
-    return a.compactMap { p in other.value(at: p.time).flatMap { $0 > 0 ? Point(time: p.time, value: p.value * scale / $0 * 100) : nil } }
+    Equities.percentOf(a: a.observations, b: b.observations, scale: scale).points
 }

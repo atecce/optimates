@@ -419,6 +419,22 @@ fileprivate final class UniffiHandleMap<T>: @unchecked Sendable {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
+    typealias FfiType = UInt32
+    typealias SwiftType = UInt32
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt32 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterDouble: FfiConverterPrimitive {
     typealias FfiType = Double
     typealias SwiftType = Double
@@ -471,6 +487,63 @@ fileprivate struct FfiConverterString: FfiConverter {
         writeInt(&buf, len)
         writeBytes(&buf, value.utf8)
     }
+}
+
+
+/**
+ * One point of a series: `time` in seconds since 1970 UTC.
+ */
+public struct Observation: Equatable, Hashable {
+    public var time: Double
+    public var value: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(time: Double, value: Double) {
+        self.time = time
+        self.value = value
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Observation: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeObservation: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Observation {
+        return
+            try Observation(
+                time: FfiConverterDouble.read(from: &buf), 
+                value: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Observation, into buf: inout [UInt8]) {
+        FfiConverterDouble.write(value.time, into: &buf)
+        FfiConverterDouble.write(value.value, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeObservation_lift(_ buf: RustBuffer) throws -> Observation {
+    return try FfiConverterTypeObservation.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeObservation_lower(_ value: Observation) -> RustBuffer {
+    return FfiConverterTypeObservation.lower(value)
 }
 
 // Note that we don't yet support `indirect` for enums.
@@ -1369,6 +1442,143 @@ public func FfiConverterTypePeriodError_lift(_ buf: RustBuffer) throws -> Period
 public func FfiConverterTypePeriodError_lower(_ value: PeriodError) -> RustBuffer {
     return FfiConverterTypePeriodError.lower(value)
 }
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeObservation: FfiConverterRustBuffer {
+    typealias SwiftType = [Observation]
+
+    public static func write(_ value: [Observation], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeObservation.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Observation] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Observation]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeObservation.read(from: &buf))
+        }
+        return seq
+    }
+}
+/**
+ * `a - b` at `a`'s times, `b` as of each: unemployment against its natural
+ * rate, the 30-year mortgage over the 10-year Treasury.
+ */
+public func difference(a: [Observation], b: [Observation]) -> [Observation]  {
+    return try!  FfiConverterSequenceTypeObservation.lift(try! rustCall() {
+    uniffi_equities_fn_func_difference(
+        FfiConverterSequenceTypeObservation.lower(a),
+        FfiConverterSequenceTypeObservation.lower(b),$0
+    )
+})
+}
+/**
+ * The monthly payment on the median house sold (`prices`), borrowing all
+ * but `down` of it for 30 years at the mortgage rate as of each (`rates`).
+ */
+public func medianPayment(prices: [Observation], rates: [Observation], down: Double) -> [Observation]  {
+    return try!  FfiConverterSequenceTypeObservation.lift(try! rustCall() {
+    uniffi_equities_fn_func_median_payment(
+        FfiConverterSequenceTypeObservation.lower(prices),
+        FfiConverterSequenceTypeObservation.lower(rates),
+        FfiConverterDouble.lower(down),$0
+    )
+})
+}
+/**
+ * The monthly payment on a fixed-rate loan: `principal` at `annual_rate`
+ * percent, over `months`.
+ */
+public func monthlyPayment(principal: Double, annualRate: Double, months: UInt32) -> Double  {
+    return try!  FfiConverterDouble.lift(try! rustCall() {
+    uniffi_equities_fn_func_monthly_payment(
+        FfiConverterDouble.lower(principal),
+        FfiConverterDouble.lower(annualRate),
+        FfiConverterUInt32.lower(months),$0
+    )
+})
+}
+/**
+ * `actual` against `potential`, in percent of potential, where both have
+ * the time: the output gap, from real GDP and CBO's potential.
+ */
+public func percentGap(actual: [Observation], potential: [Observation]) -> [Observation]  {
+    return try!  FfiConverterSequenceTypeObservation.lift(try! rustCall() {
+    uniffi_equities_fn_func_percent_gap(
+        FfiConverterSequenceTypeObservation.lower(actual),
+        FfiConverterSequenceTypeObservation.lower(potential),$0
+    )
+})
+}
+/**
+ * `a` as a percent of `b` (as of each of `a`'s times), `scale` first
+ * putting `a` in `b`'s units (millions over billions: 1e-3).
+ */
+public func percentOf(a: [Observation], b: [Observation], scale: Double) -> [Observation]  {
+    return try!  FfiConverterSequenceTypeObservation.lift(try! rustCall() {
+    uniffi_equities_fn_func_percent_of(
+        FfiConverterSequenceTypeObservation.lower(a),
+        FfiConverterSequenceTypeObservation.lower(b),
+        FfiConverterDouble.lower(scale),$0
+    )
+})
+}
+/**
+ * `a / b` at `a`'s times (`b` as of each), scaled to 100 at the first:
+ * price to rent, from a house price index and a rent index.
+ */
+public func ratioIndex(a: [Observation], b: [Observation]) -> [Observation]  {
+    return try!  FfiConverterSequenceTypeObservation.lift(try! rustCall() {
+    uniffi_equities_fn_func_ratio_index(
+        FfiConverterSequenceTypeObservation.lower(a),
+        FfiConverterSequenceTypeObservation.lower(b),$0
+    )
+})
+}
+/**
+ * Each value times `by` (millions to trillions: 1e-6).
+ */
+public func scaled(points: [Observation], by: Double) -> [Observation]  {
+    return try!  FfiConverterSequenceTypeObservation.lift(try! rustCall() {
+    uniffi_equities_fn_func_scaled(
+        FfiConverterSequenceTypeObservation.lower(points),
+        FfiConverterDouble.lower(by),$0
+    )
+})
+}
+/**
+ * Taylor's rule (1993): i = r* + π + ½(π − π*) + ½·gap, at the inflation
+ * series' times, the gap and r* as of each (r* constant, Taylor's 2, or the
+ * New York Fed's estimates over time); `target` is π*.
+ */
+public func taylorRule(inflation: [Observation], gap: [Observation], rStar: [Observation], target: Double) -> [Observation]  {
+    return try!  FfiConverterSequenceTypeObservation.lift(try! rustCall() {
+    uniffi_equities_fn_func_taylor_rule(
+        FfiConverterSequenceTypeObservation.lower(inflation),
+        FfiConverterSequenceTypeObservation.lower(gap),
+        FfiConverterSequenceTypeObservation.lower(rStar),
+        FfiConverterDouble.lower(target),$0
+    )
+})
+}
+/**
+ * Percent change over twelve months, for an index (CPI, PCE): each point
+ * against the one exactly a year before it, where there is one.
+ */
+public func yearOverYear(points: [Observation]) -> [Observation]  {
+    return try!  FfiConverterSequenceTypeObservation.lift(try! rustCall() {
+    uniffi_equities_fn_func_year_over_year(
+        FfiConverterSequenceTypeObservation.lower(points),$0
+    )
+})
+}
 /**
  * A rate's premium over a base, in percentage points a year, signed and to
  * a tenth: "+3.3 pts/yr", "-2.5 pts/yr". Rates are fractions (0.075).
@@ -1397,6 +1607,33 @@ private let initializationResult: InitializationResult = {
     let scaffolding_contract_version = ffi_equities_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
+    }
+    if (uniffi_equities_checksum_func_difference() != 64788) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_median_payment() != 6299) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_monthly_payment() != 33525) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_percent_gap() != 41484) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_percent_of() != 33030) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_ratio_index() != 32901) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_scaled() != 43868) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_taylor_rule() != 34084) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_year_over_year() != 51134) {
+        return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_premium_per_year() != 65505) {
         return InitializationResult.apiChecksumMismatch
