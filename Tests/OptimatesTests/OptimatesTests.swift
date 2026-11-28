@@ -14,6 +14,13 @@ final class ContractTests: XCTestCase {
     // JPY, 1970-01-01: -2 and 1970-01-02: 0.25
     static let goldenResponse = "0a1a0a04081610051a03555344220d08bfa0011100008079efd37542 0a1f10021a034a505922091100000000000000c0220b080111000000000000d03f"
 
+    /// Midnight UTC is its own day, wherever the phone is.
+    func testUTCDay() {
+        let d = Date(timeIntervalSince1970: 20_454 * 86_400)   // 2026-01-01
+        XCTAssertTrue(utcDay(d).contains("2026") && utcDay(d).contains("1"), utcDay(d))
+        XCTAssertFalse(utcDay(d).contains("2025"))
+    }
+
     /// Debt in millions over GDP in billions, as a percent (invented).
     func testPercentOfScalesUnits() {
         let t = Date(timeIntervalSince1970: 0)

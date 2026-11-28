@@ -512,7 +512,7 @@ private struct Readout: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(date.formatted(.dateTime.year().month(.abbreviated).day()))
+            Text(utcDay(date))
                 .font(.caption.bold())
                 .foregroundStyle(Color.primary)
             ForEach(values, id: \.name) { v in
@@ -535,4 +535,13 @@ private struct Readout: View {
                 .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
         }
     }
+}
+
+/// A data point's day, "Jan 5, 2026". Points are dated midnight UTC (the
+/// API's epoch days), which in the Americas is the evening before: shown
+/// in the phone's time zone, every date read a day early.
+func utcDay(_ date: Date) -> String {
+    var style = Date.FormatStyle.dateTime.year().month(.abbreviated).day()
+    style.timeZone = TimeZone(identifier: "UTC")!
+    return date.formatted(style)
 }

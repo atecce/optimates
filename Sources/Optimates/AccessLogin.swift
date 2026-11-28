@@ -66,6 +66,8 @@ private typealias Representable = UIViewRepresentable
 private typealias Representable = NSViewRepresentable
 #endif
 
+/// On the main actor, as WebKit's views and delegates are.
+@MainActor
 private struct AccessWebView: Representable {
     let url: URL
     let onToken: (String) -> Void
@@ -90,6 +92,7 @@ private struct AccessWebView: Representable {
     func updateNSView(_ view: WKWebView, context: Context) {}
     #endif
 
+    @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate {
         let host: String?
         let onToken: (String) -> Void
@@ -102,14 +105,25 @@ private struct AccessWebView: Representable {
 
         /// After each page: has Access set the session cookie on the server's
         /// own domain (not the team's login domain)?
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        /// WebKit calls it on the main thread; newer SDKs say so, older ones
+        /// don't, so it is nonisolated and assumes the main actor.
+        nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            MainActor.assumeIsolated { self.check(webView) }
+        }
+
+        private func check(_ webView: WKWebView) {
+            // WebKit calls this back on the main thread too.
             webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
-                guard !self.done, let host = self.host,
-                      let cookie = cookies.first(where: { $0.name == "CF_Authorization" && host.hasSuffix($0.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))) })
-                else { return }
-                self.done = true
-                DispatchQueue.main.async { self.onToken(cookie.value) }
+                MainActor.assumeIsolated { self.found(cookies) }
             }
+        }
+
+        private func found(_ cookies: [HTTPCookie]) {
+            guard !done, let host,
+                  let cookie = cookies.first(where: { $0.name == "CF_Authorization" && host.hasSuffix($0.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))) })
+            else { return }
+            done = true
+            onToken(cookie.value)
         }
     }
 }
