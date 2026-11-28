@@ -1,6 +1,6 @@
 # Optimates
 
-The equities dashboards of [atecce/lib](https://github.com/atecce/lib) as
+The equities dashboards of [atecce/equities](https://github.com/atecce/equities) as
 an app, for iPhone and Mac: a company's stocks and flows, read from lib's
 equities API (`equities/api`, at `api.atec.pub`).
 

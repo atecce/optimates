@@ -15,7 +15,7 @@ struct Series: Identifiable {
 }
 
 /// What a chart line draws: the API's own terms (Generated/equities.pb.swift,
-/// from lib's equities.proto), so the compiler checks every line against it.
+/// from atecce/equities' equities.proto), so the compiler checks every line against it.
 enum Source: Hashable {
     /// A reported item for a period.
     case reported(Equities_V1_Item, Equities_V1_Period)
