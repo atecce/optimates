@@ -32,6 +32,10 @@ tiingo = { path = "tiingo", default-features = false, optional = true }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "signal", "process"], optional = true }
 tokio-postgres = { version = "0.7", features = ["with-chrono-0_4"], optional = true }
 
+# A static library too, for the apps (release-library.sh: an xcframework).
+[lib]
+crate-type = ["lib", "staticlib"]
+
 [[bin]]
 name = "equities"
 path = "src/main.rs"
