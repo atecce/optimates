@@ -9,6 +9,9 @@
 # match. The Mac's builds are the smoke tests; the workflow's test action
 # runs the tests against this build before it ships.
 #
+# Likewise the equities library: the newest release of atecce/equities
+# replaces the committed Equities/ package.
+#
 # OPTIMATES_PINNED=1 in the workflow's environment builds the pins as
 # committed instead.
 
