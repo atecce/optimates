@@ -105,6 +105,15 @@ enum Equities_V1_MarketField: SwiftProtobuf.Enum, Swift.CaseIterable {
 
   /// Over the last four quarters.
   case earningsYield // = 5
+
+  /// The valuation model (VALUATION.md 2): the cost of equity (the 10-year
+  /// Treasury yield plus the equity premium), the persistence of the excess
+  /// return estimated from the annual reports filed by then, the price-to-book
+  /// Ohlson's model gives, and the market's over it, less 1.
+  case costOfEquity // = 6
+  case persistence // = 7
+  case fairPriceToBook // = 8
+  case modelPremium // = 9
   case UNRECOGNIZED(Int)
 
   init() {
@@ -119,6 +128,10 @@ enum Equities_V1_MarketField: SwiftProtobuf.Enum, Swift.CaseIterable {
     case 3: self = .priceToBook
     case 4: self = .returnOnEquity
     case 5: self = .earningsYield
+    case 6: self = .costOfEquity
+    case 7: self = .persistence
+    case 8: self = .fairPriceToBook
+    case 9: self = .modelPremium
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -131,6 +144,10 @@ enum Equities_V1_MarketField: SwiftProtobuf.Enum, Swift.CaseIterable {
     case .priceToBook: return 3
     case .returnOnEquity: return 4
     case .earningsYield: return 5
+    case .costOfEquity: return 6
+    case .persistence: return 7
+    case .fairPriceToBook: return 8
+    case .modelPremium: return 9
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -143,6 +160,10 @@ enum Equities_V1_MarketField: SwiftProtobuf.Enum, Swift.CaseIterable {
     .priceToBook,
     .returnOnEquity,
     .earningsYield,
+    .costOfEquity,
+    .persistence,
+    .fairPriceToBook,
+    .modelPremium,
   ]
 
 }
@@ -1173,7 +1194,7 @@ extension Equities_V1_Period: SwiftProtobuf._ProtoNameProviding {
 }
 
 extension Equities_V1_MarketField: SwiftProtobuf._ProtoNameProviding {
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MARKET_FIELD_UNSPECIFIED\0\u{1}MARKET_FIELD_CLOSE\0\u{1}MARKET_FIELD_MARKET_CAP\0\u{1}MARKET_FIELD_PRICE_TO_BOOK\0\u{1}MARKET_FIELD_RETURN_ON_EQUITY\0\u{1}MARKET_FIELD_EARNINGS_YIELD\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MARKET_FIELD_UNSPECIFIED\0\u{1}MARKET_FIELD_CLOSE\0\u{1}MARKET_FIELD_MARKET_CAP\0\u{1}MARKET_FIELD_PRICE_TO_BOOK\0\u{1}MARKET_FIELD_RETURN_ON_EQUITY\0\u{1}MARKET_FIELD_EARNINGS_YIELD\0\u{1}MARKET_FIELD_COST_OF_EQUITY\0\u{1}MARKET_FIELD_PERSISTENCE\0\u{1}MARKET_FIELD_FAIR_PRICE_TO_BOOK\0\u{1}MARKET_FIELD_MODEL_PREMIUM\0")
 }
 
 extension Equities_V1_Item: SwiftProtobuf._ProtoNameProviding {

@@ -98,6 +98,14 @@ enum MarketField {
   MARKET_FIELD_RETURN_ON_EQUITY = 4;
   // Over the last four quarters.
   MARKET_FIELD_EARNINGS_YIELD = 5;
+  // The valuation model (VALUATION.md 2): the cost of equity (the 10-year
+  // Treasury yield plus the equity premium), the persistence of the excess
+  // return estimated from the annual reports filed by then, the price-to-book
+  // Ohlson's model gives, and the market's over it, less 1.
+  MARKET_FIELD_COST_OF_EQUITY = 6;
+  MARKET_FIELD_PERSISTENCE = 7;
+  MARKET_FIELD_FAIR_PRICE_TO_BOOK = 8;
+  MARKET_FIELD_MODEL_PREMIUM = 9;
 }
 
 // A line of a financial statement: equities::Item (src/item.rs),

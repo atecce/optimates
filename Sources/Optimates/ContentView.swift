@@ -221,9 +221,20 @@ struct Dashboard: View {
             ("market cap", .market(.marketCap)),
             ("book value", pit(.stockholdersEquity)),
         ], log: true),
-        PanelSpec(title: "price-to-book", lines: [
-            ("price-to-book", .market(.priceToBook)),
+        // The valuation model (atecce/equities VALUATION.md 2), each day from
+        // what was known that day: Ohlson's price-to-book at the estimated r
+        // and ω, against the market's.
+        PanelSpec(title: "price-to-book: the market's and the model's", lines: [
+            ("the market's", .market(.priceToBook)),
+            ("the model's (Ohlson, estimated r and ω)", .market(.fairPriceToBook)),
         ], format: .ratio),
+        PanelSpec(title: "the market over the model", lines: [
+            ("premium over the model's price", .market(.modelPremium)),
+        ], format: .percent),
+        PanelSpec(title: "the model's estimates: r, and ω (the excess return surviving a year)", lines: [
+            ("cost of equity r (10-year + 4%)", .market(.costOfEquity)),
+            ("persistence ω", .market(.persistence)),
+        ], format: .percent),
     ]}
 
     private var flows: [PanelSpec] {[
@@ -306,7 +317,9 @@ struct Dashboard: View {
                 // currency.
                 if side == .stocks, let pb = data?["USD"]?[.market(.priceToBook)]?.last?.value,
                    let roe = data?["USD"]?[.market(.returnOnEquity)]?.last?.value {
-                    ValuationModel(ticker: ticker.uppercased(), priceToBook: pb, roe: roe)
+                    ValuationModel(ticker: ticker.uppercased(), priceToBook: pb, roe: roe,
+                                   estimatedR: data?["USD"]?[.market(.costOfEquity)]?.last?.value,
+                                   estimatedOmega: data?["USD"]?[.market(.persistence)]?.last?.value)
                 }
             }
             .padding()
@@ -561,6 +574,10 @@ struct ValuationModel: View {
     /// The market's, and return on equity over the last four quarters.
     let priceToBook: Double
     let roe: Double
+    /// The model's estimates today (the server's, from the data), if it has
+    /// them: the calculator can start from them.
+    var estimatedR: Double? = nil
+    var estimatedOmega: Double? = nil
 
     /// The cost of equity, book's growth, and how much of the excess over
     /// r survives each year.
@@ -576,6 +593,15 @@ struct ValuationModel: View {
             Text("\(ticker) valuation model").font(.headline)
             Text("ROE \(percent(roe)), last four quarters; the market prices it at \(ratio(priceToBook))× book.")
                 .font(.callout).foregroundStyle(.secondary)
+            if let er = estimatedR, let ew = estimatedOmega {
+                HStack {
+                    Text("Estimated from its reports: r \(percent(er)), ω \(ew.formatted(.number.precision(.fractionLength(2))))")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Start from these") { r = er; omega = ew }
+                        .font(.callout)
+                }
+            }
             slider("cost of equity r", value: $r, in: 0.02...0.15, step: 0.0025, text: percent(r))
             slider("book growth g", value: $g, in: -0.02...0.12, step: 0.0025, text: percent(g))
             slider("persistence ω", value: $omega, in: 0...1, step: 0.01, text: omega.formatted(.number.precision(.fractionLength(2))))
