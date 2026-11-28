@@ -19,8 +19,26 @@ set -e
 cd ${0:A:h}/..
 
 if [ -n "$OPTIMATES_PINNED" ]; then
-  echo "OPTIMATES_PINNED: building swift-protobuf as pinned"
+  echo "OPTIMATES_PINNED: building swift-protobuf and Equities as pinned"
   exit 0
+fi
+
+# The equities library (Rust, atecce/equities): the newest release's Swift
+# package, Equities.zip (Package.swift pointing at that release's
+# xcframework, and the bindings built with it), in place of the committed
+# one. A release without it, or no network: as committed.
+tag=$(curl -fsSL https://api.github.com/repos/atecce/equities/releases/latest \
+  | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1) || true
+committed=$(sed -n 's/.*release-library.sh in atecce\/equities, \([^ ]*\) .*/\1/p' Equities/Package.swift)
+echo "Equities: committed $committed, newest release ${tag:-none}"
+if [ -n "$tag" ] && [ "$tag" != "$committed" ]; then
+  tmp=$(mktemp -d)
+  if curl -fsSL -o $tmp/Equities.zip https://github.com/atecce/equities/releases/download/$tag/Equities.zip; then
+    unzip -q $tmp/Equities.zip -d $tmp && rm -rf Equities && mv $tmp/Equities Equities
+    echo "Equities: now $tag"
+  else
+    echo "Equities: $tag has no Equities.zip; building as committed"
+  fi
 fi
 
 pinned=$(sed -n 's/.*swift-protobuf", exact: "\([0-9.]*\)".*/\1/p' Package.swift)
