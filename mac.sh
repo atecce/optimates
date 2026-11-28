@@ -29,5 +29,15 @@ cat > $app/Contents/Info.plist <<'PLIST'
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
+# Signed with the Apple Development certificate of the project's team, so
+# macOS knows it as the same app across rebuilds: a keychain item's "Always
+# Allow" (the Access sign-in) then holds. Without one, ad hoc.
+team=$(grep -m1 -o 'DEVELOPMENT_TEAM = [A-Z0-9]*' Optimates.xcodeproj/project.pbxproj | awk '{print $3}')
+identity=-
+for name in ${(f)"$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development: .*\)"/\1/p')"}; do
+  security find-certificate -c "$name" -p 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | grep -q "OU *= *$team" && { identity=$name; break }
+done
+codesign --force --sign "$identity" $app 2>/dev/null || codesign --force --sign - $app
+echo "signed: ${identity/#-/ad hoc}"
 pkill -x Optimates
 open $app
