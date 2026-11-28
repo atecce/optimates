@@ -2,8 +2,8 @@
 # Push dashboards to Grafana, replacing each by its uid (so links and
 # bookmarks keep working).
 #
-#     equities/grafana/push.sh             every *.json beside this script
-#     equities/grafana/push.sh auto.json   just these
+#     grafana/push.sh             every *.json beside this script
+#     grafana/push.sh auto.json   just these
 #
 # Needs a service account token with the Editor role in GRAFANA_TOKEN
 # (Administration > Users and access > Service accounts). GRAFANA_URL

@@ -1,10 +1,10 @@
-# equities-api
+# The API: equities, run (src/main.rs)
 
 What the Optimates app ([atecce/optimates](https://github.com/atecce/optimates))
 reads, from Postgres, as `https://api.atec.pub`.
 
 ```
-phone ──► Cloudflare Access ──► tunnel ──► equities-api (127.0.0.1:8787) ──► Postgres
+phone ──► Cloudflare Access ──► tunnel ──► equities (127.0.0.1:8787) ──► Postgres
           email + one-time code              checks Access's signed
           (the 家人 (jiārén) policy)          assertion; holds the
                                              database credentials
@@ -60,11 +60,11 @@ value}]}`; market fields have period `market`. A whole dashboard takes
 ## Running it
 
 ```sh
-cargo build --release -p equities-api
+cargo build --release -p equities
 # local development, nothing checked:
-./target/release/equities-api --no-access
+./target/release/equities --no-access
 # as deployed (pub.atec.equities-api.plist keeps it running):
-ACCESS_TEAM=steep-snow-0aca ACCESS_AUD=<the Access app's AUD> ./target/release/equities-api
+ACCESS_TEAM=steep-snow-0aca ACCESS_AUD=<the Access app's AUD> ./target/release/equities
 ```
 
 `STORE_URL` names another database (default `host=localhost dbname=financials`).

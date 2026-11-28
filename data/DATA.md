@@ -1,9 +1,9 @@
 # Data: where it lives, and where it's going
 
 The plan for storing and analysing the financials, as decided on 2026-11-22.
-Details elsewhere: the relational model in `equities/store/README.md` (on branch
+Details elsewhere: the relational model in `store/README.md` (on branch
 `store` until merged), statistics and backtests in
-`equities/FORECASTING.md`, valuation in `equities/VALUATION.md`.
+`FORECASTING.md`, valuation in `VALUATION.md`.
 
 ## Layers
 

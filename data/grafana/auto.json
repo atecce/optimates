@@ -4,7 +4,7 @@
   "schemaVersion": 39,
   "version": 1,
   "editable": true,
-  "description": "Car makers side by side: dollars on the left axis; yen (dashed) and euros (dotted) on the right. Companies follow equities/auto/all.txt.",
+  "description": "Car makers side by side: dollars on the left axis; yen (dashed) and euros (dotted) on the right. Companies follow auto/all.txt.",
   "timezone": "utc",
   "graphTooltip": 1,
   "time": {

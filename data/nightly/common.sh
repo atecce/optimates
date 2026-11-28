@@ -1,5 +1,5 @@
 # Sourced by the nightly jobs (edgar/nightly/all.sh, edinet/nightly/all.sh,
-# equities/nightly/run.sh). launchd has no dependencies between jobs, as
+# nightly/run.sh). launchd has no dependencies between jobs, as
 # systemd's Requires=/After= would give, so each job waits for what it needs
 # itself, and records a successful run for nightly/catchup.sh (systemd's
 # Persistent=true: runs missed while the Mac was off are made up at login).

@@ -6,6 +6,8 @@
 use prost::Message;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Only the server (src/main.rs, the `server` feature) speaks protobuf.
+    if std::env::var_os("CARGO_FEATURE_SERVER").is_none() { return Ok(()) }
     let proto = "proto/equities/v1/equities.proto";
     println!("cargo:rerun-if-changed={}", proto);
     let descriptors = protox::compile([proto], ["proto"])?;

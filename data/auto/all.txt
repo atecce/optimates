@@ -1,5 +1,5 @@
 # Car makers, chosen one by one for the auto industry dashboard
-# (equities/grafana/auto.json, whose ticker list follows this one).
+# (grafana/auto.json, whose ticker list follows this one).
 # TM is Toyota's 20-F on EDGAR (annual only); 7203.T is Toyota on EDINET,
 # with quarters. RACE is Ferrari's 20-F, in euros, annual only.
 # Candidates not yet added: GM, HMC / 7267.T (Honda),

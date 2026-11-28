@@ -1,0 +1,16 @@
+target
+*.a
+# The source caches, filled by each source's fetch; test fixtures live in
+# each crate's tests/ (edgar/tests/filings) and are tracked.
+/edgar/cache/
+/edinet/cache/
+/fred/cache/*
+!/fred/cache/GS10.csv
+/mops/cache/
+/tiingo/cache/
+# Logs and stamps the nightly jobs write.
+*.log
+log.*
+/nightly/pushed.*
+# The API's log.
+/api.log

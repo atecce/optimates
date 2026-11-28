@@ -6,7 +6,7 @@ read-only (Plaid's Investments product; nothing here can trade or move money).
 ```
 cargo run -p plaid --bin plaid-link       # connect an institution (once): a page on 127.0.0.1 with Plaid Link
 cargo run -p plaid --bin plaid-holdings   # each connection's holdings and unrealized gains
-store-plaid                               # (equities/store) holdings and transactions into Postgres
+store-plaid                               # (store) holdings and transactions into Postgres
 ```
 
 Secrets stay on the Mac, out of the repository, mode 0600, with copies in

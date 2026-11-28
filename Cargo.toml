@@ -2,11 +2,63 @@
 name = "equities"
 version = "0.1.0"
 edition = "2024"
+# The library is the accounting (src/lib.rs): items, reported values, the
+# Statements interface, derivations, valuation, the company modules (tsla/,
+# gs/, ...): pure, no IO. Running it (src/main.rs) serves it: the API the app
+# reads (api.atec.pub), from Postgres, for whoever Cloudflare Access let
+# through (API.md). The server's dependencies are the `server` feature, on by
+# default; crates that only read (edgar, edinet, mops, the apps' library)
+# depend on equities with default-features = false.
+
+[features]
+default = ["server"]
+server = ["dep:axum", "dep:bytes", "dep:jsonwebtoken", "dep:pbjson", "dep:prost", "dep:reqwest",
+          "dep:serde_json", "dep:tiingo", "dep:tokio", "dep:tokio-postgres"]
 
 [dependencies]
-chrono = {version = "0.4.44", features = ["serde"]}
+chrono = { version = "0.4.44", features = ["serde"] }
 regex = "1.12.4"
-serde = "1.0.228"
+serde = { version = "1.0.228", features = ["derive"] }
 uniffi = "0.31.1"
+# The server.
+axum = { version = "0.8", optional = true }
+bytes = { version = "1.12.2", optional = true }
+jsonwebtoken = { version = "9", optional = true }
+pbjson = { version = "0.9.0", optional = true }
+prost = { version = "0.14.6", optional = true }
+reqwest = { version = "0.13.3", features = ["json"], optional = true }
+serde_json = { version = "1.0.149", optional = true }
+tiingo = { path = "tiingo", default-features = false, optional = true }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "signal", "process"], optional = true }
+tokio-postgres = { version = "0.7", features = ["with-chrono-0_4"], optional = true }
 
-[dev-dependencies]
+[[bin]]
+name = "equities"
+path = "src/main.rs"
+required-features = ["server"]
+
+# The contract (proto/equities/v1/equities.proto), compiled for the server.
+[build-dependencies]
+pbjson-build = "0.9.0"
+prost = "0.14.6"
+prost-build = "0.14.6"
+protox = "0.10.0"
+
+[workspace]
+resolver = "3"
+members = [
+    ".",
+    # The sources: each fetches, caches, and reads its own format into
+    # equities' items (edgar, edinet, mops), or serves a series (fred, tiingo).
+    "edgar", "edinet", "mops", "fred", "tiingo",
+    # The portfolio, read-only, through Plaid.
+    "plaid",
+    # Postgres and the batch jobs; backtests.
+    "store", "backtest",
+]
+
+# Optimize dependencies in dev/test builds (calamine, scraper, regex parse
+# whole filings in tests and examples). Workspace crates stay at opt-level
+# 0, so incremental builds remain fast.
+[profile.dev.package."*"]
+opt-level = 3

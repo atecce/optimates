@@ -7,16 +7,16 @@ edition = "2024"
 # sources. See README.md.
 
 [dependencies]
-edgar = { path = "../../edgar", default-features = false }
-edinet = { path = "../../edinet", default-features = false }
-mops = { path = "../../mops", default-features = false }
+edgar = { path = "../edgar", default-features = false }
+edinet = { path = "../edinet", default-features = false }
+mops = { path = "../mops", default-features = false }
 csv = "1"
 chrono = "0.4.44"
-equities = { path = ".." }
+equities = { path = "..", default-features = false }
 postgres = { version = "0.19", features = ["with-chrono-0_4"] }
 tiingo = { path = "../tiingo", default-features = false }
-fred = { path = "../../fred", default-features = false }
-plaid = { path = "../../plaid" }
+fred = { path = "../fred", default-features = false }
+plaid = { path = "../plaid" }
 serde_json = "1.0.149"
 calamine = "0.38.0"
 reqwest = { version = "0.13.4", features = ["blocking"] }

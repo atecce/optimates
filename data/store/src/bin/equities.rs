@@ -1,7 +1,7 @@
 //! The equities batch job: each company's filings (EDGAR, EDINET, MOPS
 //! caches) and prices (tiingo) read, passed through `equities` (items,
 //! derived quarters, valuation), and written to Postgres, one company at a
-//! time. Run nightly by equities/nightly/run.sh and by equities/sp500/run.sh.
+//! time. Run nightly by nightly/run.sh and by sp500/run.sh.
 //!
 //!     store-equities --postgres-only AAPL TM 7203.T
 //!     store-equities --dry-run AAPL

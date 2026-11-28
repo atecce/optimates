@@ -1,1 +1,4 @@
 ok.*
+launchd*.log
+log.*
+pushed.*

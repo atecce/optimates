@@ -1,8 +1,8 @@
 //! The equities API, behind the tunnel and Cloudflare Access as
 //! `api.atec.pub`: what the Optimates app reads, from Postgres.
 //!
-//!     ACCESS_TEAM=steep-snow-0aca ACCESS_AUD=<the Access app's AUD tag> equities-api
-//!     equities-api --no-access        # local development: nothing checked
+//!     ACCESS_TEAM=steep-snow-0aca ACCESS_AUD=<the Access app's AUD tag> equities
+//!     equities --no-access        # local development: nothing checked
 //!
 //! Listens on 127.0.0.1:8787 (`--listen` for another), for cloudflared to
 //! forward to. Every request but `/health` needs a valid Cloudflare Access
@@ -250,7 +250,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .or_else(|| std::fs::read_to_string(format!("{}/.plaid/owners", std::env::var("HOME").unwrap_or_default())).ok())
             .map(|v| v.split([',', '\n']).map(|e| e.trim().to_lowercase()).filter(|e| !e.is_empty() && !e.starts_with('#')).collect())
             .unwrap_or_default(),
-        store_plaid: env("STORE_PLAID").unwrap_or_else(|| "/Users/atec/lib/target/release/store-plaid".into()),
+        store_plaid: env("STORE_PLAID").unwrap_or_else(|| "/Users/atec/equities/target/release/store-plaid".into()),
     });
 
     let checked = Router::new()
@@ -264,7 +264,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_state(app);
 
     let listener = tokio::net::TcpListener::bind(listen).await?;
-    eprintln!("equities-api on http://{}", listen);
+    eprintln!("equities on http://{}", listen);
     axum::serve(listener, router)
         .with_graceful_shutdown(async { let _ = tokio::signal::ctrl_c().await; })
         .await?;

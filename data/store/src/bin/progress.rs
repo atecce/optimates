@@ -5,7 +5,7 @@
 //!     store-progress [LIST]          # redraws every 5 seconds
 //!     store-progress --once [LIST]
 //!
-//! LIST defaults to equities/sp500/all.txt (tickers separated by spaces,
+//! LIST defaults to sp500/all.txt (tickers separated by spaces,
 //! commas or newlines, `#` comments). The current run is the latest stretch
 //! of `listing.written_at` without a gap of 15 minutes; the rates are
 //! Postgres's own counts of rows inserted and deleted (pg_stat_user_tables),

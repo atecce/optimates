@@ -1,5 +1,5 @@
-// The equities API: what the Optimates app reads, served by equities-api
-// (lib, equities/api) at api.atec.pub behind Cloudflare Access, over the
+// The equities API: what the Optimates app reads, served by equities
+// (atecce/equities, src/main.rs) at api.atec.pub behind Cloudflare Access, over the
 // Connect protocol (connectrpc.com): each call a POST of one message to
 // /equities.v1.Equities/<Method>, as protobuf (application/proto) or JSON
 // (application/json).
@@ -100,9 +100,9 @@ enum MarketField {
   MARKET_FIELD_EARNINGS_YIELD = 5;
 }
 
-// A line of a financial statement: equities::Item (equities/src/item.rs),
+// A line of a financial statement: equities::Item (src/item.rs),
 // by the same name. New items are added at the end with the next number (a
-// test in equities-api checks the two lists agree).
+// test in the API, src/rpc.rs, checks the two lists agree).
 enum Item {
   ITEM_UNSPECIFIED = 0;
   ITEM_CASH_AND_CASH_EQUIVALENTS = 1;

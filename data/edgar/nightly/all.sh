@@ -8,7 +8,7 @@
 #
 #     all.sh
 #
-# Fetch only, into edgar/cache: no database. equities/nightly/run.sh reads
+# Fetch only, into edgar/cache: no database. nightly/run.sh reads
 # the cache in the morning for its lists and writes Postgres.
 #
 # The first run fills the cache over a few days (about two million requests at

@@ -17,10 +17,10 @@
 	<key>ProgramArguments</key>
 	<array>
 		<string>/bin/zsh</string>
-		<string>/Users/atec/lib/plaid/nightly/run.sh</string>
+		<string>/Users/atec/equities/plaid/nightly/run.sh</string>
 	</array>
 	<key>WorkingDirectory</key>
-	<string>/Users/atec/lib</string>
+	<string>/Users/atec/equities</string>
 	<key>StartCalendarInterval</key>
 	<dict>
 		<key>Hour</key>
@@ -29,8 +29,8 @@
 		<integer>20</integer>
 	</dict>
 	<key>StandardOutPath</key>
-	<string>/Users/atec/lib/plaid/nightly/plaid.log</string>
+	<string>/Users/atec/equities/plaid/nightly/plaid.log</string>
 	<key>StandardErrorPath</key>
-	<string>/Users/atec/lib/plaid/nightly/plaid.log</string>
+	<string>/Users/atec/equities/plaid/nightly/plaid.log</string>
 </dict>
 </plist>

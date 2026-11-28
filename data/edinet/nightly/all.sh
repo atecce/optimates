@@ -5,7 +5,7 @@
 #
 #     all.sh
 #
-# Fetch only: equities/nightly/run.sh pushes to InfluxDB in the morning.
+# Fetch only: nightly/run.sh pushes to InfluxDB in the morning.
 #
 # The first run fills the cache over a day or two (about 140,000 reports at
 # two requests a second); reports already on disk are skipped, so an

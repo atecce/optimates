@@ -4,10 +4,10 @@
 # go first; finished tickers are recorded in done_tickers.txt and skipped.
 source ~/.profile
 # The checkout to run in: $LIB if set, else the one this script is in
-# ($LIB/equities/sp500/run.sh).
-LIB=${LIB:-${0:A:h:h:h}}
+# ($LIB/sp500/run.sh).
+LIB=${LIB:-${0:A:h:h}}
 cd $LIB || exit 1
-S=equities/sp500
+S=sp500
 touch $S/done_tickers.txt $S/priority.txt
 # The run order: the constituent list, unless an order was already written.
 [ -f $S/order.txt ] || grep -v '^#' $S/all.txt | tr -s ' ' '\n' | grep . > $S/order.txt

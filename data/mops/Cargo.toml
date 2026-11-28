@@ -8,7 +8,7 @@ edition = "2024"
 # each company's quarterly financial reports as MOPS renders them, cached on
 # disk under cache/, and the client that fetches them. Readers of the cache
 # (equities) depend on this crate without the `fetch` feature. See
-# equities/TAIWAN.md.
+# TAIWAN.md.
 
 [features]
 default = ["fetch"]
@@ -19,7 +19,7 @@ chrono = "0.4.44"
 reqwest = { version = "0.13.4", features = ["blocking", "gzip"], optional = true }
 # Reading reports into the accounting's items (equities' vocabulary and
 # its Statements interface): HTML, in Big5.
-equities = { path = "../equities" }
+equities = { path = "..", default-features = false }
 scraper = "0.26.0"
 encoding_rs = "0.8"
 

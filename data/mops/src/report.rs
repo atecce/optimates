@@ -1,5 +1,5 @@
 //! Reading MOPS's quarterly reports (Taiwan; the `mops` crate's cache) into
-//! reported items. See equities/TAIWAN.md.
+//! reported items. See TAIWAN.md.
 //!
 //! A report is one page, Big5-encoded HTML, with the balance sheet (資產負債表,
 //! zīchǎn fùzhài biǎo), the statement of comprehensive income (綜合損益表,

@@ -3,7 +3,7 @@
 # 2026-11-25; the app reads Postgres through the equities API, Grafana reads
 # it directly).
 #
-#     run.sh LIST     e.g. equities/sp500/all.txt, equities/nikkei/all.txt
+#     run.sh LIST     e.g. sp500/all.txt, nikkei/all.txt
 #
 # EDGAR is fetched for every company by edgar/nightly/all.sh (23:00), so this
 # runs in the morning, after it, and fetches only what is particular to the
@@ -19,15 +19,15 @@
 # rate limit: each fetch holds a lock in that service's cache.
 source ~/.profile
 # The checkout to run in: $LIB if set, else the one this script is in
-# ($LIB/equities/nightly/run.sh).
-LIB=${LIB:-${0:A:h:h:h}}
+# ($LIB/nightly/run.sh).
+LIB=${LIB:-${0:A:h:h}}
 cd $LIB || exit 1
 # Waits for what the job needs, and records success (nightly/common.sh).
 source nightly/common.sh
 list=${1:?usage: run.sh LIST}
-name=${${list:h}:t}   # equities/nikkei/all.txt -> nikkei
-log=equities/nightly/log.$name.$(date +%Y%m%d-%H%M%S)
-stamp=equities/nightly/pushed.$name
+name=${${list:h}:t}   # nikkei/all.txt -> nikkei
+log=nightly/log.$name.$(date +%Y%m%d-%H%M%S)
+stamp=nightly/pushed.$name
 # Filings written from now on count for the next run; this becomes the
 # stamp once the push succeeds.
 touch $stamp.next
@@ -62,7 +62,7 @@ fi
 
 # Tiingo's free plan: 500 symbols a month, 50 requests an hour.
 if [ $(echo $tickers | wc -l) -le 60 ]; then
-  locked equities/tiingo/cache ./target/release/tiingo-fetch ${=tickers} >> $log 2>&1 || fetched=1
+  locked tiingo/cache ./target/release/tiingo-fetch ${=tickers} >> $log 2>&1 || fetched=1
   push=$tickers
 elif [ ./target/release/store-equities -nt $stamp ]; then
   # Rebuilt since the last run: the reader may read old filings differently

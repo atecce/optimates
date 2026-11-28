@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Progress bar for the S&P 500 run, read from the files run.sh writes.
 
-    python3 equities/sp500/progress.py          # redraws every 5 seconds
-    python3 equities/sp500/progress.py --once   # one snapshot
+    python3 sp500/progress.py          # redraws every 5 seconds
+    python3 sp500/progress.py --once   # one snapshot
 
 Overall progress is done_tickers.txt against order.txt; the current batch is
 the newest log.<timestamp>, which gets a "TICKER: CIK" line as each company

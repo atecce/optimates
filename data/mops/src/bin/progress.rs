@@ -3,7 +3,7 @@
 //! (a company's line in the nightly log comes only when it's done, about
 //! 25 minutes each).
 //!
-//!     mops-progress [--once] [LIST]     # default equities/taiwan/all.txt; redraws every 10 s
+//!     mops-progress [--once] [LIST]     # default taiwan/all.txt; redraws every 10 s
 //!
 //! A quarter counts as done when its report is cached, or MOPS was found
 //! not to have it (a company listed after 2013 has none before).
@@ -19,7 +19,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let once = args.iter().any(|a| a == "--once");
     let list = args.iter().find(|a| !a.starts_with("--")).cloned()
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../equities/taiwan/all.txt").display().to_string());
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../taiwan/all.txt").display().to_string());
     let text = std::fs::read_to_string(&list)?;
     let mut seen = HashSet::new();
     let codes: Vec<String> = text.lines()
