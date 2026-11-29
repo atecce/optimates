@@ -3344,6 +3344,7 @@ dependencies = [
  "edinet",
  "equities",
  "fred",
+ "macrohistory",
  "mops",
  "plaid",
  "postgres",
@@ -3351,6 +3352,7 @@ dependencies = [
  "reqwest",
  "serde_json",
  "tiingo",
+ "zillow",
 ]
 
 [[package]]

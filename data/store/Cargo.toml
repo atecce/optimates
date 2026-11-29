@@ -16,6 +16,9 @@ equities = { path = "..", default-features = false }
 postgres = { version = "0.19", features = ["with-chrono-0_4"] }
 tiingo = { path = "../tiingo", default-features = false }
 fred = { path = "../fred", default-features = false }
+# Home values and rents by metro, and returns since 1870 (store-housing).
+zillow = { path = "../zillow", default-features = false }
+macrohistory = { path = "../macrohistory", default-features = false }
 plaid = { path = "../plaid" }
 serde_json = "1.0.149"
 calamine = "0.38.0"
@@ -48,6 +51,10 @@ path = "src/bin/equities.rs"
 [[bin]]
 name = "store-rstar"
 path = "src/bin/rstar.rs"
+
+[[bin]]
+name = "store-housing"
+path = "src/bin/housing.rs"
 
 # The examples only (augurs: outliers in a series read from a workbook).
 [dev-dependencies]

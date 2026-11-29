@@ -174,7 +174,7 @@ async fn dashboard(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes)
 }
 
 /// The most FRED series one Macro call may ask for.
-const MACRO_MAX_SERIES: usize = 64;
+const MACRO_MAX_SERIES: usize = 256;
 
 async fn macro_series(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Result<Response, ConnectError> {
     let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };

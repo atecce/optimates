@@ -328,8 +328,9 @@ enum CostSource {
 }
 
 message MacroRequest {
-  // FRED IDs: "GS10", "PCEPILFE". At most 64; unknown ones are left out of
-  // the response.
+  // FRED IDs: "GS10", "PCEPILFE"; and store-rstar's and store-housing's
+  // (HLW_RSTAR_US, ZILLOW_ZHVI_1, JST_HOUSING_USA). At most 256; unknown
+  // ones are left out of the response.
   repeated string series = 1;
 }
 
