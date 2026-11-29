@@ -60,3 +60,9 @@ CUSR0000SETA02          # CPI, used cars and trucks, 1953–
 MVLOAS                  # motor vehicle loans owned and securitized ($m), quarterly, 1943– (G.19)
 TERMCBAUTO48NS          # interest on 48-month new car loans at banks (%), 1972–
 RIFLPBCIANM60NM         # interest on 60-month new car loans at banks (%), 2006–
+
+# Semiconductors: US production, capacity use and prices, monthly
+IPG3344S                # industrial production: semiconductors and other electronic components (index)
+CAPUTLG3344S            # capacity utilization: the same (%)
+PCU33443344             # producer prices: semiconductors and other electronic components (index)
+A34SNO                  # new orders: computers and electronic products ($m), 1992–
