@@ -28,6 +28,8 @@ struct Metro: Identifiable {
     /// In dollars: the typical home's value, its monthly payment (principal
     /// and interest, 20% down at today's 30-year rate), the typical rent.
     var value = 0.0, payment = 0.0, rent = 0.0
+    /// BEA's price level for the metro, all items, US = 100 (2024).
+    var prices: Double? = nil
     var id: String { name }
     var isCountry: Bool { name == "United States" }
 }
@@ -60,7 +62,8 @@ func metros(values: [String: [Point]], titles: [String: String], rate: Double) -
         return Metro(name: name, gross: gross, implied: rate - (gross - 100 * ownershipCosts),
                      rents5: 100 * rents5, prices5: 100 * prices5,
                      owning: values["ZILLOW_OWN_\(rank)"]?.last?.value, renting: values["ZILLOW_RENT_\(rank)"]?.last?.value,
-                     value: price, payment: monthlyPayment(principal: 0.8 * price, annualRate: rate), rent: last.value)
+                     value: price, payment: monthlyPayment(principal: 0.8 * price, annualRate: rate), rent: last.value,
+                     prices: values["BEA_RPP_\(rank)"]?.last?.value)
     }
 }
 
@@ -107,9 +110,17 @@ struct HousingComparison: View {
 
     private var request: Equities_V1_MacroRequest {
         var r = Equities_V1_MacroRequest()
-        r.series = ["MORTGAGE30US"]
-            + zillowRanks.flatMap { ["ZILLOW_ZHVI_\($0)", "ZILLOW_ZORI_\($0)", "ZILLOW_OWN_\($0)", "ZILLOW_RENT_\($0)"] }
-            + jstCountries.flatMap { ["JST_HOUSING_\($0)", "JST_EQUITY_\($0)"] }
+        var ids: [String] = ["MORTGAGE30US"]
+        for rank in zillowRanks {
+            ids += ["ZILLOW_ZHVI_\(rank)", "ZILLOW_ZORI_\(rank)", "ZILLOW_OWN_\(rank)", "ZILLOW_RENT_\(rank)", "BEA_RPP_\(rank)"]
+        }
+        for iso in jstCountries {
+            ids += ["JST_HOUSING_\(iso)", "JST_EQUITY_\(iso)"]
+        }
+        for st in stateFIPS {
+            for kind in ["RPP", "RPPHOUSING", "METRO", "RURAL", "REALPCI"] { ids.append("BEA_STATE_\(kind)_\(st)") }
+        }
+        r.series = ids
         return r
     }
 
@@ -124,6 +135,7 @@ struct HousingComparison: View {
                     metroChart(ms, rate: rate)
                     affordability(ms)
                 }
+                stateTable(states(values: values, titles: titles))
                 riskChart(riskReturns(values: values, titles: titles))
                 dollarChart(housing: values["JST_HOUSING_USA"] ?? [], equities: values["JST_EQUITY_USA"] ?? [])
             } else if error == nil {
@@ -206,6 +218,7 @@ struct HousingComparison: View {
             case .renting: m.renting ?? .infinity
             case .yield: -m.gross
             case .price: m.value
+            case .prices: m.prices ?? .infinity
             }
         }
         let sorted = ms.sorted { key($0) < key($1) }
@@ -221,6 +234,7 @@ struct HousingComparison: View {
                 GridRow {
                     Text("").gridColumnAlignment(.trailing)
                     Text("metro").gridColumnAlignment(.leading)
+                    Text("prices, US = 100")
                     Text("home")
                     Text("payment / mo")
                     Text("rent / mo")
@@ -234,6 +248,7 @@ struct HousingComparison: View {
                     GridRow {
                         Text(m.isCountry ? "" : "\(sorted[..<i].filter { !$0.isCountry }.count + 1)").foregroundStyle(.secondary)
                         Text(m.name).fontWeight(m.isCountry ? .semibold : .regular)
+                        Text(m.prices.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "—")
                         Text(dollars(m.value))
                         Text(dollars(m.payment))
                         Text(dollars(m.rent))
@@ -312,7 +327,7 @@ struct HousingComparison: View {
 
 /// How the metros' affordability list is sorted, most affordable first.
 enum AffordabilitySort: String, CaseIterable, Identifiable {
-    case owning, renting, yield, price
+    case owning, renting, yield, price, prices
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -320,6 +335,112 @@ enum AffordabilitySort: String, CaseIterable, Identifiable {
         case .renting: "renting, of income"
         case .yield: "rent yield"
         case .price: "home price"
+        case .prices: "cost of living"
+        }
+    }
+}
+
+/// The states' FIPS codes, with DC and the country (00).
+let stateFIPS = ["00", "01", "02", "04", "05", "06", "08", "09", "10", "11", "12", "13", "15", "16", "17", "18",
+                 "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34",
+                 "35", "36", "37", "38", "39", "40", "41", "42", "44", "45", "46", "47", "48", "49", "50", "51",
+                 "53", "54", "55", "56"]
+
+/// A state's cost of living (BEA, US = 100) and real income per person.
+struct StateCost: Identifiable {
+    let name: String
+    /// All items and housing; the state's metropolitan and nonmetropolitan
+    /// portions, all items.
+    let prices: Double
+    let housing, metro, rural: Double?
+    /// Personal income per person in 2017 dollars, at the state's prices.
+    let realIncome: Double?
+    var id: String { name }
+    var isCountry: Bool { name == "United States" }
+}
+
+/// The states, from BEA's latest year.
+func states(values: [String: [Point]], titles: [String: String]) -> [StateCost] {
+    stateFIPS.compactMap { st in
+        let last = { (id: String) in values["BEA_STATE_\(id)_\(st)"]?.last?.value }
+        guard let prices = last("RPP"), let name = titles["BEA_STATE_RPP_\(st)"] else { return nil }
+        return StateCost(name: name, prices: prices, housing: last("RPPHOUSING"), metro: last("METRO"),
+                         rural: last("RURAL"), realIncome: last("REALPCI"))
+    }
+}
+
+/// How the states' list is sorted.
+enum StateSort: String, CaseIterable, Identifiable {
+    case prices, housing, income
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .prices: "cost of living"
+        case .housing: "housing costs"
+        case .income: "real income"
+        }
+    }
+}
+
+extension HousingComparison {
+    func stateTable(_ ss: [StateCost]) -> some View {
+        StateTable(states: ss)
+    }
+}
+
+/// The states, cheapest first (or richest, by real income).
+struct StateTable: View {
+    let states: [StateCost]
+    @AppStorage("housing.stateSort") private var sort = StateSort.prices
+
+    private func number(_ v: Double?) -> String { v.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "—" }
+
+    var body: some View {
+        let sorted = states.sorted { a, b in
+            switch sort {
+            case .prices: a.prices < b.prices
+            case .housing: (a.housing ?? .infinity) < (b.housing ?? .infinity)
+            case .income: (a.realIncome ?? 0) > (b.realIncome ?? 0)
+            }
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Cost of living by state, in its cities and outside them").font(.headline)
+                Text("BEA's regional price parities, 2024: price levels with the US at 100, for everything and for housing (rents), and for each state's metropolitan and nonmetropolitan (rural) areas. Real income: personal income per person in 2017 dollars, adjusted for the state's prices.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Picker("Sort by", selection: $sort) {
+                ForEach(StateSort.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            ScrollView(.horizontal) {
+                Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 4) {
+                    GridRow {
+                        Text("").gridColumnAlignment(.trailing)
+                        Text("state").gridColumnAlignment(.leading)
+                        Text("all prices")
+                        Text("housing")
+                        Text("in metros")
+                        Text("outside metros")
+                        Text("real income / person")
+                    }
+                    .font(.caption.bold()).foregroundStyle(.secondary)
+                    Divider()
+                    ForEach(Array(sorted.enumerated()), id: \.element.id) { i, s in
+                        GridRow {
+                            Text(s.isCountry ? "" : "\(sorted[..<i].filter { !$0.isCountry }.count + 1)").foregroundStyle(.secondary)
+                            Text(s.name).fontWeight(s.isCountry ? .semibold : .regular)
+                            Text(number(s.prices))
+                            Text(number(s.housing))
+                            Text(number(s.metro))
+                            Text(number(s.rural))
+                            Text(s.realIncome.map { $0.formatted(.currency(code: "USD").precision(.fractionLength(0))) } ?? "—")
+                        }
+                        .foregroundStyle(s.isCountry ? Color.orange : Color.primary)
+                    }
+                }
+                .font(.callout.monospacedDigit())
+            }
         }
     }
 }
