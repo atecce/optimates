@@ -115,6 +115,9 @@ enum MarketField {
   MARKET_FIELD_PERSISTENCE = 7;
   MARKET_FIELD_FAIR_PRICE_TO_BOOK = 8;
   MARKET_FIELD_MODEL_PREMIUM = 9;
+  // The model's market value: its price-to-book times book value (the
+  // market cap times the model's price-to-book over the market's).
+  MARKET_FIELD_MODEL_MARKET_CAP = 10;
 }
 
 // A line of a financial statement: equities::Item (src/item.rs),

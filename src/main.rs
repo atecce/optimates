@@ -38,8 +38,8 @@ use access::Access;
 /// Reported periods `listing_facts` knows.
 const PERIODS: [&str; 5] = ["3m", "6m", "9m", "12m", "pit"];
 /// The `market` table's series.
-const MARKET_FIELDS: [&str; 9] = ["close", "market_cap", "price_to_book", "return_on_equity", "earnings_yield",
-    "cost_of_equity", "persistence", "fair_price_to_book", "model_premium"];
+const MARKET_FIELDS: [&str; 10] = ["close", "market_cap", "price_to_book", "return_on_equity", "earnings_yield",
+    "cost_of_equity", "persistence", "fair_price_to_book", "model_premium", "model_market_cap"];
 
 struct App {
     store_url: String,
@@ -199,7 +199,9 @@ async fn load_dashboard(db: &Client, ticker: &str, items: &[String], periods: &[
     if !fields.is_empty() {
         let rows = db.query(
             "SELECT date, currency::text, close, market_cap, price_to_book, return_on_equity, earnings_yield,
-                    cost_of_equity, persistence, fair_price_to_book, model_premium
+                    cost_of_equity, persistence, fair_price_to_book, model_premium,
+                    -- The model's market value: its price-to-book times book.
+                    CASE WHEN price_to_book > 0 THEN market_cap * fair_price_to_book / price_to_book END
              FROM market WHERE ticker = upper($1) ORDER BY date", &[&ticker]).await?;
         for r in rows {
             let (date, currency): (NaiveDate, String) = (r.get(0), r.get(1));

@@ -633,7 +633,7 @@ const PERIODS: [(pb::Period, &str); 5] = [
     (pb::Period::Year, "12m"),
     (pb::Period::PointInTime, "pit"),
 ];
-const FIELDS: [(pb::MarketField, &str); 9] = [
+const FIELDS: [(pb::MarketField, &str); 10] = [
     (pb::MarketField::Close, "close"),
     (pb::MarketField::MarketCap, "market_cap"),
     (pb::MarketField::PriceToBook, "price_to_book"),
@@ -643,6 +643,7 @@ const FIELDS: [(pb::MarketField, &str); 9] = [
     (pb::MarketField::Persistence, "persistence"),
     (pb::MarketField::FairPriceToBook, "fair_price_to_book"),
     (pb::MarketField::ModelPremium, "model_premium"),
+    (pb::MarketField::ModelMarketCap, "model_market_cap"),
 ];
 
 fn period_name(p: pb::Period) -> Option<&'static str> { PERIODS.iter().find(|x| x.0 == p).map(|x| x.1) }
