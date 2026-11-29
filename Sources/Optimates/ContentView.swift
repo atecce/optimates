@@ -228,9 +228,9 @@ struct Dashboard: View {
             ("the market's", .market(.priceToBook)),
             ("the model's (Ohlson, estimated r and ω)", .market(.fairPriceToBook)),
         ], format: .ratio),
-        PanelSpec(title: "the market over the model", lines: [
-            ("premium over the model's price", .market(.modelPremium)),
-        ], format: .percent),
+        // No chart of the market over the model: tested, it predicts nothing
+        // beyond the Fama-French factors (VALUATION.md, "The test"), so
+        // read as cheap or dear it would mislead.
         PanelSpec(title: "the model's estimates: r, and ω (the excess return surviving a year)", lines: [
             ("cost of equity r (10-year + 4%)", .market(.costOfEquity)),
             ("persistence ω", .market(.persistence)),
