@@ -1,0 +1,23 @@
+[package]
+name = "bea"
+version = "0.1.0"
+edition = "2024"
+
+# The Bureau of Economic Analysis's regional statistics as a source: the
+# regional price parities (price levels by state, metro and each state's
+# metro and nonmetro portions) and real personal income, from BEA's bulk
+# downloads, cached on disk under cache/, and the fetcher. Readers of the
+# cache depend on this crate without the `fetch` feature.
+
+[features]
+default = ["fetch"]
+fetch = ["dep:reqwest", "dep:zip"]
+
+[dependencies]
+reqwest = { version = "0.13.4", features = ["blocking"], optional = true }
+zip = { version = "7.2.0", default-features = false, features = ["deflate"], optional = true }
+
+[[bin]]
+name = "bea-fetch"
+path = "src/bin/fetch.rs"
+required-features = ["fetch"]

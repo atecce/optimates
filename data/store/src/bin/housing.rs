@@ -19,6 +19,14 @@
 //!
 //!   JST_HOUSING_<ISO>    housing's
 //!   JST_EQUITY_<ISO>     equities'
+//!
+//! From the bea cache (bea-fetch), annual, dated January 1st: each Zillow
+//! metro's price level (US = 100), all items and housing (BEA_RPP_<rank>,
+//! BEA_RPPHOUSING_<rank>); and each state's, by its FIPS code (00 the
+//! country), titled with its name: BEA_STATE_RPP_<st>, _RPPHOUSING_, its
+//! metropolitan and nonmetropolitan portions' (_METRO_, _RURAL_), and real
+//! personal income per person, in 2017 dollars at its own prices
+//! (_REALPCI_).
 
 use std::collections::HashMap;
 use std::error::Error;
@@ -28,6 +36,8 @@ use chrono::NaiveDate;
 fn main() -> Result<(), Box<dyn Error>> {
     let n: usize = std::env::args().nth(1).map(|a| a.parse()).transpose()?.unwrap_or(50);
     let mut out: Vec<(String, String, Vec<(NaiveDate, f64)>)> = Vec::new();
+    // The Zillow metros by rank, for BEA's.
+    let mut names: Vec<(usize, String)> = Vec::new();
 
     // Zillow: the regions with both values and rents, by size.
     let values: HashMap<u64, zillow::Region> = zillow::read("Metro_zhvi")?.into_iter().map(|r| (r.id, r)).collect();
@@ -45,6 +55,45 @@ fn main() -> Result<(), Box<dyn Error>> {
                           a.values.iter().map(|&(d, v)| (d, 100.0 * v)).collect()));
             }
         }
+        names.push((rank, rent.name.clone()));
+    }
+
+    // BEA: price levels (US = 100) and real income, a year each, dated
+    // January 1st. By year as (date, value).
+    let yearly = |row: &bea::Row| -> Vec<(NaiveDate, f64)> {
+        row.values.iter().filter_map(|&(y, v)| Some((NaiveDate::from_ymd_opt(y, 1, 1)?, v))).collect()
+    };
+    // The Zillow metros' price levels, all items and housing, by rank: BEA's
+    // metro of the same name ("New York, NY"); the country's for rank 0.
+    let metros = bea::read("MARPP")?;
+    let mut unmatched = Vec::new();
+    for (rank, name) in &names {
+        let found: Vec<&bea::Row> = metros.iter()
+            .filter(|r| if *rank == 0 { r.fips == "00000" } else { bea::short_metro_name(&r.name) == *name })
+            .collect();
+        if found.is_empty() { unmatched.push(name.clone()) }
+        for (id, line) in [("BEA_RPP", 1), ("BEA_RPPHOUSING", 3)] {
+            if let Some(row) = found.iter().find(|r| r.line == line) {
+                out.push((format!("{}_{}", id, rank), name.clone(), yearly(row)));
+            }
+        }
+    }
+    if !unmatched.is_empty() { eprintln!("no BEA metro for: {}", unmatched.join("; ")) }
+    // The states (and DC, and the country, 00): price levels, all items and
+    // housing; their metropolitan and nonmetropolitan portions'; real
+    // income per person (2017 dollars, adjusted for the state's prices).
+    let (states, portions, income) = (bea::read("SARPP")?, bea::read("PARPP")?, bea::read("SARPI")?);
+    for s in states.iter().filter(|r| r.line == 1 && r.fips.ends_with("000")) {
+        let st = &s.fips[..2];
+        let name = s.name.trim_end_matches(" *").to_string();
+        let mut put = |id: &str, row: Option<&bea::Row>| if let Some(row) = row {
+            out.push((format!("BEA_STATE_{}_{}", id, st), name.clone(), yearly(row)));
+        };
+        put("RPP", Some(s));
+        put("RPPHOUSING", states.iter().find(|r| r.fips == s.fips && r.line == 3));
+        put("METRO", portions.iter().find(|r| r.fips == format!("{}998", st) && r.line == 1));
+        put("RURAL", portions.iter().find(|r| r.fips == format!("{}999", st) && r.line == 1));
+        put("REALPCI", income.iter().find(|r| r.fips == s.fips && r.line == 2));
     }
 
     // JST: real total returns, the year's nominal deflated by its inflation.

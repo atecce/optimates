@@ -61,6 +61,8 @@ members = [
     "zillow",
     # Yearly returns on everything since 1870 (Jordà, Schularick, Taylor).
     "macrohistory",
+    # Price levels by state and metro, and real income (BEA).
+    "bea",
     # The portfolio, read-only, through Plaid.
     "plaid",
     # Postgres and the batch jobs; backtests.
