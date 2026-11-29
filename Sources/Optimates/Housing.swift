@@ -20,6 +20,11 @@ struct Metro: Identifiable {
     /// Gross rent yield, the rent growth prices assume at the 30-year rate,
     /// and rents' and prices' growth a year over five years: percent.
     let gross, implied, rents5, prices5: Double
+    /// Affordability (Zillow): the mortgage payment on the typical home, 20%
+    /// down, as a percent of the median household income; the typical rent
+    /// as a percent of the median renter household's.
+    var owning: Double? = nil
+    var renting: Double? = nil
     var id: String { name }
     var isCountry: Bool { name == "United States" }
 }
@@ -50,7 +55,8 @@ func metros(values: [String: [Point]], titles: [String: String], rate: Double) -
               let rents5 = growth(r, years: 5), let prices5 = growth(v, years: 5) else { return nil }
         let gross = 100 * 12 * last.value / price
         return Metro(name: name, gross: gross, implied: rate - (gross - 100 * ownershipCosts),
-                     rents5: 100 * rents5, prices5: 100 * prices5)
+                     rents5: 100 * rents5, prices5: 100 * prices5,
+                     owning: values["ZILLOW_OWN_\(rank)"]?.last?.value, renting: values["ZILLOW_RENT_\(rank)"]?.last?.value)
     }
 }
 
@@ -92,11 +98,13 @@ struct HousingComparison: View {
     @State private var error: String?
     @State private var metro: Metro?
     @State private var point: RiskReturn?
+    /// What the metros' list is sorted by, most affordable first.
+    @AppStorage("housing.sort") private var sort = AffordabilitySort.owning
 
     private var request: Equities_V1_MacroRequest {
         var r = Equities_V1_MacroRequest()
         r.series = ["MORTGAGE30US"]
-            + zillowRanks.flatMap { ["ZILLOW_ZHVI_\($0)", "ZILLOW_ZORI_\($0)"] }
+            + zillowRanks.flatMap { ["ZILLOW_ZHVI_\($0)", "ZILLOW_ZORI_\($0)", "ZILLOW_OWN_\($0)", "ZILLOW_RENT_\($0)"] }
             + jstCountries.flatMap { ["JST_HOUSING_\($0)", "JST_EQUITY_\($0)"] }
         return r
     }
@@ -108,7 +116,9 @@ struct HousingComparison: View {
                 let values = macroData(reply)
                 let titles = Dictionary(reply.series.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a })
                 if let rate = values["MORTGAGE30US"]?.last?.value {
-                    metroChart(metros(values: values, titles: titles, rate: rate), rate: rate)
+                    let ms = metros(values: values, titles: titles, rate: rate)
+                    metroChart(ms, rate: rate)
+                    affordability(ms)
                 }
                 riskChart(riskReturns(values: values, titles: titles))
                 dollarChart(housing: values["JST_HOUSING_USA"] ?? [], equities: values["JST_EQUITY_USA"] ?? [])
@@ -183,6 +193,49 @@ struct HousingComparison: View {
         }
     }
 
+    /// The metros, most affordable first by `sort`; the country among them
+    /// for reference.
+    private func affordability(_ ms: [Metro]) -> some View {
+        let key: (Metro) -> Double = { m in
+            switch sort {
+            case .owning: m.owning ?? .infinity
+            case .renting: m.renting ?? .infinity
+            case .yield: -m.gross
+            }
+        }
+        let sorted = ms.sorted { key($0) < key($1) }
+        return VStack(alignment: .leading, spacing: 8) {
+            heading("Affordability by metro",
+                    "Owning: the mortgage payment on the typical home, 20% down at today's rate, as a share of the median household income. Renting: the typical rent as a share of the median renter household's income. Zillow, October 2026.")
+            Picker("Sort by", selection: $sort) {
+                ForEach(AffordabilitySort.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 4) {
+                GridRow {
+                    Text("").gridColumnAlignment(.trailing)
+                    Text("metro").gridColumnAlignment(.leading)
+                    Text("owning")
+                    Text("renting")
+                    Text("rent yield")
+                }
+                .font(.caption.bold()).foregroundStyle(.secondary)
+                Divider()
+                ForEach(Array(sorted.enumerated()), id: \.element.id) { i, m in
+                    GridRow {
+                        Text(m.isCountry ? "" : "\(sorted[..<i].filter { !$0.isCountry }.count + 1)").foregroundStyle(.secondary)
+                        Text(m.name).fontWeight(m.isCountry ? .semibold : .regular)
+                        Text(m.owning.map(pct) ?? "—")
+                        Text(m.renting.map(pct) ?? "—")
+                        Text(pct(m.gross))
+                    }
+                    .foregroundStyle(m.isCountry ? Color.orange : Color.primary)
+                }
+            }
+            .font(.callout.monospacedDigit())
+        }
+    }
+
     private func riskChart(_ rs: [RiskReturn]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             heading("Since 1870, 16 countries: real return against risk",
@@ -241,4 +294,17 @@ struct HousingComparison: View {
 
     private func pct(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(1))) + "%" }
     private func signed(_ v: Double) -> String { (v > 0 ? "+" : "") + pct(v) }
+}
+
+/// How the metros' affordability list is sorted, most affordable first.
+enum AffordabilitySort: String, CaseIterable, Identifiable {
+    case owning, renting, yield
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .owning: "owning, of income"
+        case .renting: "renting, of income"
+        case .yield: "rent yield"
+        }
+    }
 }
