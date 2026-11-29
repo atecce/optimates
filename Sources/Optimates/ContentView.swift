@@ -158,33 +158,6 @@ enum DateRange: String, CaseIterable, Identifiable {
     }
 }
 
-/// The valuation models whose market value a company's page can show
-/// beside the market's (atecce/equities OHLSON.md measures them across
-/// companies).
-enum ValuationModelChoice: String, CaseIterable, Identifiable {
-    case ohlson = "Ohlson (residual income)"
-    case peerBook = "Peers' price-to-book"
-    case peerEarnings = "Peers' price-to-earnings"
-    var id: String { rawValue }
-
-    var field: Equities_V1_MarketField {
-        switch self {
-        case .ohlson: .modelMarketCap
-        case .peerBook: .peerBookMarketCap
-        case .peerEarnings: .peerEarningsMarketCap
-        }
-    }
-
-    /// How it values the company, for the chart's legend.
-    var line: String {
-        switch self {
-        case .ohlson: "the model's market value (Ohlson, estimated r and ω)"
-        case .peerBook: "book value at its industry's median price-to-book"
-        case .peerEarnings: "earnings at its industry's median price-to-earnings"
-        }
-    }
-}
-
 /// One chart's worth: what equities.json shows in a panel.
 struct PanelSpec {
     let title: String
@@ -213,8 +186,10 @@ struct Dashboard: View {
     @AppStorage("side") private var side = Side.stocks
     @AppStorage("period") private var period = FlowPeriod.quarter
     @AppStorage("range") private var range = DateRange.all
-    /// The valuation model the market value chart shows.
-    @AppStorage("valuationModel") private var chosenModel = ValuationModelChoice.ohlson
+    /// The valuation model the market value chart shows, by name, and the
+    /// models the API has (store-valuation in atecce/equities; MODELS.md).
+    @AppStorage("valuationModelName") private var chosenModel = "fitted"
+    @State private var models: [Equities_V1_ValuationModel] = []
     /// The pinned replies (Pins): this company's is "dashboard/<TICKER>".
     @AppStorage(Pins.defaultsKey) private var pins = Pins.initial
     /// The custom range, as seconds since 1970 (what AppStorage keeps).
@@ -229,8 +204,9 @@ struct Dashboard: View {
     /// Every line of both tabs, for both flow periods: what to fetch.
     private var allSources: [Source] {
         (stocks + flows).flatMap { $0.lines.map(\.1) }
-            // Every model's market value, so the menu switches without a fetch.
-            + ValuationModelChoice.allCases.map { .market($0.field) }
+            // Every model's market values come together, so the menu switches
+            // without a fetch.
+            + [.valuation(chosenModel)]
             + flows.flatMap { $0.lines.map(\.1) }.compactMap {
                 if case let .reported(item, _) = $0 { return .reported(item, .year) }
                 return nil
@@ -244,7 +220,7 @@ struct Dashboard: View {
         // from what was known that day (its price-to-book times book value).
         PanelSpec(title: "market value: the market's and the model's, and book value (log scale)", lines: [
             ("market cap", .market(.marketCap)),
-            (chosenModel.line, .market(chosenModel.field)),
+            ("the model's: " + (models.first { $0.name == chosenModel }?.description_p ?? chosenModel), .valuation(chosenModel)),
             ("book value", pit(.stockholdersEquity)),
         ], log: true),
         PanelSpec(title: "equity and debt", lines: [
@@ -285,7 +261,8 @@ struct Dashboard: View {
         if let pb = today(.priceToBook), let roe = today(.returnOnEquity),
            let r = today(.costOfEquity), let omega = today(.persistence) {
             ValuationModel(ticker: ticker.uppercased(), priceToBook: pb, roe: roe, r: r, omega: omega,
-                           marketCap: today(.marketCap), modelMarketCap: today(.modelMarketCap))
+                           marketCap: today(.marketCap), modelMarketCap: data?["USD"]?[.valuation(chosenModel)]?.last?.value,
+                           modelName: models.first { $0.name == chosenModel }?.description_p ?? chosenModel)
         }
     }
 
@@ -340,9 +317,12 @@ struct Dashboard: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                if side == .stocks {
+                if side == .stocks, !models.isEmpty {
                     Picker("Valuation model", selection: $chosenModel) {
-                        ForEach(ValuationModelChoice.allCases) { Text($0.rawValue).tag($0) }
+                        ForEach(models, id: \.name) { m in
+                            // Its typical error over every month-end, out of sample.
+                            Text("\(m.description_p) (typically ×\(m.typicalError.formatted(.number.precision(.fractionLength(2)))))").tag(m.name)
+                        }
                     }
                     .pickerStyle(.menu)
                     .font(.callout)
@@ -393,12 +373,14 @@ struct Dashboard: View {
             let key = "dashboard/\(ticker.uppercased())"
             if data == nil, let (kept, fetched) = ReplyCache.shared.get(Equities_V1_DashboardResponse.self, key) {
                 show(companyData(kept))
+                models = kept.valuationModels
                 keptFrom = fetched
             }
             do {
                 let request = dashboardRequest(ticker, sources: allSources, periods: [.pointInTime, .quarter, .year])
                 let reply = try await ReplyCache.shared.fetch(key, .dashboard, request)
                 show(companyData(reply))
+                models = reply.valuationModels
                 (keptFrom, notUpdated) = (nil, nil)
             } catch where isCancellation(error) {
                 // Shown again, the view loads again.
@@ -638,6 +620,8 @@ struct ValuationModel: View {
     /// Today's market value, and the model's (the server's, in dollars).
     var marketCap: Double? = nil
     var modelMarketCap: Double? = nil
+    /// The model the market value is by (the page's menu).
+    var modelName = ""
 
     private func percent(_ v: Double) -> String { v.formatted(.percent.precision(.fractionLength(1))) }
     private func number(_ v: Double?) -> String { v.map { $0.formatted(.number.precision(.fractionLength(2))) } ?? "—" }
@@ -670,7 +654,7 @@ struct ValuationModel: View {
                 if let marketCap, let modelMarketCap {
                     Divider().gridCellUnsizedAxes(.horizontal)
                     GridRow {
-                        Text("the model's market value")
+                        Text("market value by \(modelName.isEmpty ? "the model" : modelName)").lineLimit(2)
                         Text(compactDollars(modelMarketCap)).monospacedDigit()
                     }
                     GridRow {

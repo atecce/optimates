@@ -21,6 +21,8 @@ enum Source: Hashable {
     case reported(Equities_V1_Item, Equities_V1_Period)
     /// A market series.
     case market(Equities_V1_MarketField)
+    /// A valuation model's market value, by the model's name.
+    case valuation(String)
 }
 
 /// A company's dashboard data, by currency, then by line.
@@ -38,6 +40,7 @@ func dashboardRequest(_ ticker: String, sources: [Source], periods: [Equities_V1
         switch source {
         case let .reported(item, _): items.insert(item)
         case let .market(field): fields.insert(field)
+        case .valuation: request.valuationModels = true
         }
     }
     request.items = items.sorted { $0.rawValue < $1.rawValue }
@@ -54,6 +57,7 @@ func companyData(_ response: Equities_V1_DashboardResponse) -> CompanyData {
         switch series.of {
         case let .reported(r)?: source = .reported(r.item, r.period)
         case let .market(f)?: source = .market(f)
+        case let .valuationModel(name)?: source = .valuation(name)
         // A kind of series newer than this app: not drawn.
         case nil: continue
         }

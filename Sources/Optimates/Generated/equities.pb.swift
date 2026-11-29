@@ -114,16 +114,6 @@ enum Equities_V1_MarketField: SwiftProtobuf.Enum, Swift.CaseIterable {
   case persistence // = 7
   case fairPriceToBook // = 8
   case modelPremium // = 9
-
-  /// The model's market value: its price-to-book times book value (the
-  /// market cap times the model's price-to-book over the market's).
-  case modelMarketCap // = 10
-
-  /// Other models' market values: the industry's median price-to-book (SIC
-  /// two digits, three or more other listings) times book value, and its
-  /// median price-to-earnings times trailing earnings (where positive).
-  case peerBookMarketCap // = 11
-  case peerEarningsMarketCap // = 12
   case UNRECOGNIZED(Int)
 
   init() {
@@ -142,9 +132,6 @@ enum Equities_V1_MarketField: SwiftProtobuf.Enum, Swift.CaseIterable {
     case 7: self = .persistence
     case 8: self = .fairPriceToBook
     case 9: self = .modelPremium
-    case 10: self = .modelMarketCap
-    case 11: self = .peerBookMarketCap
-    case 12: self = .peerEarningsMarketCap
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -161,9 +148,6 @@ enum Equities_V1_MarketField: SwiftProtobuf.Enum, Swift.CaseIterable {
     case .persistence: return 7
     case .fairPriceToBook: return 8
     case .modelPremium: return 9
-    case .modelMarketCap: return 10
-    case .peerBookMarketCap: return 11
-    case .peerEarningsMarketCap: return 12
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -180,9 +164,6 @@ enum Equities_V1_MarketField: SwiftProtobuf.Enum, Swift.CaseIterable {
     .persistence,
     .fairPriceToBook,
     .modelPremium,
-    .modelMarketCap,
-    .peerBookMarketCap,
-    .peerEarningsMarketCap,
   ]
 
 }
@@ -752,6 +733,10 @@ struct Equities_V1_DashboardRequest: Sendable {
   /// Market series, each in the currency of the market.
   var market: [Equities_V1_MarketField] = []
 
+  /// Every valuation model's market values (the valuation crate, at each
+  /// month-end, out of sample), and the models themselves.
+  var valuationModels: Bool = false
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
@@ -765,6 +750,10 @@ struct Equities_V1_DashboardResponse: Sendable {
   /// One per item and period, or market field, and currency that has data;
   /// none for those that have none.
   var series: [Equities_V1_Series] = []
+
+  /// With valuation_models: the models, in a menu's order, and each one's
+  /// scores over every month-end (MODELS.md).
+  var valuationModels: [Equities_V1_ValuationModel] = []
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -794,6 +783,15 @@ struct Equities_V1_Series: Sendable {
     set {of = .market(newValue)}
   }
 
+  /// A valuation model's market value, by its name (ValuationModel).
+  var valuationModel: String {
+    get {
+      if case .valuationModel(let v)? = of {return v}
+      return String()
+    }
+    set {of = .valuationModel(newValue)}
+  }
+
   /// ISO 4217: "USD", "JPY".
   var currency: String = String()
 
@@ -805,6 +803,8 @@ struct Equities_V1_Series: Sendable {
   enum OneOf_Of: Equatable, Sendable {
     case reported(Equities_V1_Reported)
     case market(Equities_V1_MarketField)
+    /// A valuation model's market value, by its name (ValuationModel).
+    case valuationModel(String)
 
   }
 
@@ -1401,6 +1401,33 @@ struct Equities_V1_ValuationYear: Sendable {
   init() {}
 }
 
+struct Equities_V1_ValuationModel: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Its key: "fitted", "industry_pb", "ohlson".
+  var name: String = String()
+
+  /// A line for a menu.
+  var description_p: String = String()
+
+  /// Over every month-end, out of sample: the median factor between its
+  /// values and market values, the median log(market / model), the share of
+  /// companies within 25%, and the R² of log price-to-book.
+  var typicalError: Double = 0
+
+  var bias: Double = 0
+
+  var within25: Double = 0
+
+  var r2: Double = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate let _protobuf_package = "equities.v1"
@@ -1410,7 +1437,7 @@ extension Equities_V1_Period: SwiftProtobuf._ProtoNameProviding {
 }
 
 extension Equities_V1_MarketField: SwiftProtobuf._ProtoNameProviding {
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MARKET_FIELD_UNSPECIFIED\0\u{1}MARKET_FIELD_CLOSE\0\u{1}MARKET_FIELD_MARKET_CAP\0\u{1}MARKET_FIELD_PRICE_TO_BOOK\0\u{1}MARKET_FIELD_RETURN_ON_EQUITY\0\u{1}MARKET_FIELD_EARNINGS_YIELD\0\u{1}MARKET_FIELD_COST_OF_EQUITY\0\u{1}MARKET_FIELD_PERSISTENCE\0\u{1}MARKET_FIELD_FAIR_PRICE_TO_BOOK\0\u{1}MARKET_FIELD_MODEL_PREMIUM\0\u{1}MARKET_FIELD_MODEL_MARKET_CAP\0\u{1}MARKET_FIELD_PEER_BOOK_MARKET_CAP\0\u{1}MARKET_FIELD_PEER_EARNINGS_MARKET_CAP\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MARKET_FIELD_UNSPECIFIED\0\u{1}MARKET_FIELD_CLOSE\0\u{1}MARKET_FIELD_MARKET_CAP\0\u{1}MARKET_FIELD_PRICE_TO_BOOK\0\u{1}MARKET_FIELD_RETURN_ON_EQUITY\0\u{1}MARKET_FIELD_EARNINGS_YIELD\0\u{1}MARKET_FIELD_COST_OF_EQUITY\0\u{1}MARKET_FIELD_PERSISTENCE\0\u{1}MARKET_FIELD_FAIR_PRICE_TO_BOOK\0\u{1}MARKET_FIELD_MODEL_PREMIUM\0")
 }
 
 extension Equities_V1_Item: SwiftProtobuf._ProtoNameProviding {
@@ -1476,7 +1503,7 @@ extension Equities_V1_TickersResponse: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".DashboardRequest"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{1}items\0\u{1}periods\0\u{1}market\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{1}items\0\u{1}periods\0\u{1}market\0\u{3}valuation_models\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1488,6 +1515,7 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 2: try { try decoder.decodeRepeatedEnumField(value: &self.items) }()
       case 3: try { try decoder.decodeRepeatedEnumField(value: &self.periods) }()
       case 4: try { try decoder.decodeRepeatedEnumField(value: &self.market) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.valuationModels) }()
       default: break
       }
     }
@@ -1506,6 +1534,9 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
     if !self.market.isEmpty {
       try visitor.visitPackedEnumField(value: self.market, fieldNumber: 4)
     }
+    if self.valuationModels != false {
+      try visitor.visitSingularBoolField(value: self.valuationModels, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1514,6 +1545,7 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.items != rhs.items {return false}
     if lhs.periods != rhs.periods {return false}
     if lhs.market != rhs.market {return false}
+    if lhs.valuationModels != rhs.valuationModels {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1521,7 +1553,7 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".DashboardResponse"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}series\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}series\0\u{3}valuation_models\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1530,6 +1562,7 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.series) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.valuationModels) }()
       default: break
       }
     }
@@ -1539,11 +1572,15 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
     if !self.series.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.series, fieldNumber: 1)
     }
+    if !self.valuationModels.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.valuationModels, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   static func ==(lhs: Equities_V1_DashboardResponse, rhs: Equities_V1_DashboardResponse) -> Bool {
     if lhs.series != rhs.series {return false}
+    if lhs.valuationModels != rhs.valuationModels {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1551,7 +1588,7 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
 
 extension Equities_V1_Series: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".Series"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}reported\0\u{1}market\0\u{1}currency\0\u{1}points\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}reported\0\u{1}market\0\u{1}currency\0\u{1}points\0\u{3}valuation_model\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1582,6 +1619,14 @@ extension Equities_V1_Series: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
       }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.currency) }()
       case 4: try { try decoder.decodeRepeatedMessageField(value: &self.points) }()
+      case 5: try {
+        var v: String?
+        try decoder.decodeSingularStringField(value: &v)
+        if let v = v {
+          if self.of != nil {try decoder.handleConflictingOneOf()}
+          self.of = .valuationModel(v)
+        }
+      }()
       default: break
       }
     }
@@ -1601,7 +1646,7 @@ extension Equities_V1_Series: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
       guard case .market(let v)? = self.of else { preconditionFailure() }
       try visitor.visitSingularEnumField(value: v, fieldNumber: 2)
     }()
-    case nil: break
+    default: break
     }
     if !self.currency.isEmpty {
       try visitor.visitSingularStringField(value: self.currency, fieldNumber: 3)
@@ -1609,6 +1654,9 @@ extension Equities_V1_Series: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
     if !self.points.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.points, fieldNumber: 4)
     }
+    try { if case .valuationModel(let v)? = self.of {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 5)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2515,6 +2563,61 @@ extension Equities_V1_ValuationYear: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if lhs.industryError != rhs.industryError {return false}
     if lhs.marketError != rhs.marketError {return false}
     if lhs.bookError != rhs.bookError {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_ValuationModel: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".ValuationModel"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}description\0\u{3}typical_error\0\u{1}bias\0\u{3}within_25\0\u{1}r2\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.description_p) }()
+      case 3: try { try decoder.decodeSingularDoubleField(value: &self.typicalError) }()
+      case 4: try { try decoder.decodeSingularDoubleField(value: &self.bias) }()
+      case 5: try { try decoder.decodeSingularDoubleField(value: &self.within25) }()
+      case 6: try { try decoder.decodeSingularDoubleField(value: &self.r2) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.name.isEmpty {
+      try visitor.visitSingularStringField(value: self.name, fieldNumber: 1)
+    }
+    if !self.description_p.isEmpty {
+      try visitor.visitSingularStringField(value: self.description_p, fieldNumber: 2)
+    }
+    if self.typicalError.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.typicalError, fieldNumber: 3)
+    }
+    if self.bias.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.bias, fieldNumber: 4)
+    }
+    if self.within25.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.within25, fieldNumber: 5)
+    }
+    if self.r2.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.r2, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_ValuationModel, rhs: Equities_V1_ValuationModel) -> Bool {
+    if lhs.name != rhs.name {return false}
+    if lhs.description_p != rhs.description_p {return false}
+    if lhs.typicalError != rhs.typicalError {return false}
+    if lhs.bias != rhs.bias {return false}
+    if lhs.within25 != rhs.within25 {return false}
+    if lhs.r2 != rhs.r2 {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
