@@ -61,7 +61,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     // BEA: price levels (US = 100) and real income, a year each, dated
     // January 1st. By year as (date, value).
     let yearly = |row: &bea::Row| -> Vec<(NaiveDate, f64)> {
-        row.values.iter().filter_map(|&(y, v)| Some((NaiveDate::from_ymd_opt(y, 1, 1)?, v))).collect()
+        // BEA writes 0 where there is nothing to measure (New Jersey has no
+        // nonmetropolitan portion): left out.
+        row.values.iter().filter(|(_, v)| *v > 0.0).filter_map(|&(y, v)| Some((NaiveDate::from_ymd_opt(y, 1, 1)?, v))).collect()
     };
     // The Zillow metros' price levels, all items and housing, by rank: BEA's
     // metro of the same name ("New York, NY"); the country's for rank 0.
