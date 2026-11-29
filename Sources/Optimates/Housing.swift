@@ -25,6 +25,9 @@ struct Metro: Identifiable {
     /// as a percent of the median renter household's.
     var owning: Double? = nil
     var renting: Double? = nil
+    /// In dollars: the typical home's value, its monthly payment (principal
+    /// and interest, 20% down at today's 30-year rate), the typical rent.
+    var value = 0.0, payment = 0.0, rent = 0.0
     var id: String { name }
     var isCountry: Bool { name == "United States" }
 }
@@ -56,7 +59,8 @@ func metros(values: [String: [Point]], titles: [String: String], rate: Double) -
         let gross = 100 * 12 * last.value / price
         return Metro(name: name, gross: gross, implied: rate - (gross - 100 * ownershipCosts),
                      rents5: 100 * rents5, prices5: 100 * prices5,
-                     owning: values["ZILLOW_OWN_\(rank)"]?.last?.value, renting: values["ZILLOW_RENT_\(rank)"]?.last?.value)
+                     owning: values["ZILLOW_OWN_\(rank)"]?.last?.value, renting: values["ZILLOW_RENT_\(rank)"]?.last?.value,
+                     value: price, payment: monthlyPayment(principal: 0.8 * price, annualRate: rate), rent: last.value)
     }
 }
 
@@ -201,22 +205,27 @@ struct HousingComparison: View {
             case .owning: m.owning ?? .infinity
             case .renting: m.renting ?? .infinity
             case .yield: -m.gross
+            case .price: m.value
             }
         }
         let sorted = ms.sorted { key($0) < key($1) }
         return VStack(alignment: .leading, spacing: 8) {
             heading("Affordability by metro",
-                    "Owning: the mortgage payment on the typical home, 20% down at today's rate, as a share of the median household income. Renting: the typical rent as a share of the median renter household's income. Zillow, October 2026.")
+                    "Home and rent: Zillow's typical home value and monthly rent. Payment: principal and interest on that home, 20% down at today's 30-year rate. Owning: Zillow's mortgage payment on the typical home as a share of the median household income. Renting: the typical rent as a share of the median renter household's income. October 2026.")
             Picker("Sort by", selection: $sort) {
                 ForEach(AffordabilitySort.allCases) { Text($0.label).tag($0) }
             }
             .pickerStyle(.segmented)
+            ScrollView(.horizontal) {
             Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 4) {
                 GridRow {
                     Text("").gridColumnAlignment(.trailing)
                     Text("metro").gridColumnAlignment(.leading)
-                    Text("owning")
-                    Text("renting")
+                    Text("home")
+                    Text("payment / mo")
+                    Text("rent / mo")
+                    Text("owning, of income")
+                    Text("renting, of income")
                     Text("rent yield")
                 }
                 .font(.caption.bold()).foregroundStyle(.secondary)
@@ -225,6 +234,9 @@ struct HousingComparison: View {
                     GridRow {
                         Text(m.isCountry ? "" : "\(sorted[..<i].filter { !$0.isCountry }.count + 1)").foregroundStyle(.secondary)
                         Text(m.name).fontWeight(m.isCountry ? .semibold : .regular)
+                        Text(dollars(m.value))
+                        Text(dollars(m.payment))
+                        Text(dollars(m.rent))
                         Text(m.owning.map(pct) ?? "—")
                         Text(m.renting.map(pct) ?? "—")
                         Text(pct(m.gross))
@@ -233,6 +245,7 @@ struct HousingComparison: View {
                 }
             }
             .font(.callout.monospacedDigit())
+            }
         }
     }
 
@@ -294,17 +307,19 @@ struct HousingComparison: View {
 
     private func pct(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(1))) + "%" }
     private func signed(_ v: Double) -> String { (v > 0 ? "+" : "") + pct(v) }
+    private func dollars(_ v: Double) -> String { v.formatted(.currency(code: "USD").precision(.fractionLength(0))) }
 }
 
 /// How the metros' affordability list is sorted, most affordable first.
 enum AffordabilitySort: String, CaseIterable, Identifiable {
-    case owning, renting, yield
+    case owning, renting, yield, price
     var id: String { rawValue }
     var label: String {
         switch self {
         case .owning: "owning, of income"
         case .renting: "renting, of income"
         case .yield: "rent yield"
+        case .price: "home price"
         }
     }
 }
