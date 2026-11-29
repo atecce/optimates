@@ -29,6 +29,11 @@ service Equities {
   // holdings, and its net assets at each report. With no ticker, only the
   // funds there are.
   rpc Fund(FundRequest) returns (FundResponse);
+  // How well valuation predicts market value, across every listing: the
+  // latest day's price-to-book beside what the valuation model (Ohlson,
+  // VALUATION.md) and naive baselines predict, and the typical error at
+  // each year-end.
+  rpc Valuation(ValuationRequest) returns (ValuationResponse);
 }
 
 message TickersRequest {}
@@ -390,4 +395,38 @@ message FundHolding {
   // The listing in this API (Dashboard) the holding is, where its ticker
   // matches one: the look-through from a fund to its companies.
   string listing = 14;
+}
+
+message ValuationRequest {}
+
+message ValuationResponse {
+  // Each listing's latest day (in the last 30), price-to-book above zero.
+  repeated ValuationPoint points = 1;
+  // At each December's last trading day, the median absolute log error of
+  // each prediction over the listings that have all of them.
+  repeated ValuationYear years = 2;
+}
+
+message ValuationPoint {
+  string ticker = 1;
+  int32 epoch_day = 2;
+  // The market's.
+  double price_to_book = 3;
+  // Ohlson's model (equities::valuation), where it gives one.
+  optional double model_price_to_book = 4;
+  // The median of the listing's industry (its SIC code's first two
+  // digits), where the industry has five or more listings.
+  optional double industry_price_to_book = 5;
+  // The SIC code's first two digits.
+  string industry = 6;
+  double market_cap = 7;
+}
+
+message ValuationYear {
+  int32 epoch_day = 1;
+  int32 listings = 2;
+  double model_error = 3;
+  double industry_error = 4;
+  double market_error = 5;
+  double book_error = 6;
 }

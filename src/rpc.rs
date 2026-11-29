@@ -37,6 +37,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/equities.v1.Equities/Holdings", post(holdings))
         .route("/equities.v1.Equities/Macro", post(macro_series))
         .route("/equities.v1.Equities/Fund", post(fund))
+        .route("/equities.v1.Equities/Valuation", post(valuation))
 }
 
 /// A Connect error: one of the protocol's codes, and a message.
@@ -251,6 +252,55 @@ async fn fund(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> R
         listing: r.get(13),
     }).collect();
     Ok(codec.encode(&response))
+}
+
+/// Predicted against actual price-to-book across the listings: the latest
+/// day's points, and the median absolute log error of each prediction at
+/// each year-end (Ohlson's model, the industry's median, the market's
+/// median, and book value: a price-to-book of 1).
+async fn valuation(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Result<Response, ConnectError> {
+    let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
+    let _req: pb::ValuationRequest = codec.decode(&body)?;
+    let client = app.client().await?;
+    let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+    let day = |d: NaiveDate| (d - epoch).num_days() as i32;
+    let points = client.query(
+        "WITH latest AS (
+           SELECT DISTINCT ON (m.ticker) m.ticker, m.date, m.price_to_book pb, m.fair_price_to_book fpb, m.market_cap,
+                  coalesce(left(i.sic, 2), '') grp
+           FROM market m JOIN listing l USING (ticker) JOIN issuer i ON i.id = l.issuer_id
+           WHERE m.price_to_book > 0 AND m.date > current_date - 30
+           ORDER BY m.ticker, m.date DESC),
+         ind AS (SELECT grp, percentile_cont(0.5) WITHIN GROUP (ORDER BY pb) v, count(*) n FROM latest GROUP BY grp)
+         SELECT l.ticker, l.date, l.pb, CASE WHEN l.fpb > 0 THEN l.fpb END, CASE WHEN ind.n >= 5 AND l.grp <> '' THEN ind.v END,
+                l.grp, l.market_cap
+         FROM latest l LEFT JOIN ind USING (grp) ORDER BY l.market_cap DESC", &[]).await?;
+    let years = client.query(
+        "WITH ye AS (
+           SELECT DISTINCT ON (m.ticker, extract(year FROM m.date)) date_trunc('year', m.date)::date + 364 yr_end,
+                  extract(year FROM m.date)::int yr, m.price_to_book pb, m.fair_price_to_book fpb, left(i.sic, 2) grp
+           FROM market m JOIN listing l USING (ticker) JOIN issuer i ON i.id = l.issuer_id
+           WHERE m.price_to_book > 0 AND extract(month FROM m.date) = 12
+           ORDER BY m.ticker, extract(year FROM m.date), m.date DESC),
+         ind AS (SELECT yr, grp, percentile_cont(0.5) WITHIN GROUP (ORDER BY pb) v, count(*) n FROM ye GROUP BY yr, grp),
+         mkt AS (SELECT yr, percentile_cont(0.5) WITHIN GROUP (ORDER BY pb) v FROM ye GROUP BY yr),
+         e AS (SELECT ye.yr, ye.yr_end, abs(ln(pb / fpb)) eo, abs(ln(pb / ind.v)) ei, abs(ln(pb / mkt.v)) em, abs(ln(pb)) eb
+               FROM ye JOIN ind USING (yr, grp) JOIN mkt USING (yr)
+               WHERE fpb > 0 AND ind.n >= 5)
+         SELECT max(yr_end), count(*)::int,
+                percentile_cont(0.5) WITHIN GROUP (ORDER BY eo), percentile_cont(0.5) WITHIN GROUP (ORDER BY ei),
+                percentile_cont(0.5) WITHIN GROUP (ORDER BY em), percentile_cont(0.5) WITHIN GROUP (ORDER BY eb)
+         FROM e GROUP BY yr HAVING count(*) >= 30 ORDER BY yr", &[]).await?;
+    Ok(codec.encode(&pb::ValuationResponse {
+        points: points.iter().map(|r| pb::ValuationPoint {
+            ticker: r.get(0), epoch_day: day(r.get(1)), price_to_book: r.get(2),
+            model_price_to_book: r.get(3), industry_price_to_book: r.get(4), industry: r.get(5), market_cap: r.get(6),
+        }).collect(),
+        years: years.iter().map(|r| pb::ValuationYear {
+            epoch_day: day(r.get(0)), listings: r.get(1),
+            model_error: r.get(2), industry_error: r.get(3), market_error: r.get(4), book_error: r.get(5),
+        }).collect(),
+    }))
 }
 
 /// How long a sync stays fresh: a Holdings call asking for a refresh within
