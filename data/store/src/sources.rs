@@ -27,7 +27,12 @@ pub struct Company {
 
 /// A company's 10-Ks, 10-Qs and 20-Fs in the EDGAR cache.
 pub fn edgar(cache: &edgar::Cache, ticker: Ticker) -> Result<Company, Box<dyn Error>> {
-    let cik = cache.cik(ticker.as_str())?;
+    edgar_cik(cache, cache.cik(ticker.as_str())?, ticker)
+}
+
+/// A filer's filings by its CIK, for one with no ticker (a captive
+/// lender); `ticker` only labels its values in memory ("CIK38009").
+pub fn edgar_cik(cache: &edgar::Cache, cik: u64, ticker: Ticker) -> Result<Company, Box<dyn Error>> {
     let mut company = Company::default();
     for f in cache.filings(cik, &edgar::FORMS)? {
         let filed = Filed {

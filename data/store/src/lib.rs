@@ -141,6 +141,18 @@ impl Store {
     /// found by its CIK or EDINET code, so a company on both regulators
     /// (`SAME_ISSUER`) is one issuer with two listings.
     pub fn write_company(&mut self, c: &Company) -> Result<i32, Box<dyn Error>> {
+        self.write_issuer_and(c, true)
+    }
+
+    /// Upsert an issuer with no listing of its own: a captive lender, such
+    /// as Ford Motor Credit, files its own 10-K, but its parent owns its
+    /// shares. No listing row is written; `c.ticker` only names the issuer
+    /// when the cache has no name.
+    pub fn write_issuer(&mut self, c: &Company) -> Result<i32, Box<dyn Error>> {
+        self.write_issuer_and(c, false)
+    }
+
+    fn write_issuer_and(&mut self, c: &Company, listed: bool) -> Result<i32, Box<dyn Error>> {
         let mut tx = self.db.transaction()?;
         let found = tx.query_opt(
             "SELECT id FROM issuer WHERE ($1::bigint IS NOT NULL AND cik = $1) OR ($2::text IS NOT NULL AND edinet_code = $2)
@@ -158,6 +170,10 @@ impl Store {
             None => tx.query_one("INSERT INTO issuer (name, cik, edinet_code, mops_code) VALUES ($1, $2, $3, $4) RETURNING id",
                 &[&name, &c.cik, &c.edinet_code, &c.mops_code])?.get(0),
         };
+        if !listed {
+            tx.commit()?;
+            return Ok(id);
+        }
         tx.execute("INSERT INTO listing (ticker, issuer_id, exchange, currency) VALUES ($1, $2, $3, $4)
                     ON CONFLICT (ticker) DO UPDATE SET issuer_id = EXCLUDED.issuer_id,
                         exchange = coalesce(EXCLUDED.exchange, listing.exchange), currency = EXCLUDED.currency",

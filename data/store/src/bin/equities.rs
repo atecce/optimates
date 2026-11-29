@@ -5,6 +5,8 @@
 //!
 //!     store-equities AAPL TM 7203.T          # read, derive, value, write
 //!     store-equities --list sp500/all.txt    # a list's tickers
+//!     store-equities CIK38009 CIK804269       # filers with no ticker (captive
+//!                                            # lenders): issuer, filings, facts
 //!     store-equities --dry-run AAPL          # the series, printed, nothing written
 //!     store-equities --dump [--latest] AAPL  # every value read, one a line
 //!
@@ -42,6 +44,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let mut tickers = Vec::new();
     for s in symbols {
+        // CIK38009: a filer with no ticker, by its CIK. The label stands in
+        // for a ticker in memory; no listing is written.
+        if let Some(cik) = unlisted_cik(&s) {
+            tickers.push(format!("CIK{}", cik).parse::<equities::Ticker>().map_err(|_| format!("CIK too long: {}", s))?);
+            continue;
+        }
         match s.parse::<equities::Ticker>() {
             Ok(t) => tickers.push(t),
             Err(_) => return Err(format!("not a ticker symbol: {}", s).into()),
@@ -74,7 +82,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     for equity in tickers {
         let mut items = Vec::new();
         // Tokyo tickers ("7203.T") come from EDINET, the rest from EDGAR.
-        let read = if is_mops(equity) {
+        let read = if let Some(cik) = unlisted_cik(equity.as_str()) {
+            eprintln!("{}: CIK {}, no listing", equity, cik);
+            store::sources::edgar_cik(&cache, cik, equity).map(|c| read_company(equity, "EDGAR", c, &mut items))
+        } else if is_mops(equity) {
             read_mops(&taiwan, equity, &mut items)
         } else if is_edinet(equity) {
             read_edinet(&japan, equity, &mut items)
@@ -88,8 +99,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             continue;
         }
         // Who the listing lists: the company modules are found by issuer.
-        let issuer = store::sources::issuer(&cache, &japan, equity)
-            .map_err(|e| eprintln!("{}: no issuer ({}): no company module", equity, e)).ok();
+        let issuer = match unlisted_cik(equity.as_str()) {
+            Some(cik) => Some(equities::Issuer::Sec(cik)),
+            None => store::sources::issuer(&cache, &japan, equity)
+                .map_err(|e| eprintln!("{}: no issuer ({}): no company module", equity, e)).ok(),
+        };
         if let Some(i) = issuer { equities::company::correct(i, &mut items) }
         equities::merge_nearby_dates(&mut items);
         equities::derive_quarters(&mut items);
@@ -209,6 +223,14 @@ fn open_store() -> Result<store::Store, Box<dyn Error>> {
 fn write_company(db: &mut store::Store, edgar: &edgar::Cache, edinet: &edinet::Cache, ticker: equities::Ticker,
                  items: &[equities::item::Reported], prices: Option<&[tiingo::Price]>,
                  market: &[equities::valuation::Market]) -> Result<Totals, Box<dyn Error>> {
+    if let Some(cik) = unlisted_cik(ticker.as_str()) {
+        // An issuer only: no listing, so no prices or market values.
+        let name = edgar.company(cik).ok().map(|i| i.name);
+        let issuer = db.write_issuer(&store::Company { ticker: ticker.as_str().to_string(), name, cik: Some(cik as i64),
+            edinet_code: None, mops_code: None, exchange: None, currency: "USD".to_string() })?;
+        let (filings, facts) = db.write_facts(issuer, items)?;
+        return Ok(Totals { companies: 1, filings, facts, ..Default::default() });
+    }
     let company = company(edgar, edinet, ticker)?;
     let issuer = db.write_company(&company)?;
     let (filings, facts) = db.write_facts(issuer, items)?;
@@ -300,6 +322,11 @@ fn read_edgar(cache: &edgar::Cache, equity: equities::Ticker, reported_items: &m
     eprintln!("{}: CIK {}", equity, cache.cik(equity.as_str())?);
     read_company(equity, "EDGAR", store::sources::edgar(cache, equity)?, reported_items);
     Ok(())
+}
+
+/// "CIK38009": a filer with no ticker (a captive lender), by its CIK.
+fn unlisted_cik(s: &str) -> Option<u64> {
+    s.strip_prefix("CIK").or_else(|| s.strip_prefix("cik")).filter(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))?.parse().ok()
 }
 
 /// A Tokyo Stock Exchange ticker, read from EDINET.
