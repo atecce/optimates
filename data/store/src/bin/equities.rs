@@ -106,6 +106,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         };
         if let Some(i) = issuer { equities::company::correct(i, &mut items) }
         equities::merge_nearby_dates(&mut items);
+        equities::expenses_positive(&mut items);
         equities::derive_quarters(&mut items);
         equities::derive_bank_revenue(&mut items);
         equities::derive_net_income(&mut items);
