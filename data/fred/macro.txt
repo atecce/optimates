@@ -33,7 +33,15 @@ WALCL                   # Fed's total assets ($m), weekly, 2002–
 # Money: Fisher's M and V
 M2SL                    # M2 ($bn), 1959–
 M2V                     # velocity of M2, quarterly, 1959–
-BOGMBASE                # monetary base ($m), 1959–
+BOGMBASE                # monetary base ($bn), 1959–
+M1SL                    # M1 ($bn), 1959–; savings deposits join it in May 2020
+M1V                     # velocity of M1, quarterly, 1959–
+CURRCIR                 # currency in circulation ($bn), 1917–
+WRESBAL                 # reserve balances with the Fed ($m), weekly, 1984–
+TOTRESNS                # total reserves ($bn), 1959–
+IORB                    # interest on reserve balances (%), daily, 2021–
+IOER                    # interest on excess reserves (%), daily, 2008–2021
+RRPONTSYD               # overnight reverse repurchases ($bn), daily, 2013–
 
 # Exchange rates: for companies reporting in another currency
 DEXTAUS                 # Taiwan dollars per US dollar, daily, 1983–

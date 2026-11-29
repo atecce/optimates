@@ -20,6 +20,12 @@
 //!   JST_HOUSING_<ISO>    housing's
 //!   JST_EQUITY_<ISO>     equities'
 //!
+//! And each country's money since 1870, as levels: JST_MONEY_<ISO> (broad
+//! money), JST_NARROWM_<ISO> (narrow; about the monetary base for the US),
+//! JST_GDP_<ISO> (nominal), JST_CPI_<ISO>, JST_STIR_<ISO> (the short rate,
+//! percent) and JST_PEG_<ISO> (1 in years of a fixed exchange rate: the
+//! gold standard, Bretton Woods).
+//!
 //! From the bea cache (bea-fetch), annual, dated January 1st: each Zillow
 //! metro's price level (US = 100), all items and housing (BEA_RPP_<rank>,
 //! BEA_RPPHOUSING_<rank>); and each state's, by its FIPS code (00 the
@@ -113,6 +119,17 @@ fn main() -> Result<(), Box<dyn Error>> {
             let nominal = if column == "housing_tr" { h } else { e };
             let real = (1.0 + nominal) / (c1 / c0) - 1.0;
             jst.entry((y.iso.clone(), kind)).or_insert_with(|| (y.country.clone(), Vec::new())).1.push((day, 100.0 * real));
+        }
+    }
+    // Money since 1870, for the Money screen: each country's levels as the
+    // database gives them (local currency, billions; the index for prices),
+    // dated January 1st of their year. For the US, narrow money is about
+    // the monetary base.
+    for (kind, column) in [("MONEY", "money"), ("NARROWM", "narrowm"), ("GDP", "gdp"), ("CPI", "cpi"),
+                           ("STIR", "stir"), ("PEG", "peg")] {
+        for y in &years {
+            let (Some(v), Some(day)) = (y.get(column), NaiveDate::from_ymd_opt(y.year, 1, 1)) else { continue };
+            jst.entry((y.iso.clone(), kind)).or_insert_with(|| (y.country.clone(), Vec::new())).1.push((day, v));
         }
     }
     let mut jst: Vec<_> = jst.into_iter().collect();
