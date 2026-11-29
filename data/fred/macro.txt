@@ -45,3 +45,11 @@ RRPONTSYD               # overnight reverse repurchases ($bn), daily, 2013–
 
 # Exchange rates: for companies reporting in another currency
 DEXTAUS                 # Taiwan dollars per US dollar, daily, 1983–
+
+# Vehicles: units sold in the US (BEA), millions at a seasonally adjusted
+# annual rate, monthly, 1976–
+TOTALSA                 # all vehicles
+ALTSALES                # light vehicles (cars and light trucks)
+LAUTOSA                 # cars
+LTRUCKSA                # light trucks
+HTRUCKSSAAR             # heavy trucks, 1967–
