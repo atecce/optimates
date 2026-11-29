@@ -50,6 +50,9 @@ struct FREDPanel {
     let title: String
     let lines: [Series]
     var format: Format = .points
+    /// Its own dates, whatever the picker says: a history since 1870 shows
+    /// nothing in the last five years' window.
+    var span: ClosedRange<Date>? = nil
 }
 
 /// A screen of FRED series (the API's Macro): it fetches `series`, keeps the
@@ -100,7 +103,7 @@ struct FREDScreen: View {
                 ForEach(panels(data ?? [:]), id: \.title) { panel in
                     Panel(title: panel.title, series: panel.lines, loading: data == nil && error == nil,
                           format: panel.format,
-                          range: range.dates(from: Date(timeIntervalSince1970: rangeFrom), to: Date(timeIntervalSince1970: rangeTo)),
+                          range: panel.span ?? range.dates(from: Date(timeIntervalSince1970: rangeFrom), to: Date(timeIntervalSince1970: rangeTo)),
                           selected: $selected)
                 }
                 Text("FRED (St. Louis Fed): \(source).")

@@ -27,7 +27,7 @@ private func year(_ year: Int) -> Date {
 }
 
 /// The countries whose money since 1870 the screen compares.
-private let countries = [("USA", "US"), ("GBR", "UK"), ("DEU", "Germany"), ("JPN", "Japan")]
+private let countries = [("USA", "US"), ("GBR", "UK"), ("DEU", "Germany (1923: hyperinflation)"), ("JPN", "Japan (1945: defeat, GDP collapsed)")]
 
 struct MoneyView: View {
     /// The sidebar's tag for this screen.
@@ -42,6 +42,8 @@ struct MoneyView: View {
                    header: { _ in AnyView(MoneyNotes()) }) { d in
             let s = { (id: String) in d[id] ?? [] }
             let us = { (kind: String) in s("JST_\(kind)_USA") }
+            // The macrohistory panels show their whole span whatever the picker says.
+            let history = year(1870)...year(2021)
             return [
                 FREDPanel(title: "the layers of money ($ trillions)", lines: [
                     Series(name: "M2: M1, small time deposits, retail money funds", points: scaled(s("M2SL"), by: 1e-3)),
@@ -75,24 +77,24 @@ struct MoneyView: View {
                 ]),
                 FREDPanel(title: "since 1870: broad money as a share of GDP (%)", lines: countries.map { iso, name in
                     Series(name: name, points: percentOf(s("JST_MONEY_\(iso)"), s("JST_GDP_\(iso)")))
-                }),
+                }, span: history),
                 FREDPanel(title: "since 1870, US: the money multiplier (broad money over narrow)", lines: [
                     Series(name: "broad over narrow money", points: quotient(us("MONEY"), us("NARROWM"))),
-                ], format: .ratio),
+                ], format: .ratio, span: history),
                 FREDPanel(title: "since 1870, US: money and prices over a year (%)", lines: [
                     Series(name: "broad money", points: yearOverYear(us("MONEY"))),
                     Series(name: "prices", points: yearOverYear(us("CPI"))),
-                ]),
+                ], span: history),
                 FREDPanel(title: "since 1870: a fixed exchange rate (1: the gold standard, Bretton Woods)", lines: countries.map { iso, name in
                     Series(name: name, points: s("JST_PEG_\(iso)"))
-                }, format: .ratio),
+                }, format: .ratio, span: history),
                 // Friedman and Schwartz's Great Contraction: the base rose, the money on it fell.
                 FREDPanel(title: "the Great Contraction, US, 1925–1940 (1929 = 100)", lines: [
                     ("broad money", "MONEY"), ("narrow money (about the base)", "NARROWM"),
                     ("prices", "CPI"), ("nominal GDP", "GDP"),
                 ].map { name, kind in
                     Series(name: name, points: indexed(us(kind), base: year(1929), from: year(1925), to: year(1940)))
-                }, format: .ratio),
+                }, format: .ratio, span: year(1925)...year(1940)),
             ]
         }
     }
