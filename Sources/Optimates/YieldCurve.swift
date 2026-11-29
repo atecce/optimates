@@ -101,12 +101,7 @@ struct YieldCurveCharts: View, Equatable {
         VStack(alignment: .leading, spacing: 24) {
             #if compiler(>=6.2)
             if #available(iOS 26, macOS 26, *), !curve.isEmpty {
-                VStack(alignment: .leading) {
-                    Text("the curve since \(Int(curve.firstYear)), as a surface").font(.headline)
-                    YieldSurface(curve: curve)
-                    Text("Maturity across (3m, 1y, 2y, 5y, 10y, 30y, evenly spaced), years in depth, yield up. Drag to turn it.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+                SurfaceSection(curve: curve)
             }
             #endif
             VStack(alignment: .leading) {
@@ -146,8 +141,57 @@ private func utcDate(_ year: Int, _ month: Int) -> Date {
 /// The curve as a surface: Swift Charts' 3D (iOS 26), built only by Xcode
 /// Cloud's compiler; the Mac's can't, so it's first seen on the phone.
 @available(iOS 26, macOS 26, *)
+private struct SurfaceSection: View {
+    let curve: YieldCurve
+    /// Swift Charts' 3D charts turn but don't zoom (a pose, no camera
+    /// distance): larger is the whole screen.
+    @State private var full = false
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            HStack {
+                Text("the curve since \(Int(curve.firstYear)), as a surface").font(.headline)
+                Spacer()
+                Button { full = true } label: {
+                    Label("Full screen", systemImage: "arrow.up.left.and.arrow.down.right")
+                }
+                .labelStyle(.iconOnly)
+            }
+            YieldSurface(curve: curve, height: 360)
+            Text("Maturity across (3m, 1y, 2y, 5y, 10y, 30y, evenly spaced), years in depth, yield up. Drag to turn it; the arrows open it full screen.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $full) { FullSurface(curve: curve) { full = false } }
+        #else
+        .sheet(isPresented: $full) { FullSurface(curve: curve) { full = false }.frame(minWidth: 800, minHeight: 600) }
+        #endif
+    }
+}
+
+/// The surface alone, as large as the screen allows.
+@available(iOS 26, macOS 26, *)
+private struct FullSurface: View {
+    let curve: YieldCurve
+    let done: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            YieldSurface(curve: curve, height: nil)
+                .padding()
+                .navigationTitle("the curve since \(Int(curve.firstYear))")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done", action: done) }
+                }
+        }
+    }
+}
+
+@available(iOS 26, macOS 26, *)
 private struct YieldSurface: View {
     let curve: YieldCurve
+    /// Points tall; nil fills what it's given.
+    let height: CGFloat?
     @State private var pose: Chart3DPose = .default
 
     var body: some View {
@@ -160,7 +204,7 @@ private struct YieldSurface: View {
         .chartYScale(domain: 0...16)
         .chartZScale(domain: curve.firstYear...curve.lastYear)
         .chart3DPose($pose)
-        .frame(height: 360)
+        .frame(height: height)
     }
 }
 #endif
