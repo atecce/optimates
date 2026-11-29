@@ -1,16 +1,22 @@
-//! Apple's residual income before XBRL, fiscal 1991–2010, from the 10-K
-//! figures in `equities::aapl::BEFORE_XBRL` and the Tiingo price history:
-//! the same columns as `backtest`'s persistence example prints from 2011.
+//! Residual income before XBRL, from the 10-K figures in a company's
+//! `BEFORE_XBRL` (Apple's fiscal 1991–2010, NVIDIA's 1999–2010) and the
+//! Tiingo price history: the same columns as `backtest`'s persistence
+//! example prints from the XBRL years on.
 //!
-//!     cargo run --release -p store --example aapl_history [-- R]     # R defaults to 0.09
-
-use equities::aapl::BEFORE_XBRL;
+//!     cargo run --release -p store --example before_xbrl -- AAPL [R]     # R defaults to 0.09
+//!     cargo run --release -p store --example before_xbrl -- NVDA [R]
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let r: f64 = std::env::args().nth(1).map(|s| s.parse()).transpose()?.unwrap_or(0.09);
-    let prices = tiingo::Cache::new(tiingo::Cache::default_dir()).prices("AAPL")?;
+    let ticker = std::env::args().nth(1).ok_or("a ticker: AAPL or NVDA")?.to_uppercase();
+    let r: f64 = std::env::args().nth(2).map(|s| s.parse()).transpose()?.unwrap_or(0.09);
+    let years: &[equities::Annual] = match ticker.as_str() {
+        "AAPL" => &equities::aapl::BEFORE_XBRL,
+        "NVDA" => &equities::nvda::BEFORE_XBRL,
+        _ => return Err(format!("no 10-Ks before XBRL for {ticker}").into()),
+    };
+    let prices = tiingo::Cache::new(tiingo::Cache::default_dir()).prices(&ticker)?;
     println!("{:<11} {:>6} {:>9} {:>9} {:>6} {:>7} {:>8}", "year end", "ROE", "x ($bn)", "M ($bn)", "M/B", "ω impl", "growth");
-    for y in &BEFORE_XBRL {
+    for y in years {
         // The close on the year end, or the last trading day before it
         // (unadjusted: in that day's shares, as the cover counts them).
         let close = prices.iter().filter(|p| p.day().is_some_and(|d| d <= y.year_end)).last().map(|p| p.close);
