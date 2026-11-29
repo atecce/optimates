@@ -27,7 +27,7 @@ pub struct Company {
 
 /// A company's 10-Ks, 10-Qs and 20-Fs in the EDGAR cache.
 pub fn edgar(cache: &edgar::Cache, ticker: Ticker) -> Result<Company, Box<dyn Error>> {
-    let cik = cache.cik(ticker.sec_symbol())?;
+    let cik = cache.cik(ticker.as_str())?;
     let mut company = Company::default();
     for f in cache.filings(cik, &edgar::FORMS)? {
         let filed = Filed {
@@ -37,7 +37,7 @@ pub fn edgar(cache: &edgar::Cache, ticker: Ticker) -> Result<Company, Box<dyn Er
             form: f.form.clone(),
             period_end: Some(f.report_date),
         };
-        match cache.filing(&f).and_then(|dir| edgar_statements(&dir, filed, ticker)) {
+        match cache.filing(&f).and_then(|dir| edgar_statements(&dir, filed, ticker, equities::Issuer::Sec(cik))) {
             Ok(s) => company.filings.push(Box::new(s)),
             Err(e) => match e.downcast_ref::<edgar::EdgarError>() {
                 Some(edgar::EdgarError::NoFilingSummary) => company.without_statements += 1,
@@ -50,11 +50,11 @@ pub fn edgar(cache: &edgar::Cache, ticker: Ticker) -> Result<Company, Box<dyn Er
 }
 
 /// One EDGAR filing from its folder: the index now, the pages as read.
-fn edgar_statements(dir: &std::path::Path, filed: Filed, ticker: Ticker) -> Result<EdgarFiling, Box<dyn Error>> {
+fn edgar_statements(dir: &std::path::Path, filed: Filed, ticker: Ticker, issuer: equities::Issuer) -> Result<EdgarFiling, Box<dyn Error>> {
     let summary = std::fs::read_to_string(dir.join("FilingSummary.xml"))?;
     let folder = dir.to_path_buf();
     let pages: edgar::filing::Pages = Box::new(move |file| Ok(std::fs::read_to_string(folder.join(file))?));
-    Ok(EdgarFiling::new(filed, ticker, &summary, pages))
+    Ok(EdgarFiling::new(filed, ticker, issuer, &summary, pages))
 }
 
 /// A company's annual, semiannual and quarterly reports in the EDINET cache.
@@ -82,7 +82,11 @@ pub fn edinet(cache: &edinet::Cache, ticker: Ticker) -> Result<Company, Box<dyn 
             Ok((name, std::fs::read(p)?))
         }).collect::<Result<Vec<_>, Box<dyn Error>>>());
         match files {
-            Ok(files) => company.filings.push(Box::new(EdinetReport::new(filed, ticker, kind, files))),
+            // Who filed it: the report's own EDINET code.
+            Ok(files) => match d.edinet_code.as_deref().and_then(equities::Issuer::edinet_code) {
+                Some(issuer) => company.filings.push(Box::new(EdinetReport::new(filed, ticker, issuer, kind, files))),
+                None => company.failures.push(format!("{} {}: no EDINET code", ticker, d.doc_id)),
+            },
             Err(e) => match e.downcast_ref::<edinet::EdinetError>() {
                 Some(edinet::EdinetError::NotFetched(_)) => company.not_fetched += 1,
                 _ => company.failures.push(format!("{} {}: {}", ticker, d.doc_id, e)),
@@ -114,16 +118,16 @@ pub fn mops(cache: &mops::Cache, ticker: Ticker) -> Result<Company, Box<dyn Erro
 
 /// An EDGAR filing from its folder, as the reader alone, for tools that
 /// read one statement at a time (dump_filing, trace).
-pub fn edgar_filing(dir: &std::path::Path, ticker: Ticker) -> Result<edgar::filing::Reader, Box<dyn Error>> {
+pub fn edgar_filing(dir: &std::path::Path, ticker: Ticker, issuer: equities::Issuer) -> Result<edgar::filing::Reader, Box<dyn Error>> {
     let summary = std::fs::read_to_string(dir.join("FilingSummary.xml"))?;
     let folder = dir.to_path_buf();
     let pages: edgar::filing::Pages = Box::new(move |file| Ok(std::fs::read_to_string(folder.join(file))?));
-    Ok(edgar::filing::reader(dir.display().to_string(), &summary, ticker, pages))
+    Ok(edgar::filing::reader(dir.display().to_string(), &summary, ticker, issuer, pages))
 }
 
 /// An EDGAR Financial_Report.xlsx from disk: `edgar::xlsx::reader`.
-pub fn edgar_workbook(path: &std::path::Path, ticker: Ticker) -> Result<edgar::xlsx::Reader, Box<dyn Error>> {
-    edgar::xlsx::reader(std::fs::read(path)?, ticker)
+pub fn edgar_workbook(path: &std::path::Path, ticker: Ticker, issuer: equities::Issuer) -> Result<edgar::xlsx::Reader, Box<dyn Error>> {
+    edgar::xlsx::reader(std::fs::read(path)?, ticker, issuer)
 }
 
 /// A FRED series from the fred cache, as equities' Series (its days with a
@@ -141,4 +145,20 @@ pub fn closes_and_splits(prices: &[tiingo::Price]) -> (equities::series::Series,
         .filter(|p| p.split_factor > 0.0 && p.split_factor != 1.0)
         .filter_map(|p| Some((p.day()?, p.split_factor))));
     (closes, splits)
+}
+
+/// The issuer a listing lists: a Taipei listing (2330.TW) its MOPS company
+/// code; a Tokyo listing (7203.T) the EDINET code its reports carry; any
+/// other its CIK, from the SEC's ticker map. The company modules are found
+/// by it (equities::company).
+pub fn issuer(edgar: &edgar::Cache, edinet: &edinet::Cache, ticker: Ticker) -> Result<equities::Issuer, Box<dyn Error>> {
+    let t = ticker.as_str();
+    if let Some(code) = t.strip_suffix(".TW") {
+        return Ok(equities::Issuer::Mops(code.parse()?));
+    }
+    if t.ends_with(".T") {
+        return edinet.reports(t)?.iter().find_map(|d| d.edinet_code.as_deref().and_then(equities::Issuer::edinet_code))
+            .ok_or_else(|| format!("{}: no EDINET code in its cached reports", t).into());
+    }
+    Ok(equities::Issuer::Sec(edgar.cik(t)?))
 }

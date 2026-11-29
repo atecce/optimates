@@ -62,12 +62,9 @@ impl std::fmt::Display for TiingoError {
 impl Error for TiingoError {}
 
 /// Tiingo's symbol for a ticker: lower case, with a dash for a share class
-/// ("BF.B" is "bf-b"). Berkshire is priced by its Class B shares.
+/// ("BF.B" and "BRK-B" are "bf-b" and "brk-b").
 pub fn symbol(ticker: &str) -> String {
-    match ticker.to_uppercase().as_str() {
-        "BRK" => "brk-b".to_string(),
-        t => t.replace('.', "-").to_lowercase(),
-    }
+    ticker.replace('.', "-").to_lowercase()
 }
 
 /// The cache, read only.
@@ -114,6 +111,6 @@ mod tests {
     fn symbols() {
         assert_eq!(symbol("TSLA"), "tsla");
         assert_eq!(symbol("BF.B"), "bf-b");
-        assert_eq!(symbol("BRK"), "brk-b");
+        assert_eq!(symbol("BRK-B"), "brk-b");
     }
 }

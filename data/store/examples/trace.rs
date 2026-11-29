@@ -18,10 +18,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let to = rest.get(1).map(|s| s.as_str()).unwrap_or("9999");
     let equity: equities::Ticker = ticker.parse().map_err(|_| "unknown ticker")?;
     let cache = edgar::Cache::new(edgar::Cache::default_dir());
-    let cik = cache.cik(equity.sec_symbol())?;
+    let cik = cache.cik(equity.as_str())?;
     for f in cache.filings(cik, &edgar::FORMS)? {
         let Ok(dir) = cache.filing(&f) else { continue };
-        let Ok(mut r) = store::sources::edgar_filing(&dir, equity) else { continue };
+        let Ok(mut r) = store::sources::edgar_filing(&dir, equity, equities::Issuer::Sec(cik)) else { continue };
         let mut items = Vec::new();
         for read in [r.process_balance_sheet(), r.process_income_statement(), r.process_cash_flow_statement()] {
             if let Ok(mut got) = read { items.append(&mut got) }

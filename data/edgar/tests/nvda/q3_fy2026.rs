@@ -60,7 +60,7 @@ fn report() {
 
     let income_statements = vec![
         IncomeStatement {
-            ticker: equities::Ticker::NVDA,
+            ticker: equities::Ticker::new("NVDA"),
             date: chrono::NaiveDate::from_ymd_opt(2024, 10, 27).unwrap(),
             p: equities::Period::ThreeMonths,
 
@@ -77,7 +77,7 @@ fn report() {
             income_tax_expense: 3_007_000_000.0,
         },
         IncomeStatement {
-            ticker: equities::Ticker::NVDA,
+            ticker: equities::Ticker::new("NVDA"),
             date: chrono::NaiveDate::from_ymd_opt(2024, 10, 27).unwrap(),
             p: equities::Period::NineMonths,
 
@@ -95,7 +95,7 @@ fn report() {
         },
 
         IncomeStatement {
-            ticker: equities::Ticker::NVDA,
+            ticker: equities::Ticker::new("NVDA"),
             date: chrono::NaiveDate::from_ymd_opt(2025, 10, 26).unwrap(),
             p: equities::Period::ThreeMonths,
 
@@ -112,7 +112,7 @@ fn report() {
             income_tax_expense: 6_026_000_000.0,
         },
         IncomeStatement {
-            ticker: equities::Ticker::NVDA,
+            ticker: equities::Ticker::new("NVDA"),
             date: chrono::NaiveDate::from_ymd_opt(2025, 10, 26).unwrap(),
             p: equities::Period::NineMonths,
 
@@ -132,7 +132,7 @@ fn report() {
 
     let cash_flow_statements = vec![
         CashFlowStatement {
-            ticker: equities::Ticker::NVDA,
+            ticker: equities::Ticker::new("NVDA"),
             date: chrono::NaiveDate::from_ymd_opt(2024, 10, 27).unwrap(),
             p: equities::Period::NineMonths,
 
@@ -171,7 +171,7 @@ fn report() {
             cash_paid_for_income_taxes_net: 10_989_000_000.0,
         },
         CashFlowStatement {
-            ticker: equities::Ticker::NVDA,
+            ticker: equities::Ticker::new("NVDA"),
             date: chrono::NaiveDate::from_ymd_opt(2025, 10, 26).unwrap(),
             p: equities::Period::NineMonths,
 
@@ -212,7 +212,7 @@ fn report() {
     ];
 
 
-    let mut r = crate::common::workbook(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/nvda/2025-11-19.xlsx")), equities::Ticker::NVDA).unwrap();
+    let mut r = crate::common::workbook(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/nvda/2025-11-19.xlsx")), equities::Ticker::new("NVDA"), equities::nvda::ISSUERS[0]).unwrap();
 
     crate::common::assert_reported(r.process_balance_sheet().unwrap(), balance_sheets.into_iter().map(|sheet| sheet.reported()).flatten().collect());
     crate::common::assert_reported(r.process_income_statement().unwrap(), income_statements.into_iter().map(|stmt| stmt.reported()).flatten().collect());

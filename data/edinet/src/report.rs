@@ -28,7 +28,7 @@ use std::error::Error;
 use chrono::{Months, NaiveDate};
 
 use equities::item::{Filed, Item, Reported, Unit};
-use equities::{Currency, Period, Ticker};
+use equities::{Currency, Issuer, Period, Ticker};
 
 /// One fact: element, label, context, unit and value.
 struct Fact {
@@ -160,7 +160,7 @@ fn number(s: &str) -> Option<f64> {
 /// each (file name, bytes) as the caller read them: no files. `filed` is
 /// the report (its period end, the day it was submitted), `kind` what
 /// report it is.
-pub fn read_csv(filed: &Filed, kind: Kind, ticker: Ticker, files: &[(String, Vec<u8>)]) -> Result<Vec<Reported>, Box<dyn Error>> {
+pub fn read_csv(filed: &Filed, kind: Kind, ticker: Ticker, issuer: Issuer, files: &[(String, Vec<u8>)]) -> Result<Vec<Reported>, Box<dyn Error>> {
     let end = filed.period_end.ok_or("report without a period")?;
 
     // Several elements can report one item (an IFRS and a summary element):
@@ -172,8 +172,8 @@ pub fn read_csv(filed: &Filed, kind: Kind, ticker: Ticker, files: &[(String, Vec
         if !name.starts_with("jpcrp") { continue; }
         for fact in read_facts(bytes)? {
             if fact.context.contains('_') { continue; }
-            let Some((item, rank)) = equities::company::item_ranked(ticker, &element_tag(&fact.element))
-                .or_else(|| equities::company::label_item(ticker, &fact.label).map(|i| (i, usize::MAX))) else { continue };
+            let Some((item, rank)) = equities::company::item_ranked(issuer, &element_tag(&fact.element))
+                .or_else(|| equities::company::label_item(issuer, &fact.label).map(|i| (i, usize::MAX))) else { continue };
             let Some((date, p)) = context_period(&fact.context, kind, end) else { continue };
             let Some(val) = number(&fact.value) else { continue };
             // Units: "JPY", "JPYPerShares", "shares", and others for foreign
@@ -205,13 +205,14 @@ pub fn read_csv(filed: &Filed, kind: Kind, ticker: Ticker, files: &[(String, Vec
 pub struct EdinetReport {
     filed: Filed,
     ticker: Ticker,
+    issuer: Issuer,
     kind: Kind,
     files: Vec<(String, Vec<u8>)>,
 }
 
 impl EdinetReport {
-    pub fn new(filed: Filed, ticker: Ticker, kind: Kind, files: Vec<(String, Vec<u8>)>) -> EdinetReport {
-        EdinetReport { filed, ticker, kind, files }
+    pub fn new(filed: Filed, ticker: Ticker, issuer: Issuer, kind: Kind, files: Vec<(String, Vec<u8>)>) -> EdinetReport {
+        EdinetReport { filed, ticker, issuer, kind, files }
     }
 }
 
@@ -219,7 +220,7 @@ impl equities::statements::Statements for EdinetReport {
     fn filed(&self) -> &Filed { &self.filed }
 
     fn read(&mut self) -> equities::statements::Read {
-        match read_csv(&self.filed, self.kind, self.ticker, &self.files) {
+        match read_csv(&self.filed, self.kind, self.ticker, self.issuer, &self.files) {
             Ok(items) => equities::statements::Read { items, notes: Vec::new() },
             Err(e) => equities::statements::Read { items: Vec::new(), notes: vec![format!("{}: {}", self.filed.accession, e)] },
         }

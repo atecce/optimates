@@ -28,7 +28,7 @@ fn main() -> Result<(), Box<dyn Error>> {
              ext == Some("xlsx")
         })
         .map(|f| f.path()) {
-        match new_reader(&path, equities::Ticker::NVDA) {
+        match new_reader(&path, equities::Ticker::new("NVDA"), equities::nvda::ISSUERS[0]) {
             Ok(mut r) => {
                 match r.process_balance_sheet() {
                     Ok(mut ret) => reported_items.append(&mut ret),

@@ -14,7 +14,7 @@ fn main() -> Result<(), Box<dyn Error>>{
         })
         .map(|f| f.path()) {
 
-        match new_reader(&path, equities::Ticker::NVDA) {
+        match new_reader(&path, equities::Ticker::new("NVDA"), equities::nvda::ISSUERS[0]) {
             Ok(mut r) => {
                 match r.items(BalanceSheet) {
                     Ok(items) => {

@@ -105,7 +105,7 @@ fn report() {
         },
     ];
 
-    let mut r = crate::common::filing_dir(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/tsla/000156459020019931")), equities::Ticker::TSLA).unwrap();
+    let mut r = crate::common::filing_dir(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/tsla/000156459020019931")), equities::Ticker::new("TSLA"), equities::tsla::ISSUERS[0]).unwrap();
 
     let balance = r.process_balance_sheet().unwrap();
     // Total debt: the current portion of debt and finance leases plus the

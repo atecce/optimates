@@ -35,14 +35,14 @@ pub fn assert_reported(mut actual: Vec<Reported>, mut expected: Vec<Reported>) {
 
 /// A test's filing from its folder in the repository (tsla/filings/…):
 /// the reader with its files. Tests read fixtures; the library doesn't.
-pub fn filing_dir(dir: &std::path::Path, ticker: equities::Ticker) -> Result<edgar::filing::Reader, Box<dyn std::error::Error>> {
+pub fn filing_dir(dir: &std::path::Path, ticker: equities::Ticker, issuer: equities::Issuer) -> Result<edgar::filing::Reader, Box<dyn std::error::Error>> {
     let summary = std::fs::read_to_string(dir.join("FilingSummary.xml"))?;
     let folder = dir.to_path_buf();
     let pages: edgar::filing::Pages = Box::new(move |file| Ok(std::fs::read_to_string(folder.join(file))?));
-    Ok(edgar::filing::reader(dir.display().to_string(), &summary, ticker, pages))
+    Ok(edgar::filing::reader(dir.display().to_string(), &summary, ticker, issuer, pages))
 }
 
 /// A test's workbook from the repository (nvda/filings/…).
-pub fn workbook(path: &std::path::Path, ticker: equities::Ticker) -> Result<edgar::xlsx::Reader, Box<dyn std::error::Error>> {
-    edgar::xlsx::reader(std::fs::read(path)?, ticker)
+pub fn workbook(path: &std::path::Path, ticker: equities::Ticker, issuer: equities::Issuer) -> Result<edgar::xlsx::Reader, Box<dyn std::error::Error>> {
+    edgar::xlsx::reader(std::fs::read(path)?, ticker, issuer)
 }

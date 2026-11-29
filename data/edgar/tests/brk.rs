@@ -12,7 +12,7 @@ use equities::Ticker;
 #[test]
 fn the_reader_agrees() {
     let path = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/brk/000119312526083899"));
-    let mut r = common::filing_dir(path, Ticker::BRK).unwrap();
+    let mut r = common::filing_dir(path, Ticker::new("BRK-B"), equities::brk::ISSUERS[0]).unwrap();
     let read: Vec<Reported> = [
         equities::Reader::process_balance_sheet(&mut r).unwrap(),
         equities::Reader::process_income_statement(&mut r).unwrap(),

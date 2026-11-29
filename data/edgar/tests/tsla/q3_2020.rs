@@ -173,7 +173,7 @@ fn q3_2020() {
         .collect();
 
     let readers: Vec<Box<dyn Reader>> = vec![
-        Box::new(crate::common::filing_dir(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/tsla/000156459020047486")), equities::Ticker::TSLA).unwrap()),
+        Box::new(crate::common::filing_dir(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/tsla/000156459020047486")), equities::Ticker::new("TSLA"), equities::tsla::ISSUERS[0]).unwrap()),
     ];
 
     for mut r in readers {

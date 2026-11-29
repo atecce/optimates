@@ -21,7 +21,7 @@ use scraper::{ElementRef, Html, Selector};
 use equities::item::{Item, Reported};
 use crate::sheet_info::{new_sheet_info, SheetType};
 use equities::Reader as R;
-use equities::Ticker;
+use equities::{Issuer, Ticker};
 
 pub use crate::{parse_filing_summary, Report};
 
@@ -33,6 +33,9 @@ pub struct Reader {
     /// What the filing is called in messages (its folder, its accession).
     name: String,
     ticker: Ticker,
+    /// Who filed it: the company modules' elements and names are looked up
+    /// by issuer (equities::company).
+    issuer: Issuer,
     reports: Vec<Report>,
     pages: Pages,
     /// What the reader left out and why, for the caller to report.
@@ -41,8 +44,8 @@ pub struct Reader {
 
 /// A filing from its index (FilingSummary.xml's text) and its pages: no
 /// files, no network; `pages` is the caller's.
-pub fn reader(name: impl Into<String>, summary: &str, ticker: Ticker, pages: Pages) -> Reader {
-    Reader { name: name.into(), ticker, reports: parse_filing_summary(summary), pages, warnings: Default::default() }
+pub fn reader(name: impl Into<String>, summary: &str, ticker: Ticker, issuer: Issuer, pages: Pages) -> Reader {
+    Reader { name: name.into(), ticker, issuer, reports: parse_filing_summary(summary), pages, warnings: Default::default() }
 }
 
 
@@ -227,18 +230,18 @@ impl Reader {
             .zip(&table.tags)
             .filter(|(row, _)| !row.iter().all(|c| matches!(c, Data::Empty)))
             .map(|(row, tag)| {
-                let item = row_item(self.ticker, tag.as_deref(), label(row)).filter(|(i, _)| i.is_cash_flow() == cash_flow);
+                let item = row_item(self.issuer, tag.as_deref(), label(row)).filter(|(i, _)| i.is_cash_flow() == cash_flow);
                 (row.as_slice(), (tag.as_deref(), item))
             })
             .unzip();
-        drop_segment_rows(self.ticker, &rows, &tags, &mut items);
+        drop_segment_rows(self.issuer, &rows, &tags, &mut items);
         let balance_sheet = sheet_type == SheetType::BalanceSheet;
         let sheet_info = new_sheet_info(&rows, sheet_type)?;
         if !sheet_info.skipped.is_empty() {
             self.warnings.borrow_mut().push(format!("{} ({}): skipped columns under unrecognized period heading(s) {:?}",
                 report.file, what, sheet_info.skipped));
         }
-        let mut debt = if balance_sheet { total_debt(self.ticker, &rows, &tags, &sheet_info) } else { Vec::new() };
+        let mut debt = if balance_sheet { total_debt(self.ticker, self.issuer, &rows, &tags, &sheet_info) } else { Vec::new() };
         let mut reported = crate::xlsx::Reader::reported_items_with(self.ticker, &rows, sheet_info, |r, _| items[r])?;
         reported.append(&mut debt);
         equities::calibrate_shares(&mut reported);
@@ -285,7 +288,7 @@ impl Reader {
             if member.to_lowercase().contains("special voting") { continue; }
             for (c, cell) in row.iter().enumerate() {
                 let (Data::Float(v), Some(date)) = (cell, dates.get(&c)) else { continue };
-                let per_share = if self.ticker == Ticker::BRK && member.contains("Class A") { 1500.0 } else { 1.0 };
+                let per_share = equities::company::cover_shares_per(self.issuer, &member);
                 let (d, sum) = total.get_or_insert((*date, 0.0));
                 if *d == *date {
                     *sum += v * multiplier * per_share;
@@ -323,7 +326,7 @@ fn label<'a>(row: &'a [Data]) -> Option<&'a str> {
 /// element is the axis ("srt_ProductOrServiceAxis", labeled with the member,
 /// "Automotive Revenues"). Where the member names a part of an item
 /// (`Item::part_of`), only that item's rows report the part.
-fn drop_segment_rows(ticker: Ticker, rows: &[&[Data]], tags: &[Option<&str>], items: &mut [Option<(Item, usize)>]) {
+fn drop_segment_rows(issuer: Issuer, rows: &[&[Data]], tags: &[Option<&str>], items: &mut [Option<(Item, usize)>]) {
     use std::collections::{HashMap, HashSet};
     let mut segment: Vec<Option<usize>> = Vec::with_capacity(rows.len());
     let mut member_items: HashMap<usize, Item> = HashMap::new();
@@ -334,7 +337,7 @@ fn drop_segment_rows(ticker: Ticker, rows: &[&[Data]], tags: &[Option<&str>], it
             current = Some(r);
             // "[Member]", or "[member]" (Honda).
             let member = l.strip_suffix("[Member]").or_else(|| l.strip_suffix("[member]")).unwrap_or(l).trim();
-            if let Some(item) = equities::company::label_item(ticker, l).or_else(|| equities::company::label_item(ticker, member)) {
+            if let Some(item) = equities::company::label_item(issuer, l).or_else(|| equities::company::label_item(issuer, member)) {
                 member_items.insert(r, item);
             }
         }
@@ -422,7 +425,7 @@ fn is_debt(tag: &str) -> bool {
 /// sections together are the company; a car maker's automotive and lending
 /// sections are also reported on their own (AutomotiveDebt,
 /// FinancialServicesDebt).
-fn total_debt(ticker: Ticker, rows: &[&[Data]], tags: &[Option<&str>], info: &crate::sheet_info::SheetInfo) -> Vec<Reported> {
+fn total_debt(ticker: Ticker, issuer: Issuer, rows: &[&[Data]], tags: &[Option<&str>], info: &crate::sheet_info::SheetInfo) -> Vec<Reported> {
     use std::collections::HashMap;
     // Each row's section: None on the face, else the member's label.
     let mut section: Option<&str> = None;
@@ -472,7 +475,7 @@ fn total_debt(ticker: Ticker, rows: &[&[Data]], tags: &[Option<&str>], info: &cr
         // A car maker's automotive or lending section, by the item its
         // member names (as for revenue).
         let part = s.map(|l| l.strip_suffix("[Member]").or_else(|| l.strip_suffix("[member]")).unwrap_or(l).trim())
-            .and_then(|m| equities::company::label_item(ticker, m));
+            .and_then(|m| equities::company::label_item(issuer, m));
         match part {
             Some(Item::AutomotiveRevenue) => out.push(make(Item::AutomotiveDebt, *col, *v)),
             Some(Item::FinancialServicesRevenue) => out.push(make(Item::FinancialServicesDebt, *col, *v)),
@@ -504,14 +507,14 @@ fn is_extension(tag: &str) -> bool {
 ///
 /// Visible to the crate, so a company's module can test how its own rows
 /// read (gs).
-pub fn row_item(ticker: Ticker, tag: Option<&str>, label: Option<&str>) -> Option<(Item, usize)> {
-    let by_label = || label.and_then(|l| equities::company::label_item(ticker, l)).map(|i| (i, 0));
+pub fn row_item(issuer: Issuer, tag: Option<&str>, label: Option<&str>) -> Option<(Item, usize)> {
+    let by_label = || label.and_then(|l| equities::company::label_item(issuer, l)).map(|i| (i, 0));
     match tag {
         None => by_label(),
         Some("us-gaap_RevenueFromContractWithCustomerIncludingAssessedTax")
             if !label.is_some_and(|l| { let l = l.to_lowercase(); l.contains("revenue") || l.contains("sales") }) => None,
         // The company's own elements first (its module), then the shared.
-        Some(tag) => match equities::company::item_ranked(ticker, tag) {
+        Some(tag) => match equities::company::item_ranked(issuer, tag) {
             Some(item) => Some(item),
             None if is_extension(tag) || tag.ends_with("Axis") || tag.ends_with("Member") => by_label(),
             None => None,
@@ -536,12 +539,12 @@ mod tests {
     #[test]
     fn contract_revenue_including_taxes_needs_a_revenue_label() {
         let tag = Some("us-gaap_RevenueFromContractWithCustomerIncludingAssessedTax");
-        assert_eq!(row_item(Ticker::AAPL, tag, Some("Total revenue")).map(|r| r.0), Some(Item::Revenue));
-        assert_eq!(row_item(Ticker::AAPL, tag, Some("Net sales")).map(|r| r.0), Some(Item::Revenue));
+        assert_eq!(row_item(Issuer::Sec(320193), tag, Some("Total revenue")).map(|r| r.0), Some(Item::Revenue));
+        assert_eq!(row_item(Issuer::Sec(320193), tag, Some("Net sales")).map(|r| r.0), Some(Item::Revenue));
         // A bank's fee income: part of its income, not its revenue.
-        assert_eq!(row_item(Ticker::AAPL, tag, Some("Fee and commission income")), None);
+        assert_eq!(row_item(Issuer::Sec(320193), tag, Some("Fee and commission income")), None);
         // Other elements don't need it.
-        assert_eq!(row_item(Ticker::GS, Some("us-gaap_RevenuesNetOfInterestExpense"), Some("Total net revenues")).map(|r| r.0),
+        assert_eq!(row_item(Issuer::Sec(886982), Some("us-gaap_RevenuesNetOfInterestExpense"), Some("Total net revenues")).map(|r| r.0),
                    Some(Item::Revenue));
     }
 
@@ -586,9 +589,9 @@ pub struct EdgarFiling {
 impl EdgarFiling {
     /// `summary`: FilingSummary.xml's text; `pages`: a page's text by file
     /// name, as the reader asks for it.
-    pub fn new(filed: equities::item::Filed, ticker: Ticker, summary: &str, pages: Pages) -> EdgarFiling {
+    pub fn new(filed: equities::item::Filed, ticker: Ticker, issuer: Issuer, summary: &str, pages: Pages) -> EdgarFiling {
         let name = format!("{} {} {} ({})", ticker, filed.form, filed.period_end.map(|d| d.to_string()).unwrap_or_default(), filed.accession);
-        EdgarFiling { reader: reader(name, summary, ticker, pages), filed }
+        EdgarFiling { reader: reader(name, summary, ticker, issuer, pages), filed }
     }
 }
 

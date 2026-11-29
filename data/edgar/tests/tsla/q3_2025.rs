@@ -285,7 +285,7 @@ fn report() {
         }
     ];
 
-    let mut r = crate::common::filing_dir(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/tsla/000162828025045968")), equities::Ticker::TSLA).unwrap();
+    let mut r = crate::common::filing_dir(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/tsla/000162828025045968")), equities::Ticker::new("TSLA"), equities::tsla::ISSUERS[0]).unwrap();
     crate::common::assert_reported(r.process_balance_sheet().unwrap(), balance_sheets.into_iter().map(|sheet| sheet.reported()).flatten().collect());
     crate::common::assert_reported(r.process_income_statement().unwrap(), income_statements.into_iter().map(|stmt| stmt.reported()).flatten().collect());
     crate::common::assert_reported(r.process_cash_flow_statement().unwrap(), cash_flow_statements.into_iter().map(|stmt| stmt.reported()).flatten().collect());

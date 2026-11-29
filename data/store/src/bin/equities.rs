@@ -87,7 +87,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         if items.is_empty() {
             continue;
         }
-        equities::company::correct(equity, &mut items);
+        // Who the listing lists: the company modules are found by issuer.
+        let issuer = store::sources::issuer(&cache, &japan, equity)
+            .map_err(|e| eprintln!("{}: no issuer ({}): no company module", equity, e)).ok();
+        if let Some(i) = issuer { equities::company::correct(i, &mut items) }
         equities::merge_nearby_dates(&mut items);
         equities::derive_quarters(&mut items);
         equities::derive_bank_revenue(&mut items);
@@ -101,7 +104,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         // A sibling listing's reports too, when the module names one (TSM:
         // TSMC's Taipei listing, for its quarters).
         let mut sibling = Vec::new();
-        if let Some(other) = equities::company::valued_with(equity) {
+        if let Some(other) = issuer.and_then(equities::company::valued_with).filter(|o| *o != equity) {
             let read = if is_mops(other) { read_mops(&taiwan, other, &mut sibling) }
                        else if is_edinet(other) { read_edinet(&japan, other, &mut sibling) }
                        else { read_edgar(&cache, other, &mut sibling) };
@@ -112,14 +115,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         // The FRED series its valuation needs, from the fred cache.
         let mut series = equities::company::SeriesById::new();
-        for id in equities::company::valuation_series(equity) {
+        for id in issuer.map(equities::company::valuation_series).unwrap_or_default() {
             match store::sources::fred_series(id) {
                 Ok(s) => { series.insert(id, s); }
                 Err(e) => eprintln!("{}: no {} ({}): valued without it", equity, id, e),
             }
         }
-        let valued: Vec<_> = equities::company::valuation_items(equity, if sibling.is_empty() { &items } else { &sibling }, &series)
-            .into_iter().chain(items.iter().cloned()).collect();
+        let valued: Vec<_> = issuer.map(|i| equities::company::valuation_items(i, if sibling.is_empty() { &items } else { &sibling }, &series))
+            .unwrap_or_default().into_iter().chain(items.iter().cloned()).collect();
         // Its closes and splits, if the tiingo cache has the ticker.
         let company_prices = prices.prices(equity.as_str()).ok();
         let market = company_prices.as_deref().map(store::sources::closes_and_splits)
@@ -236,10 +239,10 @@ fn company(edgar: &edgar::Cache, edinet: &edinet::Cache, t: equities::Ticker) ->
         Ok(store::Company { ticker: t.as_str().to_string(), name: last.filer_name.clone(), cik, edinet_code: code,
             mops_code: None, exchange: Some("TSE".to_string()), currency: "JPY".to_string() })
     } else {
-        let cik = edgar.cik(t.sec_symbol())?;
+        let cik = edgar.cik(t.as_str())?;
         let info = edgar.company(cik).ok();
         let exchange = info.as_ref().and_then(|i| {
-            let at = i.tickers.iter().position(|x| x.eq_ignore_ascii_case(t.sec_symbol()))?;
+            let at = i.tickers.iter().position(|x| x.eq_ignore_ascii_case(t.as_str()))?;
             i.exchanges.get(at).cloned().flatten()
         });
         let edinet_code = store::SAME_ISSUER.iter().find(|(_, us)| *us == t.as_str()).map(|(e, _)| e.to_string());
@@ -294,7 +297,7 @@ fn read_company(equity: equities::Ticker, source: &str, company: store::sources:
 }
 
 fn read_edgar(cache: &edgar::Cache, equity: equities::Ticker, reported_items: &mut Vec<equities::item::Reported>) -> Result<(), Box<dyn Error>> {
-    eprintln!("{}: CIK {}", equity, cache.cik(equity.sec_symbol())?);
+    eprintln!("{}: CIK {}", equity, cache.cik(equity.as_str())?);
     read_company(equity, "EDGAR", store::sources::edgar(cache, equity)?, reported_items);
     Ok(())
 }
