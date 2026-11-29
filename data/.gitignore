@@ -19,3 +19,4 @@ tiingo/nightly/log.*
 tiingo/nightly/launchd.log
 /french/cache/
 /zillow/cache/
+/macrohistory/cache/

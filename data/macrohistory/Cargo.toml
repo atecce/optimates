@@ -1,0 +1,23 @@
+[package]
+name = "macrohistory"
+version = "0.1.0"
+edition = "2024"
+
+# The Jordà-Schularick-Taylor Macrohistory Database (macrohistory.net) as a
+# source: yearly macroeconomic and asset-return data for 18 countries since
+# 1870, cached on disk under cache/, and the fetcher. Readers of the cache
+# depend on this crate without the `fetch` feature, so they never touch the
+# network.
+
+[features]
+default = ["fetch"]
+fetch = ["dep:reqwest"]
+
+[dependencies]
+calamine = "0.38.0"
+reqwest = { version = "0.13.4", features = ["blocking"], optional = true }
+
+[[bin]]
+name = "macrohistory-fetch"
+path = "src/bin/fetch.rs"
+required-features = ["fetch"]
