@@ -24,6 +24,7 @@
 		E0000000000000000000A017 /* RealEstate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B015 /* RealEstate.swift */; };
 		E0000000000000000000A018 /* YieldCurve.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B016 /* YieldCurve.swift */; };
 		E0000000000000000000A0FF /* Housing.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B0FF /* Housing.swift */; };
+		E0000000000000000000A100 /* Money.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B100 /* Money.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -53,6 +54,7 @@
 		E0000000000000000000B015 /* RealEstate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealEstate.swift; sourceTree = "<group>"; };
 		E0000000000000000000B016 /* YieldCurve.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YieldCurve.swift; sourceTree = "<group>"; };
 		E0000000000000000000B0FF /* Housing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Housing.swift; sourceTree = "<group>"; };
+		E0000000000000000000B100 /* Money.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Money.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -100,6 +102,7 @@
 				E0000000000000000000B015 /* RealEstate.swift */,
 				E0000000000000000000B016 /* YieldCurve.swift */,
 				E0000000000000000000B0FF /* Housing.swift */,
+				E0000000000000000000B100 /* Money.swift */,
 				E0000000000000000000E005 /* Generated */,
 			);
 			path = Sources/Optimates;
@@ -243,6 +246,7 @@
 				E0000000000000000000A017 /* RealEstate.swift in Sources */,
 				E0000000000000000000A018 /* YieldCurve.swift in Sources */,
 				E0000000000000000000A0FF /* Housing.swift in Sources */,
+				E0000000000000000000A100 /* Money.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

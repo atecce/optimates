@@ -22,6 +22,7 @@ struct ContentView: View {
             List(selection: $ticker) {
                 if search.isEmpty {
                     Label("Portfolio", systemImage: "chart.pie").tag(PortfolioView.tag)
+                    Label("Money", systemImage: "banknote").tag(MoneyView.tag)
                     Label("π and r", systemImage: "percent").tag(MacroView.tag)
                     Label("Real estate", systemImage: "house").tag(RealEstateView.tag)
                     Label("Yield curve", systemImage: "chart.line.uptrend.xyaxis").tag(YieldCurveView.tag)
@@ -51,6 +52,8 @@ struct ContentView: View {
         } detail: {
             if ticker == PortfolioView.tag {
                 PortfolioView()
+            } else if ticker == MoneyView.tag {
+                MoneyView()
             } else if ticker == MacroView.tag {
                 MacroView()
             } else if ticker == RealEstateView.tag {
@@ -101,6 +104,7 @@ struct ContentView: View {
         guard ticker == nil, let t = ProcessInfo.processInfo.environment["EQUITIES_TICKER"]?.uppercased() else { return }
         switch t {
         case "PORTFOLIO": ticker = PortfolioView.tag
+        case "MONEY": ticker = MoneyView.tag
         case "MACRO": ticker = MacroView.tag
         case "REALESTATE": ticker = RealEstateView.tag
         case "YIELDCURVE": ticker = YieldCurveView.tag
