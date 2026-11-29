@@ -175,7 +175,7 @@ pub fn default_list() -> PathBuf {
 /// macro.txt (inflation, the output gap, policy, money), realestate.txt
 /// (mortgages, house prices, rents, building, ownership and credit).
 pub fn lists() -> Vec<PathBuf> {
-    ["rates.txt", "macro.txt", "realestate.txt"].iter().map(|f| Path::new(env!("CARGO_MANIFEST_DIR")).join(f)).collect()
+    ["rates.txt", "macro.txt", "realestate.txt", "wages.txt"].iter().map(|f| Path::new(env!("CARGO_MANIFEST_DIR")).join(f)).collect()
 }
 
 #[cfg(test)]
