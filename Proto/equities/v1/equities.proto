@@ -51,18 +51,26 @@ message DashboardRequest {
   repeated Period periods = 3;
   // Market series, each in the currency of the market.
   repeated MarketField market = 4;
+  // Every valuation model's market values (the valuation crate, at each
+  // month-end, out of sample), and the models themselves.
+  bool valuation_models = 5;
 }
 
 message DashboardResponse {
   // One per item and period, or market field, and currency that has data;
   // none for those that have none.
   repeated Series series = 1;
+  // With valuation_models: the models, in a menu's order, and each one's
+  // scores over every month-end (MODELS.md).
+  repeated ValuationModel valuation_models = 2;
 }
 
 message Series {
   oneof of {
     Reported reported = 1;
     MarketField market = 2;
+    // A valuation model's market value, by its name (ValuationModel).
+    string valuation_model = 5;
   }
   // ISO 4217: "USD", "JPY".
   string currency = 3;
@@ -115,14 +123,9 @@ enum MarketField {
   MARKET_FIELD_PERSISTENCE = 7;
   MARKET_FIELD_FAIR_PRICE_TO_BOOK = 8;
   MARKET_FIELD_MODEL_PREMIUM = 9;
-  // The model's market value: its price-to-book times book value (the
-  // market cap times the model's price-to-book over the market's).
-  MARKET_FIELD_MODEL_MARKET_CAP = 10;
-  // Other models' market values: the industry's median price-to-book (SIC
-  // two digits, three or more other listings) times book value, and its
-  // median price-to-earnings times trailing earnings (where positive).
-  MARKET_FIELD_PEER_BOOK_MARKET_CAP = 11;
-  MARKET_FIELD_PEER_EARNINGS_MARKET_CAP = 12;
+  // 10-12 were valuation models' market values, now the valuation_model
+  // series.
+  reserved 10, 11, 12;
 }
 
 // A line of a financial statement: equities::Item (src/item.rs),
@@ -437,4 +440,18 @@ message ValuationYear {
   double industry_error = 4;
   double market_error = 5;
   double book_error = 6;
+}
+
+message ValuationModel {
+  // Its key: "fitted", "industry_pb", "ohlson".
+  string name = 1;
+  // A line for a menu.
+  string description = 2;
+  // Over every month-end, out of sample: the median factor between its
+  // values and market values, the median log(market / model), the share of
+  // companies within 25%, and the R² of log price-to-book.
+  double typical_error = 3;
+  double bias = 4;
+  double within_25 = 5;
+  double r2 = 6;
 }

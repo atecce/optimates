@@ -172,7 +172,32 @@ async fn dashboard(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes)
                 .collect(),
         })
     }).collect();
-    Ok(codec.encode(&pb::DashboardResponse { series }))
+    let mut series: Vec<pb::Series> = series;
+    let mut valuation_models = Vec::new();
+    if req.valuation_models {
+        // Each model's market values for the listing (store-valuation), in
+        // its listing's currency, and the models with their scores.
+        let client = app.client().await?;
+        let rows = client.query(
+            "SELECT v.model, l.currency::text, v.date, v.value
+             FROM model_value v JOIN listing l USING (ticker)
+             WHERE v.ticker = upper($1) ORDER BY v.model, v.date", &[&req.ticker]).await?;
+        for r in rows {
+            let (model, currency, date): (String, String, NaiveDate) = (r.get(0), r.get(1), r.get(2));
+            let point = pb::Point { epoch_day: (date - epoch).num_days() as i32, value: r.get(3) };
+            match series.last_mut() {
+                Some(s) if s.of == Some(pb::series::Of::ValuationModel(model.clone())) => s.points.push(point),
+                _ => series.push(pb::Series { of: Some(pb::series::Of::ValuationModel(model)), currency: currency.trim().to_string(), points: vec![point] }),
+            }
+        }
+        valuation_models = client.query(
+            "SELECT m.name, m.description, coalesce(s.typical, 0), coalesce(s.bias, 0), coalesce(s.within_25, 0), coalesce(s.r2, 0)
+             FROM valuation_model m LEFT JOIN model_score s ON s.model = m.name AND s.date IS NULL
+             ORDER BY m.position", &[]).await?.iter().map(|r| pb::ValuationModel {
+                name: r.get(0), description: r.get(1), typical_error: r.get(2), bias: r.get(3), within_25: r.get(4), r2: r.get(5),
+            }).collect();
+    }
+    Ok(codec.encode(&pb::DashboardResponse { series, valuation_models }))
 }
 
 /// The most FRED series one Macro call may ask for.
@@ -633,7 +658,7 @@ const PERIODS: [(pb::Period, &str); 5] = [
     (pb::Period::Year, "12m"),
     (pb::Period::PointInTime, "pit"),
 ];
-const FIELDS: [(pb::MarketField, &str); 12] = [
+const FIELDS: [(pb::MarketField, &str); 9] = [
     (pb::MarketField::Close, "close"),
     (pb::MarketField::MarketCap, "market_cap"),
     (pb::MarketField::PriceToBook, "price_to_book"),
@@ -643,9 +668,6 @@ const FIELDS: [(pb::MarketField, &str); 12] = [
     (pb::MarketField::Persistence, "persistence"),
     (pb::MarketField::FairPriceToBook, "fair_price_to_book"),
     (pb::MarketField::ModelPremium, "model_premium"),
-    (pb::MarketField::ModelMarketCap, "model_market_cap"),
-    (pb::MarketField::PeerBookMarketCap, "peer_book_market_cap"),
-    (pb::MarketField::PeerEarningsMarketCap, "peer_earnings_market_cap"),
 ];
 
 fn period_name(p: pb::Period) -> Option<&'static str> { PERIODS.iter().find(|x| x.0 == p).map(|x| x.1) }
@@ -691,6 +713,7 @@ mod tests {
             items: vec![pb::Item::TotalAssets as i32],
             periods: vec![pb::Period::Quarter as i32],
             market: vec![pb::MarketField::Close as i32, pb::MarketField::MarketCap as i32],
+            valuation_models: false,
         };
         let response = pb::DashboardResponse {
             series: vec![
@@ -705,6 +728,7 @@ mod tests {
                     points: vec![pb::Point { epoch_day: 0, value: -2.0 }, pb::Point { epoch_day: 1, value: 0.25 }],
                 },
             ],
+            valuation_models: vec![],
         };
         (request, response)
     }

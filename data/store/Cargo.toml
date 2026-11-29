@@ -20,6 +20,7 @@ fred = { path = "../fred", default-features = false }
 zillow = { path = "../zillow", default-features = false }
 macrohistory = { path = "../macrohistory", default-features = false }
 figi = { path = "../figi", default-features = false }
+valuation = { path = "../valuation" }
 bea = { path = "../bea", default-features = false }
 plaid = { path = "../plaid" }
 serde_json = "1.0.149"
@@ -57,6 +58,10 @@ path = "src/bin/rstar.rs"
 [[bin]]
 name = "store-funds"
 path = "src/bin/funds.rs"
+
+[[bin]]
+name = "store-valuation"
+path = "src/bin/valuation.rs"
 
 [[bin]]
 name = "store-housing"

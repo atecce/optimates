@@ -67,6 +67,8 @@ members = [
     "figi",
     # The portfolio, read-only, through Plaid.
     "plaid",
+    # Valuation models and their evaluation, pure mathematics (MODELS.md).
+    "valuation",
     # Postgres and the batch jobs; backtests.
     "store", "backtest",
 ]

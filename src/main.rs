@@ -38,9 +38,8 @@ use access::Access;
 /// Reported periods `listing_facts` knows.
 const PERIODS: [&str; 5] = ["3m", "6m", "9m", "12m", "pit"];
 /// The `market` table's series.
-const MARKET_FIELDS: [&str; 12] = ["close", "market_cap", "price_to_book", "return_on_equity", "earnings_yield",
-    "cost_of_equity", "persistence", "fair_price_to_book", "model_premium", "model_market_cap",
-    "peer_book_market_cap", "peer_earnings_market_cap"];
+const MARKET_FIELDS: [&str; 9] = ["close", "market_cap", "price_to_book", "return_on_equity", "earnings_yield",
+    "cost_of_equity", "persistence", "fair_price_to_book", "model_premium"];
 
 struct App {
     store_url: String,
@@ -198,31 +197,10 @@ async fn load_dashboard(db: &Client, ticker: &str, items: &[String], periods: &[
     }
 
     if !fields.is_empty() {
-        // The valuation models' market values, each day from that day's data:
-        // Ohlson's (its price-to-book times book); peers' price-to-book (the
-        // industry's median, SIC two digits, times book); peers'
-        // price-to-earnings (the industry's median times trailing earnings,
-        // where positive). Peers are the industry's other listings, each in
-        // its own currency, three or more.
         let rows = db.query(
-            "WITH me AS (
-               SELECT left(i.sic, 2) grp FROM listing l JOIN issuer i ON i.id = l.issuer_id WHERE l.ticker = upper($1)),
-             peers AS (
-               SELECT m.date,
-                      percentile_cont(0.5) WITHIN GROUP (ORDER BY m.price_to_book) FILTER (WHERE m.price_to_book > 0) pb,
-                      percentile_cont(0.5) WITHIN GROUP (ORDER BY m.earnings_yield) FILTER (WHERE m.earnings_yield > 0) ey,
-                      count(*) n
-               FROM market m JOIN listing l ON l.ticker = m.ticker AND l.currency = m.currency
-                    JOIN issuer i ON i.id = l.issuer_id
-               WHERE left(i.sic, 2) = (SELECT grp FROM me) AND m.ticker <> upper($1)
-               GROUP BY m.date)
-             SELECT m.date, m.currency::text, m.close, m.market_cap, m.price_to_book, m.return_on_equity, m.earnings_yield,
-                    m.cost_of_equity, m.persistence, m.fair_price_to_book, m.model_premium,
-                    CASE WHEN m.price_to_book > 0 THEN m.market_cap * m.fair_price_to_book / m.price_to_book END,
-                    CASE WHEN m.price_to_book > 0 AND p.n >= 3 THEN m.market_cap * p.pb / m.price_to_book END,
-                    CASE WHEN m.earnings_yield > 0 AND p.n >= 3 AND p.ey > 0 THEN m.market_cap * m.earnings_yield / p.ey END
-             FROM market m LEFT JOIN peers p ON p.date = m.date
-             WHERE m.ticker = upper($1) ORDER BY m.date", &[&ticker]).await?;
+            "SELECT date, currency::text, close, market_cap, price_to_book, return_on_equity, earnings_yield,
+                    cost_of_equity, persistence, fair_price_to_book, model_premium
+             FROM market WHERE ticker = upper($1) ORDER BY date", &[&ticker]).await?;
         for r in rows {
             let (date, currency): (NaiveDate, String) = (r.get(0), r.get(1));
             for f in fields {
