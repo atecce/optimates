@@ -411,3 +411,32 @@ final class YieldSurfaceCostTests: XCTestCase {
         XCTAssertLessThan(seconds, 0.1, "10,000 samples took \(seconds) s")
     }
 }
+
+/// Housing against the 30-year rate (RealEstate.swift), with invented
+/// indices.
+final class HousingReturnTests: XCTestCase {
+    private func day(_ y: Int, _ m: Int) -> Date {
+        var c = DateComponents(); c.year = y; c.month = m; c.day = 1
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        return cal.date(from: c)!
+    }
+
+    func testTheYieldIsTheAnchorWhereItIsAnchoredAndMovesWithRentsOverPrices() {
+        // Prices flat, rents up 10% after the anchor: the yield up 10%.
+        let prices = [Point(time: day(2023, 12), value: 100), Point(time: day(2024, 12), value: 100)]
+        let rents = [Point(time: day(2023, 12), value: 50), Point(time: day(2024, 12), value: 55)]
+        let y = netRentYield(prices: prices, rents: rents)
+        XCTAssertEqual(y[0].value, 100 * (rentYieldAnchor.gross - ownershipCosts), accuracy: 1e-9)
+        XCTAssertEqual(y[1].value, 100 * (rentYieldAnchor.gross * 1.1 - ownershipCosts), accuracy: 1e-9)
+    }
+
+    func testLeverageMultipliesTheReturnOverTheRate() {
+        // Prices up 5%, a 3% net yield, a 6% rate: 8% unlevered; at 20%
+        // down, (8 − 0.8·6) / 0.2 = 16%.
+        let prices = [Point(time: day(2024, 1), value: 100), Point(time: day(2025, 1), value: 105)]
+        let yield = [Point(time: day(2024, 1), value: 3)]
+        let rates = [Point(time: day(2024, 1), value: 6)]
+        XCTAssertEqual(housingReturn(prices: prices, yield: yield, rates: rates).last!.value, 8, accuracy: 1e-9)
+        XCTAssertEqual(housingReturn(prices: prices, yield: yield, rates: rates, down: 0.2).last!.value, 16, accuracy: 1e-9)
+    }
+}
