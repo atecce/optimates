@@ -118,6 +118,11 @@ enum MarketField {
   // The model's market value: its price-to-book times book value (the
   // market cap times the model's price-to-book over the market's).
   MARKET_FIELD_MODEL_MARKET_CAP = 10;
+  // Other models' market values: the industry's median price-to-book (SIC
+  // two digits, three or more other listings) times book value, and its
+  // median price-to-earnings times trailing earnings (where positive).
+  MARKET_FIELD_PEER_BOOK_MARKET_CAP = 11;
+  MARKET_FIELD_PEER_EARNINGS_MARKET_CAP = 12;
 }
 
 // A line of a financial statement: equities::Item (src/item.rs),
