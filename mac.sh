@@ -1,11 +1,11 @@
-# What Xcode Cloud would refuse, before building.
-./xcodeproj-check.sh || exit 1
 #!/bin/zsh
 # Build the app for this Mac and open it: a release build wrapped in a
 # minimal Optimates.app under .build/, since SwiftData needs a bundle.
 #
 #     ./mac.sh
 cd ${0:A:h} || exit 1
+# What Xcode Cloud would refuse, before building.
+./xcodeproj-check.sh || exit 1
 # A Swift older than 6 (Xcode 15.4) builds the last swift-protobuf it can
 # (Package.swift's OPTIMATES_SWIFT_5_10); the committed pins are the newest,
 # so put them back afterwards.

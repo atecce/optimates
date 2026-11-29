@@ -1287,6 +1287,101 @@ struct Equities_V1_FundHolding: Sendable {
   fileprivate var _coupon: Double? = nil
 }
 
+struct Equities_V1_ValuationRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_ValuationResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Each listing's latest day (in the last 30), price-to-book above zero.
+  var points: [Equities_V1_ValuationPoint] = []
+
+  /// At each December's last trading day, the median absolute log error of
+  /// each prediction over the listings that have all of them.
+  var years: [Equities_V1_ValuationYear] = []
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_ValuationPoint: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var ticker: String = String()
+
+  var epochDay: Int32 = 0
+
+  /// The market's.
+  var priceToBook: Double = 0
+
+  /// Ohlson's model (equities::valuation), where it gives one.
+  var modelPriceToBook: Double {
+    get {_modelPriceToBook ?? 0}
+    set {_modelPriceToBook = newValue}
+  }
+  /// Returns true if `modelPriceToBook` has been explicitly set.
+  var hasModelPriceToBook: Bool {self._modelPriceToBook != nil}
+  /// Clears the value of `modelPriceToBook`. Subsequent reads from it will return its default value.
+  mutating func clearModelPriceToBook() {self._modelPriceToBook = nil}
+
+  /// The median of the listing's industry (its SIC code's first two
+  /// digits), where the industry has five or more listings.
+  var industryPriceToBook: Double {
+    get {_industryPriceToBook ?? 0}
+    set {_industryPriceToBook = newValue}
+  }
+  /// Returns true if `industryPriceToBook` has been explicitly set.
+  var hasIndustryPriceToBook: Bool {self._industryPriceToBook != nil}
+  /// Clears the value of `industryPriceToBook`. Subsequent reads from it will return its default value.
+  mutating func clearIndustryPriceToBook() {self._industryPriceToBook = nil}
+
+  /// The SIC code's first two digits.
+  var industry: String = String()
+
+  var marketCap: Double = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+
+  fileprivate var _modelPriceToBook: Double? = nil
+  fileprivate var _industryPriceToBook: Double? = nil
+}
+
+struct Equities_V1_ValuationYear: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var epochDay: Int32 = 0
+
+  var listings: Int32 = 0
+
+  var modelError: Double = 0
+
+  var industryError: Double = 0
+
+  var marketError: Double = 0
+
+  var bookError: Double = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate let _protobuf_package = "equities.v1"
@@ -2228,6 +2323,179 @@ extension Equities_V1_FundHolding: SwiftProtobuf.Message, SwiftProtobuf._Message
     if lhs.couponType != rhs.couponType {return false}
     if lhs._coupon != rhs._coupon {return false}
     if lhs.listing != rhs.listing {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_ValuationRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".ValuationRequest"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_ValuationRequest, rhs: Equities_V1_ValuationRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_ValuationResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".ValuationResponse"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}points\0\u{1}years\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.points) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.years) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.points.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.points, fieldNumber: 1)
+    }
+    if !self.years.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.years, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_ValuationResponse, rhs: Equities_V1_ValuationResponse) -> Bool {
+    if lhs.points != rhs.points {return false}
+    if lhs.years != rhs.years {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_ValuationPoint: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".ValuationPoint"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{3}epoch_day\0\u{3}price_to_book\0\u{3}model_price_to_book\0\u{3}industry_price_to_book\0\u{1}industry\0\u{3}market_cap\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.ticker) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.epochDay) }()
+      case 3: try { try decoder.decodeSingularDoubleField(value: &self.priceToBook) }()
+      case 4: try { try decoder.decodeSingularDoubleField(value: &self._modelPriceToBook) }()
+      case 5: try { try decoder.decodeSingularDoubleField(value: &self._industryPriceToBook) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.industry) }()
+      case 7: try { try decoder.decodeSingularDoubleField(value: &self.marketCap) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.ticker.isEmpty {
+      try visitor.visitSingularStringField(value: self.ticker, fieldNumber: 1)
+    }
+    if self.epochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.epochDay, fieldNumber: 2)
+    }
+    if self.priceToBook.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.priceToBook, fieldNumber: 3)
+    }
+    try { if let v = self._modelPriceToBook {
+      try visitor.visitSingularDoubleField(value: v, fieldNumber: 4)
+    } }()
+    try { if let v = self._industryPriceToBook {
+      try visitor.visitSingularDoubleField(value: v, fieldNumber: 5)
+    } }()
+    if !self.industry.isEmpty {
+      try visitor.visitSingularStringField(value: self.industry, fieldNumber: 6)
+    }
+    if self.marketCap.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.marketCap, fieldNumber: 7)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_ValuationPoint, rhs: Equities_V1_ValuationPoint) -> Bool {
+    if lhs.ticker != rhs.ticker {return false}
+    if lhs.epochDay != rhs.epochDay {return false}
+    if lhs.priceToBook != rhs.priceToBook {return false}
+    if lhs._modelPriceToBook != rhs._modelPriceToBook {return false}
+    if lhs._industryPriceToBook != rhs._industryPriceToBook {return false}
+    if lhs.industry != rhs.industry {return false}
+    if lhs.marketCap != rhs.marketCap {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_ValuationYear: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".ValuationYear"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}epoch_day\0\u{1}listings\0\u{3}model_error\0\u{3}industry_error\0\u{3}market_error\0\u{3}book_error\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt32Field(value: &self.epochDay) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.listings) }()
+      case 3: try { try decoder.decodeSingularDoubleField(value: &self.modelError) }()
+      case 4: try { try decoder.decodeSingularDoubleField(value: &self.industryError) }()
+      case 5: try { try decoder.decodeSingularDoubleField(value: &self.marketError) }()
+      case 6: try { try decoder.decodeSingularDoubleField(value: &self.bookError) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.epochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.epochDay, fieldNumber: 1)
+    }
+    if self.listings != 0 {
+      try visitor.visitSingularInt32Field(value: self.listings, fieldNumber: 2)
+    }
+    if self.modelError.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.modelError, fieldNumber: 3)
+    }
+    if self.industryError.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.industryError, fieldNumber: 4)
+    }
+    if self.marketError.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.marketError, fieldNumber: 5)
+    }
+    if self.bookError.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.bookError, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_ValuationYear, rhs: Equities_V1_ValuationYear) -> Bool {
+    if lhs.epochDay != rhs.epochDay {return false}
+    if lhs.listings != rhs.listings {return false}
+    if lhs.modelError != rhs.modelError {return false}
+    if lhs.industryError != rhs.industryError {return false}
+    if lhs.marketError != rhs.marketError {return false}
+    if lhs.bookError != rhs.bookError {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

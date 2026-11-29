@@ -92,6 +92,9 @@ struct Method<Input: SwiftProtobuf.Message, Output: SwiftProtobuf.Message> {
     static var fund: Method<Equities_V1_FundRequest, Equities_V1_FundResponse> {
         .init(path: "equities.v1.Equities/Fund")
     }
+    static var valuation: Method<Equities_V1_ValuationRequest, Equities_V1_ValuationResponse> {
+        .init(path: "equities.v1.Equities/Valuation")
+    }
 }
 
 /// The equities API (lib's `equities/api`), at api.atec.pub behind
