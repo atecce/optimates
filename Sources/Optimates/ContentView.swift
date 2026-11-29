@@ -230,12 +230,20 @@ struct Dashboard: View {
         ], format: .ratio),
         // No chart of the market over the model: tested, it predicts nothing
         // beyond the Fama-French factors (VALUATION.md, "The test"), so
-        // read as cheap or dear it would mislead.
-        PanelSpec(title: "the model's estimates: r, and ω (the excess return surviving a year)", lines: [
-            ("cost of equity r (10-year + 4%)", .market(.costOfEquity)),
-            ("persistence ω", .market(.persistence)),
-        ], format: .percent),
+        // read as cheap or dear it would mislead. Nor of r and ω over time:
+        // today's are in the card below the charts.
     ]}
+
+    /// The valuation model's card, with today's market values and
+    /// estimates (in dollars, whatever the statements' currency); none
+    /// until the server has them.
+    @ViewBuilder private var valuationModel: some View {
+        let today = { (m: Equities_V1_MarketField) in data?["USD"]?[.market(m)]?.last?.value }
+        if let pb = today(.priceToBook), let roe = today(.returnOnEquity),
+           let r = today(.costOfEquity), let omega = today(.persistence) {
+            ValuationModel(ticker: ticker.uppercased(), priceToBook: pb, roe: roe, r: r, omega: omega)
+        }
+    }
 
     private var flows: [PanelSpec] {[
         PanelSpec(title: "income and returns to shareholders", lines: [
@@ -315,12 +323,7 @@ struct Dashboard: View {
                 }
                 // Market values are in dollars, whatever the statements'
                 // currency.
-                if side == .stocks, let pb = data?["USD"]?[.market(.priceToBook)]?.last?.value,
-                   let roe = data?["USD"]?[.market(.returnOnEquity)]?.last?.value {
-                    ValuationModel(ticker: ticker.uppercased(), priceToBook: pb, roe: roe,
-                                   estimatedR: data?["USD"]?[.market(.costOfEquity)]?.last?.value,
-                                   estimatedOmega: data?["USD"]?[.market(.persistence)]?.last?.value)
-                }
+                if side == .stocks { valuationModel }
             }
             .padding()
         }
@@ -566,77 +569,64 @@ func utcDay(_ date: Date) -> String {
     return date.formatted(style)
 }
 
-/// What price-to-book the company's profitability justifies, against the
-/// market's, with r, g and ω in your hands (VALUATION.md sections 2 and 8).
-/// The models are equities::valuation (Rust), the code the server runs.
+/// The valuation model's estimates for the company today, read-only
+/// (atecce/equities VALUATION.md 2): r and ω as the server estimated them
+/// from what was known, and the price-to-book they give against the
+/// market's. The models are equities::valuation (Rust), the code the server
+/// runs. Tested, the model predicts no returns beyond the Fama-French factors
+/// (VALUATION.md, "The test"): it describes, it doesn't advise.
 struct ValuationModel: View {
     let ticker: String
     /// The market's, and return on equity over the last four quarters.
     let priceToBook: Double
     let roe: Double
-    /// The model's estimates today (the server's, from the data), if it has
-    /// them: the calculator can start from them.
-    var estimatedR: Double? = nil
-    var estimatedOmega: Double? = nil
-
-    /// The cost of equity, book's growth, and how much of the excess over
-    /// r survives each year.
-    @AppStorage("model.r") private var r = 0.09
-    @AppStorage("model.g") private var g = 0.04
-    @AppStorage("model.omega") private var omega = 0.8
+    /// The server's estimates today: the cost of equity (the 10-year plus
+    /// 4%) and persistence ω (fitted to the annual reports, capped at 0.99).
+    let r: Double
+    let omega: Double
 
     private func percent(_ v: Double) -> String { v.formatted(.percent.precision(.fractionLength(1))) }
-    private func ratio(_ v: Double?) -> String { v.map { $0.formatted(.number.precision(.fractionLength(2))) } ?? "—" }
+    private func number(_ v: Double?) -> String { v.map { $0.formatted(.number.precision(.fractionLength(2))) } ?? "—" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("\(ticker) valuation model").font(.headline)
-            Text("ROE \(percent(roe)), last four quarters; the market prices it at \(ratio(priceToBook))× book.")
-                .font(.callout).foregroundStyle(.secondary)
-            if let er = estimatedR, let ew = estimatedOmega {
-                HStack {
-                    Text("Estimated from its reports: r \(percent(er)), ω \(ew.formatted(.number.precision(.fractionLength(2))))")
-                        .font(.callout).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Start from these") { r = er; omega = ew }
-                        .font(.callout)
-                }
-            }
-            slider("cost of equity r", value: $r, in: 0.02...0.15, step: 0.0025, text: percent(r))
-            slider("book growth g", value: $g, in: -0.02...0.12, step: 0.0025, text: percent(g))
-            slider("persistence ω", value: $omega, in: 0...1, step: 0.01, text: omega.formatted(.number.precision(.fractionLength(2))))
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
                 GridRow {
-                    Text("constant growth, (ROE − g)/(r − g)")
-                    Text(ratio(justifiedPriceToBook(roe: roe, r: r, g: g))).monospacedDigit()
+                    Text("return on equity, last four quarters")
+                    Text(percent(roe)).monospacedDigit()
                 }
                 GridRow {
-                    Text("Ohlson at ω, 1 + ω/(1 + r − ω)·(ROE − r)")
-                    Text(ratio(ohlsonPriceToBook(roe: roe, r: r, omega: omega))).monospacedDigit()
+                    Text("cost of equity r (10-year + 4%)")
+                    Text(percent(r)).monospacedDigit()
                 }
                 GridRow {
-                    Text("the market").bold()
-                    Text(ratio(priceToBook)).bold().monospacedDigit()
+                    Text("persistence ω, from its annual reports")
+                    Text(omega >= 0.99 ? "\(number(omega)) (the cap)" : number(omega)).monospacedDigit()
+                }
+                Divider().gridCellUnsizedAxes(.horizontal)
+                GridRow {
+                    Text("the model's price-to-book")
+                    Text(number(ohlsonPriceToBook(roe: roe, r: r, omega: omega))).monospacedDigit()
                 }
                 GridRow {
-                    Text("the ω the market implies")
+                    Text("the market's").bold()
+                    Text(number(priceToBook)).bold().monospacedDigit()
+                }
+                GridRow {
+                    Text("the ω the market's price implies")
                     Text(impliedPersistence(priceToBook: priceToBook, roe: roe, r: r)
-                        .map { $0.formatted(.number.precision(.fractionLength(2))) } ?? "— (ROE ≤ r, or below book)")
+                        .map { number($0) } ?? "— (ROE ≤ r, or below book)")
                         .monospacedDigit()
                 }
             }
             .font(.callout)
-            Text("ω near 1: the market prices the excess over r as lasting; near 0, as gone next year. Above 1: as growing.")
+            Text(omega >= 0.99
+                 ? "ω at its cap: the company's excess return has grown, not faded, which this model can't describe."
+                 : "ω is how much of a year's return above r lasts into the next: near 1, lasting; near 0, gone. An implied ω above 1 means the market prices growth.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding()
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    private func slider(_ label: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double, text: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack { Text(label); Spacer(); Text(text).monospacedDigit() }.font(.callout)
-            Slider(value: value, in: range, step: step)
-        }
     }
 }
