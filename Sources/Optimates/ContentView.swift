@@ -158,6 +158,33 @@ enum DateRange: String, CaseIterable, Identifiable {
     }
 }
 
+/// The valuation models whose market value a company's page can show
+/// beside the market's (atecce/equities OHLSON.md measures them across
+/// companies).
+enum ValuationModelChoice: String, CaseIterable, Identifiable {
+    case ohlson = "Ohlson (residual income)"
+    case peerBook = "Peers' price-to-book"
+    case peerEarnings = "Peers' price-to-earnings"
+    var id: String { rawValue }
+
+    var field: Equities_V1_MarketField {
+        switch self {
+        case .ohlson: .modelMarketCap
+        case .peerBook: .peerBookMarketCap
+        case .peerEarnings: .peerEarningsMarketCap
+        }
+    }
+
+    /// How it values the company, for the chart's legend.
+    var line: String {
+        switch self {
+        case .ohlson: "the model's market value (Ohlson, estimated r and ω)"
+        case .peerBook: "book value at its industry's median price-to-book"
+        case .peerEarnings: "earnings at its industry's median price-to-earnings"
+        }
+    }
+}
+
 /// One chart's worth: what equities.json shows in a panel.
 struct PanelSpec {
     let title: String
@@ -186,6 +213,8 @@ struct Dashboard: View {
     @AppStorage("side") private var side = Side.stocks
     @AppStorage("period") private var period = FlowPeriod.quarter
     @AppStorage("range") private var range = DateRange.all
+    /// The valuation model the market value chart shows.
+    @AppStorage("valuationModel") private var chosenModel = ValuationModelChoice.ohlson
     /// The pinned replies (Pins): this company's is "dashboard/<TICKER>".
     @AppStorage(Pins.defaultsKey) private var pins = Pins.initial
     /// The custom range, as seconds since 1970 (what AppStorage keeps).
@@ -200,6 +229,8 @@ struct Dashboard: View {
     /// Every line of both tabs, for both flow periods: what to fetch.
     private var allSources: [Source] {
         (stocks + flows).flatMap { $0.lines.map(\.1) }
+            // Every model's market value, so the menu switches without a fetch.
+            + ValuationModelChoice.allCases.map { .market($0.field) }
             + flows.flatMap { $0.lines.map(\.1) }.compactMap {
                 if case let .reported(item, _) = $0 { return .reported(item, .year) }
                 return nil
@@ -209,6 +240,13 @@ struct Dashboard: View {
     private var currencies: [String] { (data?.keys).map { $0.sorted() } ?? [] }
 
     private var stocks: [PanelSpec] {[
+        // The model's expected market value beside the market's, each day
+        // from what was known that day (its price-to-book times book value).
+        PanelSpec(title: "market value: the market's and the model's, and book value (log scale)", lines: [
+            ("market cap", .market(.marketCap)),
+            (chosenModel.line, .market(chosenModel.field)),
+            ("book value", pit(.stockholdersEquity)),
+        ], log: true),
         PanelSpec(title: "equity and debt", lines: [
             ("total assets", pit(.totalAssets)),
             ("total liabilities", pit(.totalLiabilities)),
@@ -226,13 +264,6 @@ struct Dashboard: View {
             ("goodwill", pit(.goodwill)),
             ("intangibles", pit(.intangibleAssetsNet)),
         ]),
-        // The model's expected market value beside the market's, each day
-        // from what was known that day (its price-to-book times book value).
-        PanelSpec(title: "market value: the market's and the model's, and book value (log scale)", lines: [
-            ("market cap", .market(.marketCap)),
-            ("the model's market value (Ohlson, estimated r and ω)", .market(.modelMarketCap)),
-            ("book value", pit(.stockholdersEquity)),
-        ], log: true),
         // The valuation model (atecce/equities VALUATION.md 2), each day from
         // what was known that day: Ohlson's price-to-book at the estimated r
         // and ω, against the market's.
@@ -309,6 +340,13 @@ struct Dashboard: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                if side == .stocks {
+                    Picker("Valuation model", selection: $chosenModel) {
+                        ForEach(ValuationModelChoice.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .font(.callout)
+                }
                 if range == .custom {
                     HStack {
                         DatePicker("From", selection: date($rangeFrom), displayedComponents: .date)
