@@ -83,7 +83,7 @@ struct FundsView: View {
     private func summary(_ r: Equities_V1_FundResponse) -> some View {
         let linked = r.holdings.filter { !$0.listing.isEmpty }
         return Section {
-            LabeledContent("Net assets", value: dollars(r.netAssets))
+            LabeledContent("Net assets", value: compactDollars(r.netAssets))
             LabeledContent("Report", value: epochDay(r.reportEpochDay))
             LabeledContent("Holdings", value: "\(r.holdings.count)")
             if !linked.isEmpty {
@@ -174,7 +174,7 @@ private struct HoldingRow: View {
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 Text("\(h.percent.formatted(.number.precision(.fractionLength(2))))%").monospacedDigit()
-                Text(dollars(h.valueUsd)).font(.caption).foregroundStyle(.secondary)
+                Text(compactDollars(h.valueUsd)).font(.caption).foregroundStyle(.secondary)
             }
         }
         .contentShape(Rectangle())
@@ -192,7 +192,7 @@ private struct HoldingRow: View {
 }
 
 /// Dollars, short: "$888.1bn", "$41.2m", "$950k".
-private func dollars(_ v: Double) -> String {
+func compactDollars(_ v: Double) -> String {
     let (scale, unit): (Double, String) = switch abs(v) {
     case 1e12...: (1e12, "tn")
     case 1e9...: (1e9, "bn")

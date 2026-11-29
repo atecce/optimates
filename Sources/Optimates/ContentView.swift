@@ -26,7 +26,6 @@ struct ContentView: View {
                     Label("π and r", systemImage: "percent").tag(MacroView.tag)
                     Label("Real estate", systemImage: "house").tag(RealEstateView.tag)
                     Label("Auto", systemImage: "car").tag(AutoView.tag)
-                    Label("Valuation", systemImage: "scope").tag(ValuationView.tag)
                     Label("Funds", systemImage: "square.stack.3d.up").tag(FundsView.tag)
                 }
                 ForEach(filtered, id: \.self) { Text($0.uppercased()).tag($0) }
@@ -62,8 +61,6 @@ struct ContentView: View {
                 RealEstateView()
             } else if ticker == AutoView.tag {
                 AutoView()
-            } else if ticker == ValuationView.tag {
-                ValuationView { listing in ticker = listing }
             } else if ticker == FundsView.tag {
                 FundsView { listing in ticker = listing }
             } else if let ticker {
@@ -115,7 +112,6 @@ struct ContentView: View {
         case "REALESTATE": ticker = RealEstateView.tag
         case "AUTO": ticker = AutoView.tag
         case "YIELDCURVE": ticker = MacroView.tag   // folded into π and r
-        case "VALUATION": ticker = ValuationView.tag
         case "FUNDS": ticker = FundsView.tag
         default: if tickers.contains(t) { ticker = t }
         }
@@ -230,8 +226,11 @@ struct Dashboard: View {
             ("goodwill", pit(.goodwill)),
             ("intangibles", pit(.intangibleAssetsNet)),
         ]),
-        PanelSpec(title: "market value and book value (log scale)", lines: [
+        // The model's expected market value beside the market's, each day
+        // from what was known that day (its price-to-book times book value).
+        PanelSpec(title: "market value: the market's and the model's, and book value (log scale)", lines: [
             ("market cap", .market(.marketCap)),
+            ("the model's market value (Ohlson, estimated r and ω)", .market(.modelMarketCap)),
             ("book value", pit(.stockholdersEquity)),
         ], log: true),
         // The valuation model (atecce/equities VALUATION.md 2), each day from
@@ -254,7 +253,8 @@ struct Dashboard: View {
         let today = { (m: Equities_V1_MarketField) in data?["USD"]?[.market(m)]?.last?.value }
         if let pb = today(.priceToBook), let roe = today(.returnOnEquity),
            let r = today(.costOfEquity), let omega = today(.persistence) {
-            ValuationModel(ticker: ticker.uppercased(), priceToBook: pb, roe: roe, r: r, omega: omega)
+            ValuationModel(ticker: ticker.uppercased(), priceToBook: pb, roe: roe, r: r, omega: omega,
+                           marketCap: today(.marketCap), modelMarketCap: today(.modelMarketCap))
         }
     }
 
@@ -597,6 +597,9 @@ struct ValuationModel: View {
     /// 4%) and persistence ω (fitted to the annual reports, capped at 0.99).
     let r: Double
     let omega: Double
+    /// Today's market value, and the model's (the server's, in dollars).
+    var marketCap: Double? = nil
+    var modelMarketCap: Double? = nil
 
     private func percent(_ v: Double) -> String { v.formatted(.percent.precision(.fractionLength(1))) }
     private func number(_ v: Double?) -> String { v.map { $0.formatted(.number.precision(.fractionLength(2))) } ?? "—" }
@@ -625,6 +628,22 @@ struct ValuationModel: View {
                 GridRow {
                     Text("the market's").bold()
                     Text(number(priceToBook)).bold().monospacedDigit()
+                }
+                if let marketCap, let modelMarketCap {
+                    Divider().gridCellUnsizedAxes(.horizontal)
+                    GridRow {
+                        Text("the model's market value")
+                        Text(compactDollars(modelMarketCap)).monospacedDigit()
+                    }
+                    GridRow {
+                        Text("the market's").bold()
+                        Text(compactDollars(marketCap)).bold().monospacedDigit()
+                    }
+                    GridRow {
+                        Text("the market over the model")
+                        Text("×" + number(marketCap / modelMarketCap)).monospacedDigit()
+                    }
+                    Divider().gridCellUnsizedAxes(.horizontal)
                 }
                 GridRow {
                     Text("the ω the market's price implies")

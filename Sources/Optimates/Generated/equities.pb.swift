@@ -114,6 +114,10 @@ enum Equities_V1_MarketField: SwiftProtobuf.Enum, Swift.CaseIterable {
   case persistence // = 7
   case fairPriceToBook // = 8
   case modelPremium // = 9
+
+  /// The model's market value: its price-to-book times book value (the
+  /// market cap times the model's price-to-book over the market's).
+  case modelMarketCap // = 10
   case UNRECOGNIZED(Int)
 
   init() {
@@ -132,6 +136,7 @@ enum Equities_V1_MarketField: SwiftProtobuf.Enum, Swift.CaseIterable {
     case 7: self = .persistence
     case 8: self = .fairPriceToBook
     case 9: self = .modelPremium
+    case 10: self = .modelMarketCap
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -148,6 +153,7 @@ enum Equities_V1_MarketField: SwiftProtobuf.Enum, Swift.CaseIterable {
     case .persistence: return 7
     case .fairPriceToBook: return 8
     case .modelPremium: return 9
+    case .modelMarketCap: return 10
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -164,6 +170,7 @@ enum Equities_V1_MarketField: SwiftProtobuf.Enum, Swift.CaseIterable {
     .persistence,
     .fairPriceToBook,
     .modelPremium,
+    .modelMarketCap,
   ]
 
 }
@@ -1391,7 +1398,7 @@ extension Equities_V1_Period: SwiftProtobuf._ProtoNameProviding {
 }
 
 extension Equities_V1_MarketField: SwiftProtobuf._ProtoNameProviding {
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MARKET_FIELD_UNSPECIFIED\0\u{1}MARKET_FIELD_CLOSE\0\u{1}MARKET_FIELD_MARKET_CAP\0\u{1}MARKET_FIELD_PRICE_TO_BOOK\0\u{1}MARKET_FIELD_RETURN_ON_EQUITY\0\u{1}MARKET_FIELD_EARNINGS_YIELD\0\u{1}MARKET_FIELD_COST_OF_EQUITY\0\u{1}MARKET_FIELD_PERSISTENCE\0\u{1}MARKET_FIELD_FAIR_PRICE_TO_BOOK\0\u{1}MARKET_FIELD_MODEL_PREMIUM\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MARKET_FIELD_UNSPECIFIED\0\u{1}MARKET_FIELD_CLOSE\0\u{1}MARKET_FIELD_MARKET_CAP\0\u{1}MARKET_FIELD_PRICE_TO_BOOK\0\u{1}MARKET_FIELD_RETURN_ON_EQUITY\0\u{1}MARKET_FIELD_EARNINGS_YIELD\0\u{1}MARKET_FIELD_COST_OF_EQUITY\0\u{1}MARKET_FIELD_PERSISTENCE\0\u{1}MARKET_FIELD_FAIR_PRICE_TO_BOOK\0\u{1}MARKET_FIELD_MODEL_PREMIUM\0\u{1}MARKET_FIELD_MODEL_MARKET_CAP\0")
 }
 
 extension Equities_V1_Item: SwiftProtobuf._ProtoNameProviding {
