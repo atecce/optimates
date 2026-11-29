@@ -8,7 +8,9 @@
 #      quarter; when one arrives, the ISINs of the funds' stocks mapped to
 #      tickers (figi-fetch, only those not yet asked) and every report written
 #      again. Otherwise nothing.
-#   3. The valuation models (MODELS.md) at every month-end, valued again from
+#   3. Housing, weekly (Zillow monthly, BEA yearly): fetched, and written
+#      beside FRED's series by store-housing.
+#   4. The valuation models (MODELS.md) at every month-end, valued again from
 #      the day's market values and filings: about fifteen seconds.
 #
 #     derived.sh
@@ -37,6 +39,21 @@ else
     | ./target/release/figi-fetch - >> $log 2>&1 || failed=1
   ./target/release/store-funds --isins >> $log 2>&1 || failed=1
   (( failed )) || mv $stamp.next $stamp
+fi
+
+echo "=== housing" >> $log
+# Weekly: Zillow publishes monthly, BEA yearly; the macrohistory database
+# is a fixed release, read from its cache. store-housing writes all three
+# (and BEA's state and metro series) beside FRED's.
+housing=nightly/pushed.housing
+if [ -e $housing ] && [ -z "$(find $housing -mtime +6 2>/dev/null)" ]; then
+  echo "housing written within the week" >> $log
+else
+  hfailed=0
+  ./target/release/zillow-fetch >> $log 2>&1 || hfailed=1
+  ./target/release/bea-fetch >> $log 2>&1 || hfailed=1
+  ./target/release/store-housing >> $log 2>&1 || hfailed=1
+  (( hfailed )) && failed=1 || touch $housing
 fi
 
 echo "=== valuation" >> $log
