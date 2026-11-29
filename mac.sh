@@ -1,3 +1,5 @@
+# What Xcode Cloud would refuse, before building.
+./xcodeproj-check.sh || exit 1
 #!/bin/zsh
 # Build the app for this Mac and open it: a release build wrapped in a
 # minimal Optimates.app under .build/, since SwiftData needs a bundle.
