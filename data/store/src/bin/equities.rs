@@ -3,8 +3,14 @@
 //! derived quarters, valuation), and written to Postgres, one company at a
 //! time. Run nightly by nightly/run.sh and by sp500/run.sh.
 //!
-//!     store-equities --postgres-only AAPL TM 7203.T
-//!     store-equities --dry-run AAPL
+//!     store-equities AAPL TM 7203.T          # read, derive, value, write
+//!     store-equities --list sp500/all.txt    # a list's tickers
+//!     store-equities --dry-run AAPL          # the series, printed, nothing written
+//!     store-equities --dump [--latest] AAPL  # every value read, one a line
+//!
+//! The tickers are given, always: there is no default list. (--postgres and
+//! --postgres-only are accepted and change nothing: Postgres is the only
+//! store since InfluxDB was retired.)
 //!
 //! It was the root package's src/main.rs; it lives with the other jobs that
 //! read a source and write Postgres (store-fred, store-plaid, ...), so the
@@ -12,77 +18,37 @@
 
 use std::error::Error;
 
-
-/// Read when no tickers are given on the command line.
-const DEFAULT_TICKERS: [equities::Ticker; 35] = [
-    equities::Ticker::NVDA,
-    equities::Ticker::TSLA,
-    equities::Ticker::AAPL,
-    equities::Ticker::BRK,
-    equities::Ticker::TSM,
-    equities::Ticker::KO,
-    equities::Ticker::MCD,
-    equities::Ticker::new("PEP"),
-    equities::Ticker::new("OSCR"),
-    equities::Ticker::new("NET"),
-    // Block, formerly Square (SQ until January 2025).
-    equities::Ticker::new("XYZ"),
-    equities::Ticker::new("PLTR"),
-    equities::Ticker::new("AMZN"),
-    equities::Ticker::new("MSFT"),
-    // Alphabet; also listed as GOOG (same company). Google Inc.'s filings
-    // before the 2015 reorganization are under a different CIK.
-    equities::Ticker::new("GOOGL"),
-    equities::Ticker::new("IBM"),
-    equities::Ticker::new("ORCL"),
-    // Hardware behind the AI build-out: compute, memory and storage,
-    // networking, servers, power and cooling, chip equipment.
-    equities::Ticker::new("AMD"),
-    equities::Ticker::new("AVGO"),
-    equities::Ticker::new("MU"),
-    equities::Ticker::new("SNDK"),
-    equities::Ticker::new("WDC"),
-    equities::Ticker::new("STX"),
-    equities::Ticker::new("ANET"),
-    equities::Ticker::new("MRVL"),
-    equities::Ticker::new("CSCO"),
-    equities::Ticker::new("COHR"),
-    equities::Ticker::new("CIEN"),
-    equities::Ticker::new("SMCI"),
-    equities::Ticker::new("DELL"),
-    equities::Ticker::new("HPE"),
-    equities::Ticker::new("VRT"),
-    equities::Ticker::new("AMAT"),
-    equities::Ticker::new("LRCX"),
-    equities::Ticker::new("KLAC"),
-];
-
-/// Usage: lib [--dry-run [--cash-flow] | --dump [--latest]] [TICKER ...]
-/// --dump prints every value read; with --latest, only the values pushed.
-/// Filings are read from the EDGAR cache (edgar/cache), which `fetch`
-/// (the edgar crate's executable) brings up to date; nothing here touches
-/// the network but the push to InfluxDB.
-
 fn main() -> Result<(), Box<dyn Error>> {
     let flag = |f: &str| std::env::args().any(|a| a == f);
     let dry_run = flag("--dry-run");
     let dump = flag("--dump");
-    // --postgres writes to Postgres too (store crate, STORE_URL); with
-    // --postgres-only, to Postgres alone. Every version of every value, with
-    // its filing, rather than the latest only.
-    let postgres_only = flag("--postgres-only");
-    let postgres = postgres_only || flag("--postgres");
-    let influx = !postgres_only;
+    // Every version of every value, with its filing, to Postgres.
+    let postgres = true;
 
+    // Tickers from the command line, and from --list files (one or more a
+    // line, # comments), as nightly/run.sh reads them.
+    let mut symbols = Vec::new();
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        if arg == "--list" {
+            let path = args.next().ok_or("--list needs a file")?;
+            let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {}", path, e))?;
+            symbols.extend(text.lines().map(|l| l.split('#').next().unwrap_or("").to_string())
+                .flat_map(|l| l.split(|c: char| c.is_whitespace() || c == ',').map(str::to_string).collect::<Vec<_>>())
+                .filter(|s| !s.is_empty()));
+        } else if !arg.starts_with("--") {
+            symbols.push(arg);
+        }
+    }
     let mut tickers = Vec::new();
-    for arg in std::env::args().skip(1).filter(|a| !a.starts_with("--")) {
-        match arg.parse::<equities::Ticker>() {
+    for s in symbols {
+        match s.parse::<equities::Ticker>() {
             Ok(t) => tickers.push(t),
-            Err(_) => return Err(format!("not a ticker symbol: {}", arg).into()),
+            Err(_) => return Err(format!("not a ticker symbol: {}", s).into()),
         }
     }
     if tickers.is_empty() {
-        tickers = DEFAULT_TICKERS.to_vec();
+        return Err("usage: store-equities [--dry-run | --dump [--latest]] [--list FILE] TICKER ...".into());
     }
 
     let cache = edgar::Cache::new(edgar::Cache::default_dir());
@@ -176,15 +142,6 @@ fn main() -> Result<(), Box<dyn Error>> {
                 Err(e) => eprintln!("postgres: {}: {}", equity, e),
             }
         }
-        if influx {
-            let latest_items = latest(items);
-            push_to_influx(&latest_items)?;
-            totals.influx_items += latest_items.len();
-            if !market.is_empty() {
-                push_market(&market)?;
-                totals.influx_market += market.len();
-            }
-        }
     }
 
     // Every item read, one per line, sorted: for diffing the output of two versions.
@@ -207,10 +164,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("Successfully wrote {} companies, {} filings, {} facts, {} price days, {} market days to Postgres",
             totals.companies, totals.filings, totals.facts, totals.prices, totals.market);
     }
-    if influx {
-        println!("Successfully pushed {} items to InfluxDB", totals.influx_items);
-        println!("Successfully pushed {} market days to InfluxDB", totals.influx_market);
-    }
     Ok(())
 }
 
@@ -222,8 +175,6 @@ struct Totals {
     facts: usize,
     prices: usize,
     market: usize,
-    influx_items: usize,
-    influx_market: usize,
 }
 
 impl Totals {
@@ -300,8 +251,7 @@ fn company(edgar: &edgar::Cache, edinet: &edinet::Cache, t: equities::Ticker) ->
 
 /// One value per (ticker, item, period, currency, date): the last one read.
 /// Filings are read oldest first, so a restatement replaces the original.
-/// Resolved here rather than left to InfluxDB, which does not reliably keep
-/// the last of two points with the same series and timestamp in one write.
+/// (For --dump --latest: Postgres keeps every version, with its filing.)
 fn latest(items: Vec<equities::item::Reported>) -> Vec<equities::item::Reported> {
     let mut index = std::collections::HashMap::new();
     let mut out: Vec<equities::item::Reported> = Vec::with_capacity(items.len());
@@ -421,65 +371,3 @@ fn print_series(items: &[equities::item::Reported], cash_flow: bool) {
     }
 }
 
-/// Daily market values, in their own measurement: one point per ticker and
-/// day, with the close, market cap and (where known) price-to-book.
-fn push_market(days: &[equities::valuation::Market]) -> Result<(), Box<dyn Error>> {
-    let client = reqwest::blocking::Client::new();
-    let auth_token = std::env::var("INFLUXDB3_AUTH_TOKEN")
-        .map_err(|_| "INFLUXDB3_AUTH_TOKEN environment variable not set")?;
-    for chunk in days.chunks(5000) {
-        let mut payload = String::new();
-        for m in chunk {
-            let ts = m.date.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp_nanos_opt().unwrap();
-            payload.push_str(&format!("market_v1,ticker={},currency={} close={},market_cap={}{} {}\n",
-                m.ticker.to_string().to_lowercase(), m.currency, m.close, m.market_cap,
-                [("price_to_book", m.price_to_book), ("return_on_equity", m.return_on_equity), ("earnings_yield", m.earnings_yield)]
-                    .iter().filter_map(|(k, v)| v.map(|v| format!(",{}={}", k, v))).collect::<String>(), ts));
-        }
-        let res = client.post("http://localhost:8181/write?db=financials")
-            .bearer_auth(&auth_token)
-            .body(payload)
-            .send()?;
-        if !res.status().is_success() {
-            return Err(format!("InfluxDB write failed: {}", res.text()?).into());
-        }
-    }
-    Ok(())
-}
-
-fn push_to_influx(items: &[equities::item::Reported]) -> Result<(), Box<dyn Error>> {
-    let client = reqwest::blocking::Client::new();
-    let auth_token = std::env::var("INFLUXDB3_AUTH_TOKEN")
-        .map_err(|_| "INFLUXDB3_AUTH_TOKEN environment variable not set")?;
-
-    for chunk in items.chunks(1000) {
-        let mut payload = String::new();
-        for item in chunk {
-            let ts = item.date.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp_nanos_opt().unwrap();
-            payload.push_str(&format!(
-                "reported_item_v15,ticker={},item={},period={},currency={}{} value={} {}\n",
-                // lowercase: the Grafana dashboards query ticker = 'tsla' / 'nvda'
-                item.ticker.to_string().to_lowercase(),
-                item.item,
-                item.p,
-                item.currency,
-                // EDGAR values carry no source tag (they came first).
-                if is_edinet(item.ticker) { ",source=edinet" } else { "" },
-                item.val,
-                ts
-            ));
-
-        }
-
-        let res = client.post("http://localhost:8181/write?db=financials")
-            .bearer_auth(&auth_token)
-            .body(payload)
-            .send()?;
-
-        if !res.status().is_success() {
-            return Err(format!("InfluxDB write failed: {}", res.text()?).into());
-        }
-    }
-
-    Ok(())
-}

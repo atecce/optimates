@@ -1,10 +1,11 @@
 #!/bin/zsh
 # Nightly: bring the EDGAR cache up to date for every company with a ticker
-# (one ticker per company, from the SEC's ticker map), then every operating
-# company without one that filed reports since 2009 (by CIK, from edgar's
+# (one ticker per company, from the SEC's ticker map), then every filer
+# without one that filed reports since 2009 (by CIK, from edgar's
 # `universe`: acquired, bankrupt, delisted, never listed; the companies a
-# backtest needs to avoid survivorship bias), using EDGAR's bulk
-# submissions.zip for the filing lists.
+# backtest needs to avoid survivorship bias; funds, asset-backed trusts,
+# commodity pools and blank checks, SPACs among them, too), using EDGAR's
+# bulk submissions.zip for the filing lists.
 #
 #     all.sh
 #
@@ -42,7 +43,7 @@ jq -r '[to_entries[] | {k: (.key | tonumber), c: .value.cik_str, t: .value.ticke
 # Then the companies without a ticker, most recently active first. The zip
 # is the one fetch --bulk keeps (refreshed when older than a day); on a first
 # run without it, they wait for the next night.
-./target/release/universe --operating --without-tickers --cik-only >> $list 2>>$log
+./target/release/universe --without-tickers --cik-only >> $list 2>>$log
 total=$(wc -l < $list | tr -d ' ')
 echo "=== $total companies, $chunk at a time" >> $log
 
