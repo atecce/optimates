@@ -58,6 +58,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             (Some((d, cd)), Some((e, ce))) if cd == *ce && d + e > 0.0 => Some(d / (d + e)),
             _ => None,
         };
+        // Three fiscal years' net income, in the statements' currency, put in the
+        // market's by the ratio of book value (market terms) to equity (the
+        // statements').
+        let earnings_3y = match (facts.average_annual(issuer, "NetIncome", date, 3), &equity) {
+            (Some((x, cx)), Some((e, ce))) if cx == *ce && *e > 0.0 => Some(x * (market_value / pb) / e),
+            _ => None,
+        };
         let rnd_to_book = match (rnd, equity) {
             (Some((x, cx)), Some((e, ce))) if cx == ce && e > 0.0 => Some(x / e),
             _ => None,
@@ -65,6 +72,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         panels.entry(date).or_default().push(Company {
             ticker, industry: r.get(3), market_value, book: market_value / pb,
             earnings: earnings_yield.map(|y| y * market_value),
+            earnings_3y,
             leverage, rnd_to_book,
             roe: r.get(7), cost_of_equity: r.get(8), persistence: r.get(9),
         });
@@ -133,12 +141,30 @@ impl Facts {
             "SELECT f.issuer_id, f.item, g.filed_at, f.period_end, f.value, f.currency::text
              FROM fact f JOIN filing g USING (accession)
              WHERE NOT f.derived AND ((f.item IN ('TotalDebt', 'StockholdersEquity') AND f.period = 'pit')
-                                      OR (f.item = 'ResearchAndDevelopment' AND f.period = '12m'))", &[])?;
+                                      OR (f.item IN ('ResearchAndDevelopment', 'NetIncome') AND f.period = '12m'))", &[])?;
         let mut map: HashMap<(i32, String), Vec<(NaiveDate, NaiveDate, f64, String)>> = HashMap::new();
         for r in rows {
             map.entry((r.get(0), r.get(1))).or_default().push((r.get(2), r.get(3), r.get(4), r.get::<_, String>(5).trim().to_string()));
         }
         Ok(Facts(map))
+    }
+
+    /// The mean of the last `years` fiscal years' values reported by `date`
+    /// (period ends at least 300 days apart, each as first reported), in
+    /// their currency; None with fewer years.
+    fn average_annual(&self, issuer: i32, item: &str, date: NaiveDate, years: usize) -> Option<(f64, String)> {
+        let list = self.0.get(&(issuer, item.to_string()))?;
+        let mut known: Vec<&(NaiveDate, NaiveDate, f64, String)> = list.iter().filter(|(filed, ..)| *filed <= date).collect();
+        // Latest period first; within a period, the first filing of it.
+        known.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        let mut picked: Vec<&(NaiveDate, NaiveDate, f64, String)> = Vec::new();
+        for k in known {
+            if picked.last().is_none_or(|p| (p.1 - k.1).num_days() >= 300 && p.3 == k.3) {
+                picked.push(k);
+                if picked.len() == years { break }
+            }
+        }
+        (picked.len() == years).then(|| (picked.iter().map(|p| p.2).sum::<f64>() / years as f64, picked[0].3.clone()))
     }
 
     /// The value for the latest period reported in a filing made by `date`
