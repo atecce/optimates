@@ -37,7 +37,9 @@ struct RealEstateView: View {
                             "HOUST", "PERMIT", "HSN1F", "MSACSR",
                             "DRSFRMACBS", "TDSP", "RHORUSQ156N", "RRVRUSQ156N",
                             "ASTMA", "HHMSDODNS", "BOGZ1FL155035015Q", "GDP"],
-                   source: "Freddie Mac, S&P CoreLogic Case-Shiller, the Census Bureau, BLS, BEA, the Fed (Financial Accounts, Z.1)") { d in
+                   source: "Freddie Mac, S&P CoreLogic Case-Shiller, the Census Bureau, BLS, BEA, the Fed (Financial Accounts, Z.1)",
+                   // Housing beside stocks: by metro, and since 1870 (Housing.swift).
+                   header: { _ in AnyView(HousingComparison()) }) { d in
             let s = { (id: String) in d[id] ?? [] }
             let yield = netRentYield(prices: s("CSUSHPISA"), rents: s("CUSR0000SEHA"))
             return [
