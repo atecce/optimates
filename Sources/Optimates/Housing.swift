@@ -110,7 +110,7 @@ struct HousingComparison: View {
 
     private var request: Equities_V1_MacroRequest {
         var r = Equities_V1_MacroRequest()
-        var ids: [String] = ["MORTGAGE30US"]
+        var ids: [String] = ["MORTGAGE30US", "FEDMINNFRWG"]
         for rank in zillowRanks {
             ids += ["ZILLOW_ZHVI_\(rank)", "ZILLOW_ZORI_\(rank)", "ZILLOW_OWN_\(rank)", "ZILLOW_RENT_\(rank)", "BEA_RPP_\(rank)"]
         }
@@ -119,6 +119,7 @@ struct HousingComparison: View {
         }
         for st in stateFIPS {
             for kind in ["RPP", "RPPHOUSING", "METRO", "RURAL", "REALPCI"] { ids.append("BEA_STATE_\(kind)_\(st)") }
+            if let postal = statePostal[st] { ids.append("STTMINWG\(postal)") }
         }
         r.series = ids
         return r
@@ -136,6 +137,7 @@ struct HousingComparison: View {
                     affordability(ms)
                 }
                 stateTable(states(values: values, titles: titles))
+                payFloors(values)
                 riskChart(riskReturns(values: values, titles: titles))
                 dollarChart(housing: values["JST_HOUSING_USA"] ?? [], equities: values["JST_EQUITY_USA"] ?? [])
             } else if error == nil {
@@ -355,29 +357,37 @@ struct StateCost: Identifiable {
     let housing, metro, rural: Double?
     /// Personal income per person in 2017 dollars, at the state's prices.
     let realIncome: Double?
+    /// The minimum wage in force: the state's or the federal, whichever is
+    /// higher (dollars an hour); and at US prices (over the price level).
+    var minimum: Double? = nil
+    var realMinimum: Double? { minimum.map { $0 * 100 / prices } }
     var id: String { name }
     var isCountry: Bool { name == "United States" }
 }
 
 /// The states, from BEA's latest year.
 func states(values: [String: [Point]], titles: [String: String]) -> [StateCost] {
-    stateFIPS.compactMap { st in
+    let federal = values["FEDMINNFRWG"]?.last?.value
+    return stateFIPS.compactMap { st -> StateCost? in
         let last = { (id: String) in values["BEA_STATE_\(id)_\(st)"]?.last?.value }
         guard let prices = last("RPP"), let name = titles["BEA_STATE_RPP_\(st)"] else { return nil }
+        let own: Double? = statePostal[st].flatMap { values["STTMINWG\($0)"]?.last?.value }
+        let minimum: Double? = federal.map { max($0, own ?? 0) }
         return StateCost(name: name, prices: prices, housing: last("RPPHOUSING"), metro: last("METRO"),
-                         rural: last("RURAL"), realIncome: last("REALPCI"))
+                         rural: last("RURAL"), realIncome: last("REALPCI"), minimum: minimum)
     }
 }
 
 /// How the states' list is sorted.
 enum StateSort: String, CaseIterable, Identifiable {
-    case prices, housing, income
+    case prices, housing, income, minimum
     var id: String { rawValue }
     var label: String {
         switch self {
         case .prices: "cost of living"
         case .housing: "housing costs"
         case .income: "real income"
+        case .minimum: "real minimum wage"
         }
     }
 }
@@ -401,6 +411,7 @@ struct StateTable: View {
             case .prices: a.prices < b.prices
             case .housing: (a.housing ?? .infinity) < (b.housing ?? .infinity)
             case .income: (a.realIncome ?? 0) > (b.realIncome ?? 0)
+            case .minimum: (a.realMinimum ?? 0) > (b.realMinimum ?? 0)
             }
         }
         VStack(alignment: .leading, spacing: 8) {
@@ -423,6 +434,8 @@ struct StateTable: View {
                         Text("in metros")
                         Text("outside metros")
                         Text("real income / person")
+                        Text("minimum wage")
+                        Text("at US prices")
                     }
                     .font(.caption.bold()).foregroundStyle(.secondary)
                     Divider()
@@ -435,12 +448,83 @@ struct StateTable: View {
                             Text(number(s.metro))
                             Text(number(s.rural))
                             Text(s.realIncome.map { $0.formatted(.currency(code: "USD").precision(.fractionLength(0))) } ?? "—")
+                            Text(s.minimum.map { $0.formatted(.currency(code: "USD")) } ?? "—")
+                            Text(s.realMinimum.map { $0.formatted(.currency(code: "USD")) } ?? "—")
                         }
                         .foregroundStyle(s.isCountry ? Color.orange : Color.primary)
                     }
                 }
                 .font(.callout.monospacedDigit())
             }
+        }
+    }
+}
+
+/// The states' postal codes by FIPS code, for FRED's minimum wages
+/// (STTMINWGCA). Alabama, Louisiana, Mississippi, South Carolina and
+/// Tennessee have no minimum of their own: FRED has no series, and the
+/// federal one applies.
+let statePostal: [String: String] = [
+    "01": "AL", "02": "AK", "04": "AZ", "05": "AR", "06": "CA", "08": "CO", "09": "CT", "10": "DE", "11": "DC",
+    "12": "FL", "13": "GA", "15": "HI", "16": "ID", "17": "IL", "18": "IN", "19": "IA", "20": "KS", "21": "KY",
+    "22": "LA", "23": "ME", "24": "MD", "25": "MA", "26": "MI", "27": "MN", "28": "MS", "29": "MO", "30": "MT",
+    "31": "NE", "32": "NV", "33": "NH", "34": "NJ", "35": "NM", "36": "NY", "37": "NC", "38": "ND", "39": "OH",
+    "40": "OK", "41": "OR", "42": "PA", "44": "RI", "45": "SC", "46": "SD", "47": "TN", "48": "TX", "49": "UT",
+    "50": "VT", "51": "VA", "53": "WA", "54": "WV", "55": "WI", "56": "WY",
+]
+
+/// A legal pay floor for app-based delivery work, per hour of engaged time
+/// (from accepting an offer to completing it), before tips.
+struct PayFloor: Identifiable {
+    let place, law: String
+    let hourly: Double
+    let mileage, note: String
+    var id: String { place }
+}
+
+/// The floors, as of 2026: California's from its minimum wage in the data
+/// (Prop 22: 120% of it, more where a city's minimum is higher); Seattle's
+/// and New York's as the cities publish them (seattle.gov/laborstandards,
+/// nyc.gov/dca), to be updated by hand each year.
+func payFloors(californiaMinimum: Double?) -> [PayFloor] {
+    var floors: [PayFloor] = []
+    if let ca = californiaMinimum {
+        floors.append(PayFloor(place: "California", law: "Prop 22 (2020)", hourly: 1.2 * ca,
+                               mileage: "about 37¢ a mile", note: "120% of the minimum wage (more in cities with higher minimums); engaged time only"))
+    }
+    floors.append(PayFloor(place: "Seattle", law: "App-Based Worker Minimum Payment (2024)", hourly: 0.47 * 60,
+                           mileage: "80¢ a mile", note: "47¢ a minute, or $5.34 an offer if higher (2026)"))
+    floors.append(PayFloor(place: "New York City", law: "Delivery worker minimum pay (2023)", hourly: 22.13,
+                           mileage: "none", note: "restaurant and grocery apps, since April 2026"))
+    return floors
+}
+
+extension HousingComparison {
+    func payFloors(_ values: [String: [Point]]) -> some View {
+        let floors = Optimates.payFloors(californiaMinimum: values["STTMINWGCA"]?.last?.value)
+        let federal = values["FEDMINNFRWG"]?.last?.value
+        return VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Pay floors for app delivery work").font(.headline)
+                Text("Per hour of engaged time, from accepting an offer to completing it, before tips and before the driver's own costs; waiting between offers is unpaid. Tracked earnings run well below these floors per hour online. The federal minimum wage is \(federal.map { $0.formatted(.currency(code: "USD")) } ?? "—").")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
+                GridRow {
+                    Text("place"); Text("floor / hr").gridColumnAlignment(.trailing); Text("mileage"); Text("rule")
+                }
+                .font(.caption.bold()).foregroundStyle(.secondary)
+                Divider()
+                ForEach(floors) { f in
+                    GridRow {
+                        VStack(alignment: .leading) { Text(f.place); Text(f.law).font(.caption).foregroundStyle(.secondary) }
+                        Text(f.hourly.formatted(.currency(code: "USD"))).monospacedDigit()
+                        Text(f.mileage)
+                        Text(f.note).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .font(.callout)
         }
     }
 }

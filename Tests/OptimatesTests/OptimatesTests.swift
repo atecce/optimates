@@ -440,3 +440,28 @@ final class HousingReturnTests: XCTestCase {
         XCTAssertEqual(housingReturn(prices: prices, yield: yield, rates: rates, down: 0.2).last!.value, 16, accuracy: 1e-9)
     }
 }
+
+/// Minimum wages and pay floors (Housing.swift), with invented inputs.
+final class MinimumWageTests: XCTestCase {
+    func testTheHigherOfTheStatesAndTheFederalMinimumApplies() {
+        let day = Date(timeIntervalSince1970: 0)
+        let p = { (v: Double) in [Point(time: day, value: v)] }
+        let values: [String: [Point]] = [
+            "FEDMINNFRWG": p(7.25),
+            "BEA_STATE_RPP_13": p(90), "STTMINWGGA": p(5.15),   // below the federal
+            "BEA_STATE_RPP_06": p(110), "STTMINWGCA": p(16.5),  // above it
+            "BEA_STATE_RPP_01": p(88),                          // none of its own
+        ]
+        let titles = ["BEA_STATE_RPP_13": "Georgia", "BEA_STATE_RPP_06": "California", "BEA_STATE_RPP_01": "Alabama"]
+        let s = Dictionary(uniqueKeysWithValues: states(values: values, titles: titles).map { ($0.name, $0) })
+        XCTAssertEqual(s["Georgia"]?.minimum, 7.25)
+        XCTAssertEqual(s["Alabama"]?.minimum, 7.25)
+        XCTAssertEqual(s["California"]?.minimum, 16.5)
+        // At US prices: over the price level.
+        XCTAssertEqual(s["California"]!.realMinimum!, 15, accuracy: 1e-9)
+    }
+
+    func testProp22IsTwelveTenthsOfTheMinimum() {
+        XCTAssertEqual(payFloors(californiaMinimum: 16.5).first!.hourly, 19.8, accuracy: 1e-9)
+    }
+}
