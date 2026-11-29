@@ -20,9 +20,14 @@ use std::path::PathBuf;
 use chrono::{Datelike, NaiveDate};
 
 /// The files: (name in the cache, its path under `BASE_URL`).
-pub const FILES: [(&str, &str); 2] = [
+pub const FILES: [(&str, &str); 4] = [
     ("Metro_zhvi", "zhvi/Metro_zhvi_uc_sfrcondo_tier_0.33_0.67_sm_sa_month.csv"),
     ("Metro_zori", "zori/Metro_zori_uc_sfrcondomfr_sm_month.csv"),
+    // Affordability: the mortgage payment on the typical home (20% down) as
+    // a share of the median household income, 2012-; the typical rent as a
+    // share of the median renter household's, 2015-. Fractions.
+    ("Metro_own_affordability", "new_homeowner_affordability/Metro_new_homeowner_affordability_downpayment_0.20_uc_sfrcondo_tier_0.33_0.67_sm_sa_month.csv"),
+    ("Metro_rent_affordability", "new_renter_affordability/Metro_new_renter_affordability_uc_sfrcondomfr_sm_sa_month.csv"),
 ];
 
 pub const BASE_URL: &str = "https://files.zillowstatic.com/research/public_csvs/";

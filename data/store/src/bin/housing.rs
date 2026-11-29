@@ -9,6 +9,10 @@
 //!
 //!   ZILLOW_ZHVI_<rank>   the typical home's value, dollars, monthly
 //!   ZILLOW_ZORI_<rank>   the typical asking rent, dollars a month, monthly
+//!   ZILLOW_OWN_<rank>    the mortgage payment on the typical home (20% down)
+//!                        as a percent of the median household income
+//!   ZILLOW_RENT_<rank>   the typical rent as a percent of the median renter
+//!                        household's income
 //!
 //! From the macrohistory cache (macrohistory-fetch), each country's real
 //! total returns a year (percent, dated January 1st), titled with its name:
@@ -28,11 +32,19 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Zillow: the regions with both values and rents, by size.
     let values: HashMap<u64, zillow::Region> = zillow::read("Metro_zhvi")?.into_iter().map(|r| (r.id, r)).collect();
     let mut rents = zillow::read("Metro_zori")?;
+    let own: HashMap<u64, zillow::Region> = zillow::read("Metro_own_affordability")?.into_iter().map(|r| (r.id, r)).collect();
+    let renting: HashMap<u64, zillow::Region> = zillow::read("Metro_rent_affordability")?.into_iter().map(|r| (r.id, r)).collect();
     rents.sort_by_key(|r| r.size_rank);
     for (rank, rent) in rents.into_iter().filter(|r| values.contains_key(&r.id)).take(n + 1).enumerate() {
         let value = &values[&rent.id];
         out.push((format!("ZILLOW_ZHVI_{}", rank), rent.name.clone(), value.values.clone()));
         out.push((format!("ZILLOW_ZORI_{}", rank), rent.name.clone(), rent.values.clone()));
+        for (id, aff) in [("OWN", &own), ("RENT", &renting)] {
+            if let Some(a) = aff.get(&rent.id) {
+                out.push((format!("ZILLOW_{}_{}", id, rank), rent.name.clone(),
+                          a.values.iter().map(|&(d, v)| (d, 100.0 * v)).collect()));
+            }
+        }
     }
 
     // JST: real total returns, the year's nominal deflated by its inflation.
