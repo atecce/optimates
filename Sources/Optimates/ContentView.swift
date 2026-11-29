@@ -25,7 +25,8 @@ struct ContentView: View {
                     Label("Money", systemImage: "banknote").tag(MoneyView.tag)
                     Label("π and r", systemImage: "percent").tag(MacroView.tag)
                     Label("Real estate", systemImage: "house").tag(RealEstateView.tag)
-                    Label("Yield curve", systemImage: "chart.line.uptrend.xyaxis").tag(YieldCurveView.tag)
+                    Label("Auto", systemImage: "car").tag(AutoView.tag)
+                    Label("Funds", systemImage: "square.stack.3d.up").tag(FundsView.tag)
                 }
                 ForEach(filtered, id: \.self) { Text($0.uppercased()).tag($0) }
             }
@@ -58,8 +59,10 @@ struct ContentView: View {
                 MacroView()
             } else if ticker == RealEstateView.tag {
                 RealEstateView()
-            } else if ticker == YieldCurveView.tag {
-                YieldCurveView()
+            } else if ticker == AutoView.tag {
+                AutoView()
+            } else if ticker == FundsView.tag {
+                FundsView { listing in ticker = listing }
             } else if let ticker {
                 Dashboard(ticker: ticker).id(ticker)
             } else {
@@ -107,7 +110,9 @@ struct ContentView: View {
         case "MONEY": ticker = MoneyView.tag
         case "MACRO": ticker = MacroView.tag
         case "REALESTATE": ticker = RealEstateView.tag
-        case "YIELDCURVE": ticker = YieldCurveView.tag
+        case "AUTO": ticker = AutoView.tag
+        case "YIELDCURVE": ticker = MacroView.tag   // folded into π and r
+        case "FUNDS": ticker = FundsView.tag
         default: if tickers.contains(t) { ticker = t }
         }
     }

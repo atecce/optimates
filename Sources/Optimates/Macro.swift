@@ -133,8 +133,8 @@ struct FREDScreen: View {
     }
 }
 
-/// π and r: inflation, the policy rate against Taylor's rule, nominal and
-/// real rates, and the gaps.
+/// π and r: the yield curve (as a surface, at five dates), inflation, the
+/// policy rate against Taylor's rule, nominal and real rates, and the gaps.
 struct MacroView: View {
     /// The sidebar's tag for this screen.
     static let tag = "★ macro"
@@ -144,8 +144,9 @@ struct MacroView: View {
                    series: ["PCEPILFE", "PCEPI", "CPIAUCSL", "EXPINF1YR", "MICH",
                             "FEDFUNDS", "GS10", "FII10", "T10YIEM",
                             "GDPC1", "GDPPOT", "UNRATE", "NROU",
-                            "HLW_RSTAR_US", "HLW_RSTAR_CA", "HLW_RSTAR_EA"],
-                   source: "BEA, BLS, CBO, the Fed, the Cleveland Fed, the University of Michigan; r*, the New York Fed (Holston, Laubach and Williams)") { d in
+                            "HLW_RSTAR_US", "HLW_RSTAR_CA", "HLW_RSTAR_EA"] + YieldCurve.maturities.map(\.id),
+                   source: "BEA, BLS, CBO, the Fed (H.15 for the curve), the Cleveland Fed, the University of Michigan; r*, the New York Fed (Holston, Laubach and Williams)",
+                   header: { data in AnyView(YieldCurveCharts(curve: YieldCurve(data)).equatable()) }) { d in
             let s = { (id: String) in d[id] ?? [] }
             let corePCE = yearOverYear(s("PCEPILFE"))
             let gap = percentGap(s("GDPC1"), s("GDPPOT"))
@@ -170,6 +171,9 @@ struct MacroView: View {
                     Series(name: "r*, euro area", points: s("HLW_RSTAR_EA")),
                     Series(name: "real fed funds (less core PCE)", points: difference(s("FEDFUNDS"), corePCE)),
                     Series(name: "10-year TIPS", points: s("FII10")),
+                ]),
+                FREDPanel(title: "the curve's slope: 10-year less 3-month (percentage points; below zero, inverted)", lines: [
+                    Series(name: "10-year less 3-month", points: difference(s("GS10"), s("TB3MS"))),
                 ]),
                 FREDPanel(title: "10 years: nominal, real, expected inflation (%)", lines: [
                     Series(name: "Treasury", points: s("GS10")),

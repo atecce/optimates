@@ -89,6 +89,9 @@ struct Method<Input: SwiftProtobuf.Message, Output: SwiftProtobuf.Message> {
     static var macro: Method<Equities_V1_MacroRequest, Equities_V1_MacroResponse> {
         .init(path: "equities.v1.Equities/Macro")
     }
+    static var fund: Method<Equities_V1_FundRequest, Equities_V1_FundResponse> {
+        .init(path: "equities.v1.Equities/Fund")
+    }
 }
 
 /// The equities API (lib's `equities/api`), at api.atec.pub behind

@@ -69,29 +69,12 @@ struct YieldCurve: Equatable {
     }
 }
 
-/// The yield curve: as a surface (iOS 26), at five dates, and the spread
-/// between its ends over time.
-struct YieldCurveView: View {
-    static let tag = "★ yield curve"
-
-    var body: some View {
-        FREDScreen(title: "Yield curve", cacheKey: "yieldcurve",
-                   series: YieldCurve.maturities.map(\.id),
-                   source: "the Federal Reserve Board (H.15)",
-                   header: { data in AnyView(YieldCurveCharts(curve: YieldCurve(data)).equatable()) }) { d in
-            [FREDPanel(title: "10-year less 3-month (percentage points; below zero, inverted)", lines: [
-                Series(name: "10-year less 3-month", points: difference(d["GS10"] ?? [], d["TB3MS"] ?? [])),
-            ])]
-        }
-    }
-}
-
-/// The surface and the curves, above the screen's panels.
+/// The surface and the curves, above π and r's panels (Macro.swift).
 /// Equatable, and compared (`.equatable()` where it's made): the screen
 /// redraws whenever its state changes (the crosshair, the range), and the
 /// surface is the expensive part, so it's drawn again only when the curve
 /// itself is different.
-private struct YieldCurveCharts: View, Equatable {
+struct YieldCurveCharts: View, Equatable {
     let curve: YieldCurve
 
     /// The dates the curves are drawn at: now, a year and five years before,
