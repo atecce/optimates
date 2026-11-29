@@ -412,6 +412,9 @@ fn is_debt(tag: &str) -> bool {
              "Reserve", "Deposits", "OperatingLease", "Excluded", "OtherThan"].iter().any(|w| name.contains(w))
 }
 
+/// Elements that total a debt section's lines when they sit beside them.
+const DEBT_TOTALS: [&str; 3] = ["us-gaap_DebtAndCapitalLeaseObligations", "us-gaap_LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities", "us-gaap_DebtLongtermAndShorttermCombinedAmount"];
+
 /// Total debt: every borrowing line on the face of the balance sheet, current
 /// and non-current, summed per column. Companies split debt across a dozen
 /// elements (long-term debt, its current portion, short-term borrowings,
@@ -419,28 +422,47 @@ fn is_debt(tag: &str) -> bool {
 /// Where a total that includes current maturities (`LongTermDebt`,
 /// `Borrowings`) sits beside the split, only the split counts.
 ///
-/// Some companies state debt only per business, in segment sections: Ford
-/// ("Company excluding Ford Credit", "Ford Credit"), GM ("Automotive", "GM
-/// Financial"), Berkshire (by business group). Where the face has none, the
-/// sections together are the company; a car maker's automotive and lending
-/// sections are also reported on their own (AutomotiveDebt,
-/// FinancialServicesDebt).
+/// Some companies state debt per business, in segment sections: Ford
+/// ("Company excluding Ford Credit", "Ford Credit"; before 2020 "Operating
+/// Segments | Automotive" and "Financial Services"), GM ("Automotive", "GM
+/// Financial"), Berkshire (by business group). A car maker's automotive and
+/// lending sections are also reported on their own (AutomotiveDebt,
+/// FinancialServicesDebt). The total:
+///
+/// - where the face has no debt, the sections together;
+/// - where the face has a total at least the business sections' (Ford's
+///   2017 balance sheet: "Debt" on the face, again by segment), the face's;
+/// - where the face has only part of it beside the business sections
+///   (Ford's 2019: Ford Mobility's $1.1bn on the face, the rest by
+///   segment), the face's and the sections' together.
+///
+/// Variable interest entities' sections (Ford Credit's securitizations) are
+/// a part of the lender's debt shown again, so never counted.
 fn total_debt(ticker: Ticker, issuer: Issuer, rows: &[&[Data]], tags: &[Option<&str>], info: &crate::sheet_info::SheetInfo) -> Vec<Reported> {
     use std::collections::HashMap;
-    // Each row's section: None on the face, else the member's label.
-    let mut section: Option<&str> = None;
+    // Each row's section: None on the face, else the member's name ("Ford
+    // Credit" from "Operating Segments | Ford Credit"), and whether it is a
+    // variable interest entity's.
+    let mut section: Option<(&str, bool)> = None;
     let mut lines: Vec<(Option<&str>, &str, &[Data])> = Vec::new();
     for (row, tag) in rows.iter().zip(tags) {
         let l = label(row);
-        if tag.is_some_and(|t| t.ends_with("Axis")) || l.is_some_and(|l| l.ends_with("[Member]") || l.ends_with("[member]")) {
-            section = l;
+        let header = tag.is_some_and(|t| t.ends_with("Axis") || t.contains("Axis="))
+            || l.is_some_and(|l| l.ends_with("[Member]") || l.ends_with("[member]"));
+        if header {
+            let vie = tag.is_some_and(|t| t.contains("VariableInterestEntit"))
+                || l.is_some_and(|l| l.contains("Variable Interest Entit"));
+            section = l.map(|l| {
+                let name = l.rsplit(" | ").next().unwrap_or(l);
+                (name.strip_suffix("[Member]").or_else(|| name.strip_suffix("[member]")).unwrap_or(name).trim(), vie)
+            });
             continue;
         }
+        if section.is_some_and(|(_, vie)| vie) { continue; }
         if let Some(t) = tag.filter(|t| is_debt(t)) {
-            lines.push((section, t, row));
+            lines.push((section.map(|(name, _)| name), t, row));
         }
     }
-    let on_face = lines.iter().any(|(s, _, _)| s.is_none());
     // Sums by (section, column) over the lines that count.
     let mut sums: HashMap<(Option<&str>, usize), f64> = HashMap::new();
     let sections: Vec<Option<&str>> = {
@@ -449,18 +471,26 @@ fn total_debt(ticker: Ticker, issuer: Issuer, rows: &[&[Data]], tags: &[Option<&
         v
     };
     for s in &sections {
-        if on_face && s.is_some() { continue; }
         let here: Vec<_> = lines.iter().filter(|(ls, _, _)| ls == s).collect();
         let has = |t: &str| here.iter().any(|(_, tag, _)| *tag == t);
         let split = has("us-gaap_LongTermDebtCurrent") || has("us-gaap_LongTermDebtNoncurrent")
             || has("ifrs-full_CurrentBorrowings") || has("ifrs-full_NoncurrentBorrowings")
             || has("ifrs-full_LongtermBorrowings");
-        for (_, tag, row) in &here {
-            if split && (*tag == "us-gaap_LongTermDebt" || *tag == "ifrs-full_Borrowings") { continue; }
-            for &col in info.dates_and_periods.keys() {
-                if let Some(Data::Float(v)) = row.get(col) {
-                    *sums.entry((*s, col)).or_default() += v;
-                }
+        for &col in info.dates_and_periods.keys() {
+            // A section's total beside its parts (Ford's "Debt" after "Debt
+            // payable within one year" and "Long-term debt"): the total
+            // once, where it is their sum.
+            let (mut totals, mut parts, mut any) = (0.0, 0.0, false);
+            for (_, tag, row) in &here {
+                if split && (*tag == "us-gaap_LongTermDebt" || *tag == "ifrs-full_Borrowings") { continue; }
+                let Some(Data::Float(v)) = row.get(col) else { continue };
+                any = true;
+                if DEBT_TOTALS.contains(tag) { totals += v } else { parts += v }
+            }
+            let sum = if totals != 0.0 && parts != 0.0 && (totals - parts).abs() <= 0.01 * totals.abs() { totals } else { totals + parts };
+            // A reported zero is a fact (Apple's no debt in 2012).
+            if any {
+                *sums.entry((*s, col)).or_default() += sum;
             }
         }
     }
@@ -468,21 +498,37 @@ fn total_debt(ticker: Ticker, issuer: Issuer, rows: &[&[Data]], tags: &[Option<&
         let (date, p) = info.dates_and_periods[&col];
         Reported { ticker, date, p, item, currency: info.currencies.get(&col).copied().unwrap_or(equities::Currency::USD), val: v * info.multiplier, filing: None, derived: false }
     };
-    let mut totals: HashMap<usize, f64> = HashMap::new();
+    // A car maker's automotive or lending section, by the item its member
+    // names (as for revenue).
+    let part = |s: Option<&str>| match s.and_then(|m| equities::company::label_item(issuer, m)) {
+        Some(Item::AutomotiveRevenue) => Some(Item::AutomotiveDebt),
+        Some(Item::FinancialServicesRevenue) => Some(Item::FinancialServicesDebt),
+        _ => None,
+    };
     let mut out = Vec::new();
+    let (mut face, mut business, mut all_sections): (HashMap<usize, f64>, HashMap<usize, f64>, HashMap<usize, f64>) = Default::default();
     for ((s, col), v) in &sums {
-        *totals.entry(*col).or_default() += v;
-        // A car maker's automotive or lending section, by the item its
-        // member names (as for revenue).
-        let part = s.map(|l| l.strip_suffix("[Member]").or_else(|| l.strip_suffix("[member]")).unwrap_or(l).trim())
-            .and_then(|m| equities::company::label_item(issuer, m));
-        match part {
-            Some(Item::AutomotiveRevenue) => out.push(make(Item::AutomotiveDebt, *col, *v)),
-            Some(Item::FinancialServicesRevenue) => out.push(make(Item::FinancialServicesDebt, *col, *v)),
-            _ => (),
+        match s {
+            None => *face.entry(*col).or_default() += v,
+            Some(_) => {
+                *all_sections.entry(*col).or_default() += v;
+                if let Some(item) = part(*s) {
+                    *business.entry(*col).or_default() += v;
+                    out.push(make(item, *col, *v));
+                }
+            },
         }
     }
-    out.extend(totals.into_iter().map(|(col, v)| make(Item::TotalDebt, col, v)));
+    let columns: std::collections::BTreeSet<usize> = face.keys().chain(all_sections.keys()).copied().collect();
+    for col in columns {
+        let (f, b, s) = (face.get(&col).copied(), business.get(&col).copied().unwrap_or(0.0), all_sections.get(&col).copied().unwrap_or(0.0));
+        let total = match f {
+            None => s,
+            Some(f) if b > 0.0 && f < 0.99 * b => f + s,
+            Some(f) => f,
+        };
+        out.push(make(Item::TotalDebt, col, total));
+    }
     out.sort_by_key(|r| (r.date, r.item));
     out
 }
