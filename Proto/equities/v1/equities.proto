@@ -25,6 +25,10 @@ service Equities {
   // FRED series by ID (fred/rates.txt, macro.txt, realestate.txt), from
   // Postgres: interest rates, inflation, output, money, real estate.
   rpc Macro(MacroRequest) returns (MacroResponse);
+  // A fund's portfolio from N-PORT (store-funds): its latest report's
+  // holdings, and its net assets at each report. With no ticker, only the
+  // funds there are.
+  rpc Fund(FundRequest) returns (FundResponse);
 }
 
 message TickersRequest {}
@@ -344,4 +348,46 @@ message MacroSeries {
   string title = 2;
   // In date order, in the series' own units (percent, index, $m, ...).
   repeated Point points = 3;
+}
+
+message FundRequest {
+  // A share class's ticker: "IVV", "MINT". Empty: only `funds`.
+  string ticker = 1;
+}
+
+message FundResponse {
+  // Every fund with a portfolio, by ticker.
+  repeated string funds = 1;
+  // The fund asked for: its series, and its latest report.
+  string series_id = 2;
+  int32 report_epoch_day = 3;
+  double net_assets = 4;
+  // Largest first.
+  repeated FundHolding holdings = 5;
+  // Net assets at each report, in date order.
+  repeated Point net_assets_history = 6;
+}
+
+message FundHolding {
+  string issuer = 1;
+  string title = 2;
+  string cusip = 3;
+  string isin = 4;
+  // As the fund reports it ("BRK/B").
+  string ticker = 5;
+  double value_usd = 6;
+  // Of net assets; negative for shorts and liabilities.
+  double percent = 7;
+  // N-PORT's codes: EC (common equity), DBT (debt), ABS-MBS, STIV, ...
+  string asset_category = 8;
+  // CORP, UST (Treasury), USGSE (Fannie, Freddie), RF (a fund), ...
+  string issuer_type = 9;
+  string country = 10;
+  // Debt only.
+  optional int32 maturity_epoch_day = 11;
+  string coupon_type = 12;
+  optional double coupon = 13;
+  // The listing in this API (Dashboard) the holding is, where its ticker
+  // matches one: the look-through from a fund to its companies.
+  string listing = 14;
 }

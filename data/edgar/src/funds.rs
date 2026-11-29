@@ -27,7 +27,7 @@
 //! One zip per quarter instead of one request per filing: about 280,000
 //! NPORT-P filings come down as 28 files.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
@@ -156,6 +156,10 @@ pub struct Holding {
     pub maturity: Option<NaiveDate>,
     pub coupon_type: Option<String>,
     pub coupon: Option<f64>,
+    /// From N-PORT's identifiers, where the filer gives them: what joins a
+    /// fund's stocks to the companies in Postgres.
+    pub isin: Option<String>,
+    pub ticker: Option<String>,
 }
 
 impl Cache {
@@ -164,7 +168,7 @@ impl Cache {
     /// (about 1 GB) as a stream.
     pub fn portfolio(&self, series_id: &str) -> Result<Option<Portfolio>, Box<dyn Error>> {
         for (_, path) in self.data_sets(DataSet::Nport).into_iter().rev() {
-            let latest = read_portfolios(&path, series_id)?.into_iter()
+            let latest = read_portfolios(&path, &[series_id.to_string()].into_iter().collect())?.into_iter()
                 .max_by(|a, b| (a.report_date, &a.accession).cmp(&(b.report_date, &b.accession)));
             if latest.is_some() {
                 return Ok(latest);
@@ -177,30 +181,46 @@ impl Cache {
     /// (the latest filing where an amendment repeats one), oldest first.
     /// Reads the quarters on eight threads.
     pub fn portfolios(&self, series_id: &str) -> Result<Vec<Portfolio>, Box<dyn Error>> {
+        Ok(self.portfolios_of(&[series_id])?.remove(series_id).unwrap_or_default())
+    }
+
+    /// `portfolios` for several series at once, in one pass over the data
+    /// sets (each quarter's holdings table is a gigabyte): by series.
+    pub fn portfolios_of(&self, series_ids: &[&str]) -> Result<HashMap<String, Vec<Portfolio>>, Box<dyn Error>> {
+        let wanted: HashSet<String> = series_ids.iter().map(|s| s.to_string()).collect();
         let paths: Vec<PathBuf> = self.data_sets(DataSet::Nport).into_iter().map(|(_, p)| p).collect();
         let results: Vec<Result<Vec<Portfolio>, String>> = std::thread::scope(|scope| {
             let handles: Vec<_> = paths.chunks(paths.len().div_ceil(8).max(1)).map(|chunk| {
+                let wanted = &wanted;
                 scope.spawn(move || {
                     let mut v = Vec::new();
                     for path in chunk {
-                        v.extend(read_portfolios(path, series_id).map_err(|e| format!("{}: {}", path.display(), e))?);
+                        v.extend(read_portfolios(path, wanted).map_err(|e| format!("{}: {}", path.display(), e))?);
                     }
                     Ok(v)
                 })
             }).collect();
             handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err("a reader thread panicked".into()))).collect()
         });
-        let mut by_date: HashMap<NaiveDate, Portfolio> = HashMap::new();
+        // One per series and report date: the latest filing where an
+        // amendment repeats one.
+        let mut by_key: HashMap<(String, NaiveDate), Portfolio> = HashMap::new();
         for r in results {
             for p in r? {
-                if by_date.get(&p.report_date).is_none_or(|q| p.accession > q.accession) {
-                    by_date.insert(p.report_date, p);
+                let key = (p.series_id.clone(), p.report_date);
+                if by_key.get(&key).is_none_or(|q| p.accession > q.accession) {
+                    by_key.insert(key, p);
                 }
             }
         }
-        let mut v: Vec<Portfolio> = by_date.into_values().collect();
-        v.sort_by_key(|p| p.report_date);
-        Ok(v)
+        let mut out: HashMap<String, Vec<Portfolio>> = HashMap::new();
+        for p in by_key.into_values() {
+            out.entry(p.series_id.clone()).or_default().push(p);
+        }
+        for v in out.values_mut() {
+            v.sort_by_key(|p| p.report_date);
+        }
+        Ok(out)
     }
 
     pub fn fund_tickers_path(&self) -> PathBuf {
@@ -337,12 +357,13 @@ impl Cache {
 }
 
 /// Every portfolio for `series_id` in one N-PORT data set.
-fn read_portfolios(path: &std::path::Path, series_id: &str) -> Result<Vec<Portfolio>, Box<dyn Error>> {
+fn read_portfolios(path: &std::path::Path, wanted: &HashSet<String>) -> Result<Vec<Portfolio>, Box<dyn Error>> {
     let mut zip = zip::ZipArchive::new(fs::File::open(path)?)?;
-    let mut nets: HashMap<String, (f64, [Flow; 3])> = HashMap::new();
+    // By accession: the series, its net assets and flows.
+    let mut nets: HashMap<String, (String, f64, [Flow; 3])> = HashMap::new();
     for row in Table::open(&mut zip, "FUND_REPORTED_INFO.tsv")? {
         let row = row?;
-        if row.get("SERIES_ID") == Some(series_id) {
+        if let Some(series) = row.get("SERIES_ID").filter(|s| wanted.contains(*s)) {
             let num = |c: &str| row.get(c).and_then(|v| v.parse().ok()).unwrap_or(0.0);
             let flow = |m: usize| Flow {
                 sales: num(&format!("SALES_FLOW_MON{}", m)),
@@ -352,7 +373,7 @@ fn read_portfolios(path: &std::path::Path, series_id: &str) -> Result<Vec<Portfo
                 redemptions: num(&format!("REDEMPTION_FLOW_MON{}", m)).abs(),
             };
             nets.insert(row.get("ACCESSION_NUMBER").unwrap_or_default().to_string(),
-                (num("NET_ASSETS"), [flow(1), flow(2), flow(3)]));
+                (series.to_string(), num("NET_ASSETS"), [flow(1), flow(2), flow(3)]));
         }
     }
     if nets.is_empty() {
@@ -385,7 +406,7 @@ fn read_portfolios(path: &std::path::Path, series_id: &str) -> Result<Vec<Portfo
             percent: num("PERCENTAGE").unwrap_or(0.0),
             asset_category: s("ASSET_CAT"), issuer_type: s("ISSUER_TYPE"),
             country: s("INVESTMENT_COUNTRY"), fair_value_level: s("FAIR_VALUE_LEVEL"),
-            maturity: None, coupon_type: None, coupon: None,
+            maturity: None, coupon_type: None, coupon: None, isin: None, ticker: None,
         });
     }
     for row in Table::open(&mut zip, "DEBT_SECURITY.tsv")? {
@@ -396,8 +417,18 @@ fn read_portfolios(path: &std::path::Path, series_id: &str) -> Result<Vec<Portfo
         h.coupon_type = row.get("COUPON_TYPE").filter(|c| !c.is_empty()).map(str::to_string);
         h.coupon = row.get("ANNUALIZED_RATE").and_then(|v| v.parse().ok());
     }
-    Ok(nets.into_iter().filter_map(|(accession, (net_assets, flows))| Some(Portfolio {
-        series_id: series_id.to_string(),
+    // A holding's identifiers come a row each: its ISIN in one, its ticker
+    // in another.
+    for row in Table::open(&mut zip, "IDENTIFIERS.tsv")? {
+        let row = row?;
+        let Some((a, i)) = row.get("HOLDING_ID").and_then(|id| ids.get(id)) else { continue };
+        let h = &mut holdings.get_mut(a).unwrap()[*i];
+        let some = |c: &str| row.get(c).map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
+        if h.isin.is_none() { h.isin = some("IDENTIFIER_ISIN") }
+        if h.ticker.is_none() { h.ticker = some("IDENTIFIER_TICKER") }
+    }
+    Ok(nets.into_iter().filter_map(|(accession, (series_id, net_assets, flows))| Some(Portfolio {
+        series_id,
         report_date: *dates.get(&accession)?,
         holdings: holdings.remove(&accession).unwrap_or_default(),
         accession,

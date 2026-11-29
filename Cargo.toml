@@ -63,6 +63,8 @@ members = [
     "macrohistory",
     # Price levels by state and metro, and real income (BEA).
     "bea",
+    # ISINs to US tickers (OpenFIGI): funds' holdings to listings.
+    "figi",
     # The portfolio, read-only, through Plaid.
     "plaid",
     # Postgres and the batch jobs; backtests.

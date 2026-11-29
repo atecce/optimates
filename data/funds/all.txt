@@ -1,0 +1,7 @@
+# Funds whose N-PORT portfolios store-funds writes to Postgres.
+# SPY and QQQ are unit investment trusts and file no N-PORT.
+IVV     # iShares Core S&P 500: the S&P 500's holdings
+VOO     # Vanguard S&P 500
+VTI     # Vanguard Total Stock Market: the whole US market
+AGG     # iShares Core US Aggregate Bond: the investment-grade bond market
+MINT    # PIMCO Enhanced Short Maturity: the portfolio's r for cash (mint/README.md)

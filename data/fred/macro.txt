@@ -53,3 +53,10 @@ ALTSALES                # light vehicles (cars and light trucks)
 LAUTOSA                 # cars
 LTRUCKSA                # light trucks
 HTRUCKSSAAR             # heavy trucks, 1967–
+DAUPSA                  # domestic auto production (thousands a month), 1993–
+AISRSA                  # auto inventory to sales ratio, 1993–
+CUSR0000SETA01          # CPI, new vehicles, 1947–
+CUSR0000SETA02          # CPI, used cars and trucks, 1953–
+MVLOAS                  # motor vehicle loans owned and securitized ($m), quarterly, 1943– (G.19)
+TERMCBAUTO48NS          # interest on 48-month new car loans at banks (%), 1972–
+RIFLPBCIANM60NM         # interest on 60-month new car loans at banks (%), 2006–

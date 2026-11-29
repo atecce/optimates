@@ -36,6 +36,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/equities.v1.Equities/Dashboard", post(dashboard))
         .route("/equities.v1.Equities/Holdings", post(holdings))
         .route("/equities.v1.Equities/Macro", post(macro_series))
+        .route("/equities.v1.Equities/Fund", post(fund))
 }
 
 /// A Connect error: one of the protocol's codes, and a message.
@@ -199,6 +200,57 @@ async fn macro_series(State(app): State<Arc<App>>, headers: HeaderMap, body: Byt
         series.last_mut().unwrap().points.push(pb::Point { epoch_day: (date - epoch).num_days() as i32, value: r.get(3) });
     }
     Ok(codec.encode(&pb::MacroResponse { series }))
+}
+
+/// A fund's latest N-PORT portfolio (fund_report, fund_holding), its
+/// holdings joined to the listings their tickers name (the fund's own, or
+/// what OpenFIGI maps their ISINs to: security_isin).
+async fn fund(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Result<Response, ConnectError> {
+    let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
+    let req: pb::FundRequest = codec.decode(&body)?;
+    let client = app.client().await?;
+    let funds: Vec<String> = client.query(
+        "SELECT c.ticker FROM fund_class c WHERE EXISTS (SELECT 1 FROM fund_report r WHERE r.series_id = c.series_id)
+         ORDER BY c.ticker", &[]).await?.iter().map(|r| r.get(0)).collect();
+    let ticker = req.ticker.trim().to_uppercase();
+    let mut response = pb::FundResponse { funds, ..Default::default() };
+    if ticker.is_empty() {
+        return Ok(codec.encode(&response));
+    }
+    let Some(series) = client.query_opt("SELECT series_id FROM fund_class WHERE ticker = $1", &[&ticker]).await? else {
+        return Err(ConnectError::invalid(format!("no fund {}", ticker)));
+    };
+    let series_id: String = series.get(0);
+    let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+    let day = |d: NaiveDate| (d - epoch).num_days() as i32;
+    for r in client.query("SELECT report_date, net_assets FROM fund_report WHERE series_id = $1 ORDER BY report_date", &[&series_id]).await? {
+        response.net_assets_history.push(pb::Point { epoch_day: day(r.get(0)), value: r.get(1) });
+    }
+    let Some(latest) = client.query_opt(
+        "SELECT accession, report_date, net_assets FROM fund_report WHERE series_id = $1 ORDER BY report_date DESC LIMIT 1",
+        &[&series_id]).await? else {
+        return Ok(codec.encode(&response));
+    };
+    let accession: String = latest.get(0);
+    response.series_id = series_id;
+    response.report_epoch_day = day(latest.get(1));
+    response.net_assets = latest.get(2);
+    // A fund writes BRK/B or BRK.B where the listings say BRK-B.
+    let rows = client.query(
+        "SELECT h.issuer, coalesce(h.title, ''), coalesce(h.cusip, ''), coalesce(h.isin, ''), coalesce(h.ticker, s.ticker, ''),
+                h.value_usd, h.percent, coalesce(h.asset_category, ''), coalesce(h.issuer_type, ''), coalesce(h.country, ''),
+                h.maturity, coalesce(h.coupon_type, ''), h.coupon, coalesce(l.ticker, '')
+         FROM fund_holding h
+         LEFT JOIN security_isin s ON s.isin = h.isin
+         LEFT JOIN listing l ON l.ticker = translate(upper(coalesce(h.ticker, s.ticker)), '/.', '--')
+         WHERE h.accession = $1 ORDER BY h.percent DESC, h.position", &[&accession]).await?;
+    response.holdings = rows.iter().map(|r| pb::FundHolding {
+        issuer: r.get(0), title: r.get(1), cusip: r.get(2), isin: r.get(3), ticker: r.get(4),
+        value_usd: r.get(5), percent: r.get(6), asset_category: r.get(7), issuer_type: r.get(8), country: r.get(9),
+        maturity_epoch_day: r.get::<_, Option<NaiveDate>>(10).map(day), coupon_type: r.get(11), coupon: r.get(12),
+        listing: r.get(13),
+    }).collect();
+    Ok(codec.encode(&response))
 }
 
 /// How long a sync stays fresh: a Holdings call asking for a refresh within
