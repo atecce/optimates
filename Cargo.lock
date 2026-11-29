@@ -345,10 +345,12 @@ name = "backtest"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "equities",
  "french",
  "postgres",
  "store",
  "tiingo",
+ "zillow",
 ]
 
 [[package]]
@@ -4750,6 +4752,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.117",
+]
+
+[[package]]
+name = "zillow"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "reqwest",
 ]
 
 [[package]]

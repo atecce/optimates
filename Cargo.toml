@@ -57,6 +57,8 @@ members = [
     "edgar", "edinet", "mops", "fred", "tiingo",
     # The Fama-French factors (Kenneth French's data library).
     "french",
+    # Home values and rents by metro (Zillow Research).
+    "zillow",
     # The portfolio, read-only, through Plaid.
     "plaid",
     # Postgres and the batch jobs; backtests.
