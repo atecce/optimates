@@ -55,6 +55,8 @@ members = [
     # The sources: each fetches, caches, and reads its own format into
     # equities' items (edgar, edinet, mops), or serves a series (fred, tiingo).
     "edgar", "edinet", "mops", "fred", "tiingo",
+    # The Fama-French factors (Kenneth French's data library).
+    "french",
     # The portfolio, read-only, through Plaid.
     "plaid",
     # Postgres and the batch jobs; backtests.

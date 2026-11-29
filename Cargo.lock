@@ -345,6 +345,7 @@ name = "backtest"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "french",
  "postgres",
  "store",
  "tiingo",
@@ -1014,6 +1015,15 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "reqwest",
+]
+
+[[package]]
+name = "french"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "reqwest",
+ "zip 7.2.0",
 ]
 
 [[package]]

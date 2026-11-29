@@ -17,3 +17,4 @@ log.*
 *.old
 tiingo/nightly/log.*
 tiingo/nightly/launchd.log
+/french/cache/

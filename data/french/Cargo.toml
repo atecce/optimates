@@ -1,0 +1,23 @@
+[package]
+name = "french"
+version = "0.1.0"
+edition = "2024"
+
+# Kenneth French's data library (Dartmouth) as a source: the Fama-French
+# factors' monthly returns, cached on disk under cache/, and the fetcher.
+# Readers of the cache depend on this crate without the `fetch` feature, so
+# they never touch the network.
+
+[features]
+default = ["fetch"]
+fetch = ["dep:reqwest", "dep:zip"]
+
+[dependencies]
+chrono = "0.4.44"
+reqwest = { version = "0.13.4", features = ["blocking"], optional = true }
+zip = { version = "7.2.0", default-features = false, features = ["deflate"], optional = true }
+
+[[bin]]
+name = "french-fetch"
+path = "src/bin/fetch.rs"
+required-features = ["fetch"]
