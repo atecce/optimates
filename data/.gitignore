@@ -12,6 +12,9 @@ target
 *.log
 log.*
 /nightly/pushed.*
+# The archive job's stamps and staging (nightly/archive.sh).
+/nightly/archived/
+/tmp/
 # The API's log.
 /api.log*
 *.old

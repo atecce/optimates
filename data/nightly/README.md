@@ -9,6 +9,7 @@ All launchd agents (per user, so they run while you're logged in).
 | `pub.atec.equities.nightly` | 06:00 | push the S&P 500's changed companies (`nightly/run.sh`) | Postgres, InfluxDB, network |
 | `pub.atec.equities.nikkei` | 06:30 | prices and push for the Nikkei list | same |
 | `pub.atec.equities.taiwan` | 06:40 | MOPS fetch, prices and push for the Taiwan list | same |
+| `pub.atec.optimates.archive` | Sundays 09:00 | archive each changed cache and the store to Keybase, one zstd file each (`nightly/archive.sh`) | Postgres, Keybase |
 | `pub.atec.catchup` | at login, hourly | make up any of the above that missed a run | |
 | `pub.atec.cloudflared` | always | the tunnel to `grafana.atec.pub` (`tunnel/`) | network |
 | Postgres, InfluxDB, Grafana | always | Homebrew services (`brew services`) | |

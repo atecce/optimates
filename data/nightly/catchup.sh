@@ -28,6 +28,7 @@ jobs=(
   pub.atec.fred 26
   pub.atec.plaid 26
   pub.atec.tiingo 26
+  pub.atec.optimates.archive 170
 )
 
 for label hours in $jobs; do
