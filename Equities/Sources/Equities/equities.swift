@@ -730,6 +730,247 @@ public func FfiConverterTypeHttp_lower(_ value: Http) -> UInt64 {
 
 
 /**
+ * One date's cross-section: each characteristic's distribution across the
+ * companies with it (size in dollars only, across currencies otherwise
+ * incomparable). What the batch publishes, a few kilobytes a date.
+ */
+public struct Breakpoints: Equatable, Hashable {
+    /**
+     * The market day, YYYY-MM-DD.
+     */
+    public var date: String
+    public var size: Distribution?
+    public var bookToMarket: Distribution?
+    public var profitability: Distribution?
+    public var investment: Distribution?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The market day, YYYY-MM-DD.
+         */date: String, size: Distribution?, bookToMarket: Distribution?, profitability: Distribution?, investment: Distribution?) {
+        self.date = date
+        self.size = size
+        self.bookToMarket = bookToMarket
+        self.profitability = profitability
+        self.investment = investment
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Breakpoints: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBreakpoints: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Breakpoints {
+        return
+            try Breakpoints(
+                date: FfiConverterString.read(from: &buf), 
+                size: FfiConverterOptionTypeDistribution.read(from: &buf), 
+                bookToMarket: FfiConverterOptionTypeDistribution.read(from: &buf), 
+                profitability: FfiConverterOptionTypeDistribution.read(from: &buf), 
+                investment: FfiConverterOptionTypeDistribution.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Breakpoints, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.date, into: &buf)
+        FfiConverterOptionTypeDistribution.write(value.size, into: &buf)
+        FfiConverterOptionTypeDistribution.write(value.bookToMarket, into: &buf)
+        FfiConverterOptionTypeDistribution.write(value.profitability, into: &buf)
+        FfiConverterOptionTypeDistribution.write(value.investment, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBreakpoints_lift(_ buf: RustBuffer) throws -> Breakpoints {
+    return try FfiConverterTypeBreakpoints.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBreakpoints_lower(_ value: Breakpoints) -> RustBuffer {
+    return FfiConverterTypeBreakpoints.lower(value)
+}
+
+
+/**
+ * A company's characteristics at a date; None where its reports don't
+ * give one (no book value yet, or book value negative for a ratio).
+ */
+public struct Characteristics: Equatable, Hashable {
+    /**
+     * Market value, in its listing's currency.
+     */
+    public var size: Double?
+    /**
+     * Book equity over market value: high is "value", low is "growth".
+     */
+    public var bookToMarket: Double?
+    /**
+     * Operating income over the last year, over book equity: Fama and
+     * French's operating profitability, with operating income for revenue
+     * less its costs.
+     */
+    public var profitability: Double?
+    /**
+     * Total assets' growth over the year: how fast it's investing.
+     */
+    public var investment: Double?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Market value, in its listing's currency.
+         */size: Double?, 
+        /**
+         * Book equity over market value: high is "value", low is "growth".
+         */bookToMarket: Double?, 
+        /**
+         * Operating income over the last year, over book equity: Fama and
+         * French's operating profitability, with operating income for revenue
+         * less its costs.
+         */profitability: Double?, 
+        /**
+         * Total assets' growth over the year: how fast it's investing.
+         */investment: Double?) {
+        self.size = size
+        self.bookToMarket = bookToMarket
+        self.profitability = profitability
+        self.investment = investment
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Characteristics: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCharacteristics: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Characteristics {
+        return
+            try Characteristics(
+                size: FfiConverterOptionDouble.read(from: &buf), 
+                bookToMarket: FfiConverterOptionDouble.read(from: &buf), 
+                profitability: FfiConverterOptionDouble.read(from: &buf), 
+                investment: FfiConverterOptionDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Characteristics, into buf: inout [UInt8]) {
+        FfiConverterOptionDouble.write(value.size, into: &buf)
+        FfiConverterOptionDouble.write(value.bookToMarket, into: &buf)
+        FfiConverterOptionDouble.write(value.profitability, into: &buf)
+        FfiConverterOptionDouble.write(value.investment, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCharacteristics_lift(_ buf: RustBuffer) throws -> Characteristics {
+    return try FfiConverterTypeCharacteristics.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCharacteristics_lower(_ value: Characteristics) -> RustBuffer {
+    return FfiConverterTypeCharacteristics.lower(value)
+}
+
+
+/**
+ * A characteristic across companies at a date: its percentile breakpoints,
+ * the 0th to the 100th, so any company's value can be placed among them.
+ */
+public struct Distribution: Equatable, Hashable {
+    /**
+     * How many companies it's taken over.
+     */
+    public var n: UInt32
+    /**
+     * The value at each percentile, 0 to 100 (101 of them), rising.
+     */
+    public var breakpoints: [Double]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * How many companies it's taken over.
+         */n: UInt32, 
+        /**
+         * The value at each percentile, 0 to 100 (101 of them), rising.
+         */breakpoints: [Double]) {
+        self.n = n
+        self.breakpoints = breakpoints
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Distribution: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDistribution: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Distribution {
+        return
+            try Distribution(
+                n: FfiConverterUInt32.read(from: &buf), 
+                breakpoints: FfiConverterSequenceDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Distribution, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.n, into: &buf)
+        FfiConverterSequenceDouble.write(value.breakpoints, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDistribution_lift(_ buf: RustBuffer) throws -> Distribution {
+    return try FfiConverterTypeDistribution.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDistribution_lower(_ value: Distribution) -> RustBuffer {
+    return FfiConverterTypeDistribution.lower(value)
+}
+
+
+/**
  * A series as fetched: its points (seconds since 1970, UTC midnight of each
  * observation's date; those without a value left out), or why not.
  */
@@ -1168,6 +1409,72 @@ public func FfiConverterTypeObservation_lift(_ buf: RustBuffer) throws -> Observ
 #endif
 public func FfiConverterTypeObservation_lower(_ value: Observation) -> RustBuffer {
     return FfiConverterTypeObservation.lower(value)
+}
+
+
+/**
+ * Where a company sits among the others on each characteristic: its
+ * percentile, 0 to 100, where it and the breakpoints both have one.
+ */
+public struct Placement: Equatable, Hashable {
+    public var size: Double?
+    public var bookToMarket: Double?
+    public var profitability: Double?
+    public var investment: Double?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(size: Double?, bookToMarket: Double?, profitability: Double?, investment: Double?) {
+        self.size = size
+        self.bookToMarket = bookToMarket
+        self.profitability = profitability
+        self.investment = investment
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Placement: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlacement: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Placement {
+        return
+            try Placement(
+                size: FfiConverterOptionDouble.read(from: &buf), 
+                bookToMarket: FfiConverterOptionDouble.read(from: &buf), 
+                profitability: FfiConverterOptionDouble.read(from: &buf), 
+                investment: FfiConverterOptionDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Placement, into buf: inout [UInt8]) {
+        FfiConverterOptionDouble.write(value.size, into: &buf)
+        FfiConverterOptionDouble.write(value.bookToMarket, into: &buf)
+        FfiConverterOptionDouble.write(value.profitability, into: &buf)
+        FfiConverterOptionDouble.write(value.investment, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlacement_lift(_ buf: RustBuffer) throws -> Placement {
+    return try FfiConverterTypePlacement.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlacement_lower(_ value: Placement) -> RustBuffer {
+    return FfiConverterTypePlacement.lower(value)
 }
 
 
@@ -2425,6 +2732,55 @@ fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeDistribution: FfiConverterRustBuffer {
+    typealias SwiftType = Distribution?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeDistribution.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeDistribution.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceDouble: FfiConverterRustBuffer {
+    typealias SwiftType = [Double]
+
+    public static func write(_ value: [Double], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterDouble.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Double] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Double]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterDouble.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
     typealias SwiftType = [String]
 
@@ -2442,6 +2798,31 @@ fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterString.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeBreakpoints: FfiConverterRustBuffer {
+    typealias SwiftType = [Breakpoints]
+
+    public static func write(_ value: [Breakpoints], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeBreakpoints.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Breakpoints] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Breakpoints]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeBreakpoints.read(from: &buf))
         }
         return seq
     }
@@ -2645,6 +3026,66 @@ fileprivate struct FfiConverterSequenceOptionDouble: FfiConverterRustBuffer {
         }
         return seq
     }
+}
+/**
+ * A company's characteristics from the latest points of its series, as an
+ * app has them (its market value, book equity, the year's operating income,
+ * total assets): the latest of each, and total assets about a year before
+ * their latest, for investment. Times are seconds since 1970.
+ */
+public func characteristicsFromSeries(marketValue: [Observation], book: [Observation], operatingIncome: [Observation], totalAssets: [Observation]) -> Characteristics  {
+    return try!  FfiConverterTypeCharacteristics_lift(try! rustCall() {
+    uniffi_equities_fn_func_characteristics_from_series(
+        FfiConverterSequenceTypeObservation.lower(marketValue),
+        FfiConverterSequenceTypeObservation.lower(book),
+        FfiConverterSequenceTypeObservation.lower(operatingIncome),
+        FfiConverterSequenceTypeObservation.lower(totalAssets),$0
+    )
+})
+}
+/**
+ * The distribution of `values` (finite ones; None with fewer than ten).
+ */
+public func distribution(values: [Double]) -> Distribution?  {
+    return try!  FfiConverterOptionTypeDistribution.lift(try! rustCall() {
+    uniffi_equities_fn_func_distribution(
+        FfiConverterSequenceDouble.lower(values),$0
+    )
+})
+}
+/**
+ * Where `value` falls in `distribution`: its percentile, 0 to 100,
+ * interpolated between breakpoints (0 below the lowest, 100 above the
+ * highest).
+ */
+public func percentile(distribution: Distribution, value: Double) -> Double  {
+    return try!  FfiConverterDouble.lift(try! rustCall() {
+    uniffi_equities_fn_func_percentile(
+        FfiConverterTypeDistribution_lower(distribution),
+        FfiConverterDouble.lower(value),$0
+    )
+})
+}
+/**
+ * `characteristics` among `breakpoints`.
+ */
+public func place(characteristics: Characteristics, breakpoints: Breakpoints) -> Placement  {
+    return try!  FfiConverterTypePlacement_lift(try! rustCall() {
+    uniffi_equities_fn_func_place(
+        FfiConverterTypeCharacteristics_lower(characteristics),
+        FfiConverterTypeBreakpoints_lower(breakpoints),$0
+    )
+})
+}
+/**
+ * The published file read back; empty if it isn't one.
+ */
+public func readBreakpoints(file: String) -> [Breakpoints]  {
+    return try!  FfiConverterSequenceTypeBreakpoints.lift(try! rustCall() {
+    uniffi_equities_fn_func_read_breakpoints(
+        FfiConverterString.lower(file),$0
+    )
+})
 }
 /**
  * `a - b` at `a`'s times, `b` as of each: unemployment against its natural
@@ -2882,6 +3323,21 @@ private let initializationResult: InitializationResult = {
     let scaffolding_contract_version = ffi_equities_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
+    }
+    if (uniffi_equities_checksum_func_characteristics_from_series() != 38257) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_distribution() != 46591) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_percentile() != 51964) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_place() != 47159) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_read_breakpoints() != 6708) {
+        return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_difference() != 64788) {
         return InitializationResult.apiChecksumMismatch

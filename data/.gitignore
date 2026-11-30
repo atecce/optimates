@@ -26,3 +26,5 @@ tiingo/nightly/launchd.log
 /bea/cache/
 /figi/cache/
 /stooq/cache/
+# What the batch publishes (load-characteristics): built each run.
+/load/published/

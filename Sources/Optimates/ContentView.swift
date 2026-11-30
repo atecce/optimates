@@ -194,6 +194,9 @@ struct Dashboard: View {
     /// models the API has (store-valuation in atecce/equities; MODELS.md).
     @AppStorage("valuationModelName") private var chosenModel = "fitted"
     @State private var models: [Equities_V1_ValuationModel] = []
+    /// The latest month-end's breakpoints of the characteristics across the
+    /// listings (PublishedBreakpoints), to place this company among them.
+    @State private var breakpoints: Equities.Breakpoints?
     /// The pinned replies (Pins): this company's is "dashboard/<TICKER>".
     @AppStorage(Pins.defaultsKey) private var pins = Pins.initial
     /// The custom range, as seconds since 1970 (what AppStorage keeps).
@@ -281,6 +284,31 @@ struct Dashboard: View {
         }
     }
 
+    /// Where this company sits among the listings on each characteristic,
+    /// as percentiles (equities' characteristics_from_series and place,
+    /// against the published breakpoints): its own series in its market's
+    /// currency, size only in dollars. Nothing until both are here.
+    @ViewBuilder private var characteristicsLine: some View {
+        if let breakpoints, let lines = data?.first(where: { $0.value[.market(.marketCap)] != nil }) {
+            let observed = { (s: Source) in (lines.value[s] ?? []).map { Equities.Observation(time: $0.time.timeIntervalSince1970, value: $0.value) } }
+            let c = characteristicsFromSeries(marketValue: lines.key == "USD" ? observed(.market(.marketCap)) : [],
+                                              book: observed(.reported(.stockholdersEquity, .pointInTime)),
+                                              operatingIncome: observed(.reported(.operatingIncome, .year)),
+                                              totalAssets: observed(.reported(.totalAssets, .pointInTime)))
+            let p = place(characteristics: c, breakpoints: breakpoints)
+            let parts = [("size", p.size), ("book-to-market", p.bookToMarket), ("profitability", p.profitability), ("investment", p.investment)]
+                .compactMap { name, at in at.map { "\(name) \(ordinal(Int($0.rounded())))" } }
+            if !parts.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Among \(breakpoints.size?.n ?? 0) listings on \(breakpoints.date), by percentile")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text(parts.joined(separator: " · ")).font(.callout).monospacedDigit()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
     private var flows: [PanelSpec] {[
         PanelSpec(title: "income and returns to shareholders", lines: [
             ("revenue", flow(.revenue)),
@@ -353,6 +381,7 @@ struct Dashboard: View {
                     .pickerStyle(.menu)
                     .font(.callout)
                 }
+                if side == .stocks { characteristicsLine }
                 if range == .custom {
                     HStack {
                         DatePicker("From", selection: date($rangeFrom), displayedComponents: .date)
@@ -394,6 +423,7 @@ struct Dashboard: View {
             PinButton(key: "dashboard/\(ticker.uppercased())", pins: $pins)
         }
         .refreshable { reloads += 1 }
+        .task { if breakpoints == nil { breakpoints = await PublishedBreakpoints.latest() } }
         .task(id: reloads) {
             // What the device kept from last time, at once; then the API's.
             let key = "dashboard/\(ticker.uppercased())"
