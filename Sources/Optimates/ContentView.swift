@@ -380,8 +380,22 @@ struct Dashboard: View {
                 models = kept.valuationModels
                 keptFrom = fetched
             }
+            let periods: [Equities_V1_Period] = [.pointInTime, .quarter, .year]
+            // The local store and EDGAR itself (Direct.swift): with
+            // OPTIMATES_DIRECT, or when the API can't be reached and nothing
+            // was kept.
+            let direct = {
+                notUpdated = "reading from EDGAR…"
+                let local = try await companyDirect(ticker, sources: allSources, periods: periods) { notUpdated = $0 }
+                show(local)
+                (keptFrom, notUpdated) = (nil, "from EDGAR, kept on this device")
+            }
+            if directOnly {
+                do { try await direct() } catch { self.error = describe(error) }
+                return
+            }
             do {
-                let request = dashboardRequest(ticker, sources: allSources, periods: [.pointInTime, .quarter, .year])
+                let request = dashboardRequest(ticker, sources: allSources, periods: periods)
                 let reply = try await ReplyCache.shared.fetch(key, .dashboard, request)
                 show(companyData(reply))
                 models = reply.valuationModels
@@ -389,7 +403,11 @@ struct Dashboard: View {
             } catch where isCancellation(error) {
                 // Shown again, the view loads again.
             } catch {
-                if data == nil { self.error = describe(error) } else { notUpdated = describe(error) }
+                if data == nil {
+                    do { try await direct() } catch { self.error = describe(error) }
+                } else {
+                    notUpdated = describe(error)
+                }
             }
         }
     }

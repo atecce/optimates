@@ -906,6 +906,90 @@ public func FfiConverterTypeHttpReply_lower(_ value: HttpReply) -> RustBuffer {
 
 
 /**
+ * An item over a period, in a currency: its values in date order, each at
+ * its period's end (seconds since 1970, UTC midnight).
+ */
+public struct LocalSeries: Equatable, Hashable {
+    /**
+     * equities' name: "Revenue", "TotalAssets".
+     */
+    public var item: String
+    /**
+     * The store's: "3m", "6m", "9m", "12m", "pit".
+     */
+    public var period: String
+    /**
+     * ISO 4217: "USD".
+     */
+    public var currency: String
+    public var points: [Observation]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * equities' name: "Revenue", "TotalAssets".
+         */item: String, 
+        /**
+         * The store's: "3m", "6m", "9m", "12m", "pit".
+         */period: String, 
+        /**
+         * ISO 4217: "USD".
+         */currency: String, points: [Observation]) {
+        self.item = item
+        self.period = period
+        self.currency = currency
+        self.points = points
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension LocalSeries: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeLocalSeries: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> LocalSeries {
+        return
+            try LocalSeries(
+                item: FfiConverterString.read(from: &buf), 
+                period: FfiConverterString.read(from: &buf), 
+                currency: FfiConverterString.read(from: &buf), 
+                points: FfiConverterSequenceTypeObservation.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: LocalSeries, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.item, into: &buf)
+        FfiConverterString.write(value.period, into: &buf)
+        FfiConverterString.write(value.currency, into: &buf)
+        FfiConverterSequenceTypeObservation.write(value.points, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLocalSeries_lift(_ buf: RustBuffer) throws -> LocalSeries {
+    return try FfiConverterTypeLocalSeries.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLocalSeries_lower(_ value: LocalSeries) -> RustBuffer {
+    return FfiConverterTypeLocalSeries.lower(value)
+}
+
+
+/**
  * One point of a series: `time` in seconds since 1970 UTC.
  */
 public struct Observation: Equatable, Hashable {

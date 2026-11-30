@@ -18,15 +18,15 @@ let package = Package(
     dependencies: [ ],
     targets: [
         .binaryTarget(
-            name: "equitiesFFI",
-            // release-library.sh in atecce/lib, equities-20261129-e2e02e9 (e2e02e9bc44f8367767599c76109863a1459d0c0)
-            url: "https://github.com/atecce/lib/releases/download/equities-20261129-e2e02e9/equitiesFFI.xcframework.zip",
-            checksum: "b689e0c5b44da3b686a3118ce2eb2c89d99a2e19f71a94a4b0f0f4adac801392"
+            name: "equities_appleFFI",
+            // release-library.sh in atecce/lib, equities-20261129-de96d31 (de96d318bddc9c0639f087753070deb46f1929ec)
+            url: "https://github.com/atecce/lib/releases/download/equities-20261129-de96d31/equities_appleFFI.xcframework.zip",
+            checksum: "a06a195c1da2220e2838be8e8d41c526941706fef5d5e56681e5214028040057"
         ),
         .target(
             name: "Equities",
             dependencies: [
-                .target(name: "equitiesFFI")
+                .target(name: "equities_appleFFI")
             ]
         ),
     ]
