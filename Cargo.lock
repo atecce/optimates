@@ -345,13 +345,6 @@ name = "backtest"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "equities",
- "french",
- "macrohistory",
- "postgres",
- "store",
- "tiingo",
- "zillow",
 ]
 
 [[package]]
@@ -1041,6 +1034,7 @@ dependencies = [
 name = "french"
 version = "0.1.0"
 dependencies = [
+ "backtest",
  "chrono",
  "reqwest",
  "zip 7.2.0",
@@ -3362,6 +3356,7 @@ name = "store"
 version = "0.1.0"
 dependencies = [
  "augurs",
+ "backtest",
  "bea",
  "calamine 0.38.0",
  "chrono",
@@ -3371,6 +3366,7 @@ dependencies = [
  "equities",
  "figi",
  "fred",
+ "french",
  "macrohistory",
  "mops",
  "plaid",

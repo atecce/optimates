@@ -178,7 +178,7 @@ store-equities --dry-run AAPL                   # the series, printed, nothing w
 # Each issuer's SIC industry code, from EDGAR's list of filers:
 universe | store-sic
 # Residual income persistence against the industry (VALUATION.md §8):
-cargo run --release -p backtest --example persistence -- AAPL
+cargo run --release -p store --example persistence -- AAPL
 # FRED's series, from the fred cache (fred-fetch first; daily:
 # fred/nightly/run.sh):
 store-fred                  # every cached series

@@ -22,6 +22,8 @@ macrohistory = { path = "../macrohistory", default-features = false }
 figi = { path = "../figi", default-features = false }
 valuation = { path = "../valuation" }
 stooq = { path = "../stooq" }
+backtest = { path = "../backtest" }
+french = { path = "../french", default-features = false }
 bea = { path = "../bea", default-features = false }
 plaid = { path = "../plaid" }
 serde_json = "1.0.149"

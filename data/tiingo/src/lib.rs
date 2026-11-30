@@ -101,6 +101,13 @@ impl Cache {
             Err(e) => Err(e.into()),
         }
     }
+
+    /// A ticker's adjusted closes by date, from the cache.
+    pub fn adjusted_closes(&self, ticker: &str) -> Result<Vec<(chrono::NaiveDate, f64)>, Box<dyn Error>> {
+        self.prices(ticker)?.iter()
+            .map(|p| Ok((chrono::NaiveDate::parse_from_str(&p.date[..10], "%Y-%m-%d")?, p.adj_close)))
+            .collect()
+    }
 }
 
 #[cfg(test)]
