@@ -1,7 +1,7 @@
 # The Rust workspace: the server at the root and the sources, store and
 # studies under data/, against atecce/lib's equities at the revision
-# Cargo.toml pins. (The app is Xcode Cloud's: its Default and Rust
-# workflows.) Shell steps only, no JavaScript actions: the runner's git
+# Cargo.toml pins. (The app is Xcode Cloud's: its Default workflow
+# archives main, rust and local-company to TestFlight.) Shell steps only, no JavaScript actions: the runner's git
 # and rustup do it all.
 name: Rust
 
