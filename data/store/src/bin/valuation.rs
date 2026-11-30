@@ -65,6 +65,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             (Some((x, cx)), Some((e, ce))) if cx == *ce && *e > 0.0 => Some(x * (market_value / pb) / e),
             _ => None,
         };
+        let operating_cash_flow = match (facts.average_annual(issuer, "NetCashProvidedByOperatingActivities", date, 1), &equity) {
+            (Some((x, cx)), Some((e, ce))) if cx == *ce && *e > 0.0 => Some(x * (market_value / pb) / e),
+            _ => None,
+        };
         let rnd_to_book = match (rnd, equity) {
             (Some((x, cx)), Some((e, ce))) if cx == ce && e > 0.0 => Some(x / e),
             _ => None,
@@ -73,6 +77,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             ticker, industry: r.get(3), market_value, book: market_value / pb,
             earnings: earnings_yield.map(|y| y * market_value),
             earnings_3y,
+            operating_cash_flow,
             leverage, rnd_to_book,
             roe: r.get(7), cost_of_equity: r.get(8), persistence: r.get(9),
         });
@@ -141,7 +146,7 @@ impl Facts {
             "SELECT f.issuer_id, f.item, g.filed_at, f.period_end, f.value, f.currency::text
              FROM fact f JOIN filing g USING (accession)
              WHERE NOT f.derived AND ((f.item IN ('TotalDebt', 'StockholdersEquity') AND f.period = 'pit')
-                                      OR (f.item IN ('ResearchAndDevelopment', 'NetIncome') AND f.period = '12m'))", &[])?;
+                                      OR (f.item IN ('ResearchAndDevelopment', 'NetIncome', 'NetCashProvidedByOperatingActivities') AND f.period = '12m'))", &[])?;
         let mut map: HashMap<(i32, String), Vec<(NaiveDate, NaiveDate, f64, String)>> = HashMap::new();
         for r in rows {
             map.entry((r.get(0), r.get(1))).or_default().push((r.get(2), r.get(3), r.get(4), r.get::<_, String>(5).trim().to_string()));
