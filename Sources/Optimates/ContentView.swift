@@ -219,6 +219,17 @@ struct Dashboard: View {
 
     private var currencies: [String] { (data?.keys).map { $0.sorted() } ?? [] }
 
+    /// The valuation models ranked for this company, best first: each one's
+    /// typical error against its market value, on the month-ends every
+    /// model values it (equities' rank_models; MODELS.md, "Per company").
+    private var modelFits: [ModelFit] {
+        guard let lines = data?.values.first(where: { $0[.market(.marketCap)] != nil }),
+              let market = lines[.market(.marketCap)] else { return [] }
+        let observed = { (points: [Point]) in points.map { Equities.Observation(time: $0.time.timeIntervalSince1970, value: $0.value) } }
+        let series = models.compactMap { m in lines[.valuation(m.name)].map { ModelSeries(name: m.name, points: observed($0)) } }
+        return rankModels(market: observed(market), models: series)
+    }
+
     private var stocks: [PanelSpec] {[
         // The model's expected market value beside the market's, each day
         // from what was known that day (its price-to-book times book value).
@@ -322,10 +333,21 @@ struct Dashboard: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 if side == .stocks, !models.isEmpty {
+                    let fits = modelFits
                     Picker("Valuation model", selection: $chosenModel) {
-                        ForEach(models, id: \.name) { m in
-                            // Its typical error over every month-end, out of sample.
-                            Text("\(m.description_p) (typically ×\(m.typicalError.formatted(.number.precision(.fractionLength(2)))))").tag(m.name)
+                        // Best for this company first (equities' rank_models:
+                        // each model's typical error on this company's
+                        // month-ends), then its typical error over every
+                        // company, out of sample.
+                        ForEach(models.sorted { a, b in
+                            (fits.firstIndex { $0.name == a.name } ?? .max) < (fits.firstIndex { $0.name == b.name } ?? .max)
+                        }, id: \.name) { m in
+                            let all = "typically ×" + m.typicalError.formatted(.number.precision(.fractionLength(2)))
+                            if let fit = fits.first(where: { $0.name == m.name }) {
+                                Text("\(m.description_p) (×\(fit.typical.formatted(.number.precision(.fractionLength(2)))) here, \(all))").tag(m.name)
+                            } else {
+                                Text("\(m.description_p) (\(all))").tag(m.name)
+                            }
                         }
                     }
                     .pickerStyle(.menu)

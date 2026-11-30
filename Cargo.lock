@@ -343,7 +343,7 @@ dependencies = [
 [[package]]
 name = "backtest"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=de96d318bddc9c0639f087753070deb46f1929ec#de96d318bddc9c0639f087753070deb46f1929ec"
+source = "git+https://github.com/atecce/lib?rev=37ebaad892f3b9992d3df03433d79a57f723d5f5#37ebaad892f3b9992d3df03433d79a57f723d5f5"
 dependencies = [
  "chrono",
 ]
@@ -907,7 +907,7 @@ dependencies = [
 [[package]]
 name = "equities"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=de96d318bddc9c0639f087753070deb46f1929ec#de96d318bddc9c0639f087753070deb46f1929ec"
+source = "git+https://github.com/atecce/lib?rev=37ebaad892f3b9992d3df03433d79a57f723d5f5#37ebaad892f3b9992d3df03433d79a57f723d5f5"
 dependencies = [
  "calamine 0.35.0",
  "chrono",
@@ -4116,7 +4116,7 @@ checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
 [[package]]
 name = "valuation"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=de96d318bddc9c0639f087753070deb46f1929ec#de96d318bddc9c0639f087753070deb46f1929ec"
+source = "git+https://github.com/atecce/lib?rev=37ebaad892f3b9992d3df03433d79a57f723d5f5#37ebaad892f3b9992d3df03433d79a57f723d5f5"
 
 [[package]]
 name = "version_check"

@@ -990,6 +990,131 @@ public func FfiConverterTypeLocalSeries_lower(_ value: LocalSeries) -> RustBuffe
 
 
 /**
+ * How well a model values one company: its typical error against the
+ * market, exp(mean |log(model / market)|) (1.11: off by 11% in a typical
+ * month), its bias (mean log(model / market); below zero, under the
+ * market), over `months` month-ends.
+ */
+public struct ModelFit: Equatable, Hashable {
+    public var name: String
+    public var typical: Double
+    public var bias: Double
+    public var months: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: String, typical: Double, bias: Double, months: UInt32) {
+        self.name = name
+        self.typical = typical
+        self.bias = bias
+        self.months = months
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ModelFit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeModelFit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ModelFit {
+        return
+            try ModelFit(
+                name: FfiConverterString.read(from: &buf), 
+                typical: FfiConverterDouble.read(from: &buf), 
+                bias: FfiConverterDouble.read(from: &buf), 
+                months: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ModelFit, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterDouble.write(value.typical, into: &buf)
+        FfiConverterDouble.write(value.bias, into: &buf)
+        FfiConverterUInt32.write(value.months, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeModelFit_lift(_ buf: RustBuffer) throws -> ModelFit {
+    return try FfiConverterTypeModelFit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeModelFit_lower(_ value: ModelFit) -> RustBuffer {
+    return FfiConverterTypeModelFit.lower(value)
+}
+
+
+/**
+ * One model's market values of a company, by its name.
+ */
+public struct ModelSeries: Equatable, Hashable {
+    public var name: String
+    public var points: [Observation]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: String, points: [Observation]) {
+        self.name = name
+        self.points = points
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ModelSeries: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeModelSeries: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ModelSeries {
+        return
+            try ModelSeries(
+                name: FfiConverterString.read(from: &buf), 
+                points: FfiConverterSequenceTypeObservation.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ModelSeries, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterSequenceTypeObservation.write(value.points, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeModelSeries_lift(_ buf: RustBuffer) throws -> ModelSeries {
+    return try FfiConverterTypeModelSeries.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeModelSeries_lower(_ value: ModelSeries) -> RustBuffer {
+    return FfiConverterTypeModelSeries.lower(value)
+}
+
+
+/**
  * One point of a series: `time` in seconds since 1970 UTC.
  */
 public struct Observation: Equatable, Hashable {
@@ -2375,6 +2500,56 @@ fileprivate struct FfiConverterSequenceTypeHeader: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeModelFit: FfiConverterRustBuffer {
+    typealias SwiftType = [ModelFit]
+
+    public static func write(_ value: [ModelFit], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeModelFit.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ModelFit] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ModelFit]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeModelFit.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeModelSeries: FfiConverterRustBuffer {
+    typealias SwiftType = [ModelSeries]
+
+    public static func write(_ value: [ModelSeries], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeModelSeries.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ModelSeries] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ModelSeries]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeModelSeries.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeObservation: FfiConverterRustBuffer {
     typealias SwiftType = [Observation]
 
@@ -2597,6 +2772,22 @@ public func modelValues(model: String, panel: [ValuationInputs]) -> [Double?]  {
 })
 }
 /**
+ * The models ranked for one company, best first (MODELS.md, "Per
+ * company"): each scored against `market` (its market value, any dates)
+ * on the dates every model values it, so each is judged on the same
+ * months. With fewer than a year of such dates (a model that can't value
+ * it often: a price-to-earnings through losses), each on its own dates.
+ * A model with no dates it can be scored on is left out.
+ */
+public func rankModels(market: [Observation], models: [ModelSeries]) -> [ModelFit]  {
+    return try!  FfiConverterSequenceTypeModelFit.lift(try! rustCall() {
+    uniffi_equities_fn_func_rank_models(
+        FfiConverterSequenceTypeObservation.lower(market),
+        FfiConverterSequenceTypeModelSeries.lower(models),$0
+    )
+})
+}
+/**
  * The models, in the order the server lists them.
  */
 public func valuationModels() -> [ValuationModel]  {
@@ -2720,6 +2911,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_model_values() != 50864) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_rank_models() != 41666) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_valuation_models() != 60068) {
