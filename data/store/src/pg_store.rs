@@ -43,6 +43,14 @@ impl Store for PgStore {
         Ok(self.db.query_opt(sql::ISSUER_BY_CIK, &[&cik])?.as_ref().map(issuer))
     }
 
+    fn issuer(&mut self, id: i32) -> Result<Option<IssuerRow>, postgres::Error> {
+        Ok(self.db.query_opt(sql::ISSUER, &[&id])?.as_ref().map(issuer))
+    }
+
+    fn accessions(&mut self, issuer_id: i32) -> Result<Vec<String>, postgres::Error> {
+        Ok(self.db.query(sql::ACCESSIONS, &[&issuer_id])?.iter().map(|r| r.get(0)).collect())
+    }
+
     fn add_issuer(&mut self, name: &str, cik: Option<i64>, sic: Option<&str>) -> Result<IssuerRow, postgres::Error> {
         Ok(issuer(&self.db.query_one(sql::ADD_ISSUER, &[&name, &cik, &sic])?))
     }
