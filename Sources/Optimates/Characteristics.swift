@@ -3,12 +3,12 @@ import Equities
 
 // Where a company sits among the listings: the characteristics' breakpoints
 // the batch publishes (data/load's load-characteristics, the
-// `characteristics` release of atecce/optimates), read by equities' Rust.
+// `breakpoints` release of atecce/optimates), read by equities' Rust.
 
 /// The published breakpoints: fetched at most once a day into Caches, kept
 /// when the fetch fails.
 enum PublishedBreakpoints {
-    static let url = URL(string: "https://github.com/atecce/optimates/releases/download/characteristics/characteristics.json")!
+    static let url = URL(string: "https://github.com/atecce/optimates/releases/download/breakpoints/characteristics.json")!
 
     static var file: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("characteristics.json")

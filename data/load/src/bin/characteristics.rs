@@ -7,7 +7,7 @@
 //!
 //!     load-characteristics [FILE]      # default: data/load/published/characteristics.json
 //!
-//! Then published as the asset of the `characteristics` release of
+//! Then published as the asset of the `breakpoints` release of
 //! atecce/optimates (nightly/derived.sh), where the apps fetch it.
 
 use std::collections::{BTreeMap, HashMap};

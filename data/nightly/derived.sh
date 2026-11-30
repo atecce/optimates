@@ -13,7 +13,7 @@
 #   4. The valuation models (MODELS.md) at every month-end, valued again from
 #      the day's market values and filings: about fifteen seconds.
 #   5. The characteristics' breakpoints at every month-end, published as the
-#      `characteristics` release's asset for the apps.
+#      `breakpoints` release's asset for the apps.
 #
 #     derived.sh
 source ~/.profile
@@ -63,9 +63,9 @@ echo "=== valuation" >> $log
 
 echo "=== characteristics" >> $log
 # The characteristics' breakpoints at every month-end, published where the
-# apps fetch them: the `characteristics` release's asset (a few seconds).
+# apps fetch them: the `breakpoints` release's asset (a few seconds).
 if ./target/release/load-characteristics load/published/characteristics.json >> $log 2>&1; then
-  gh release upload characteristics load/published/characteristics.json -R atecce/optimates --clobber >> $log 2>&1 || failed=1
+  gh release upload breakpoints load/published/characteristics.json -R atecce/optimates --clobber >> $log 2>&1 || failed=1
 else
   failed=1
 fi
