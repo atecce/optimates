@@ -1,20 +1,34 @@
 # Optimates
 
-The equities dashboards of [atecce/equities](https://github.com/atecce/equities) as
-an app, for iPhone and Mac: a company's stocks and flows, read from lib's
-equities API (`equities/api`, at `api.atec.pub`).
+Companies' accounts, rates, housing and funds, as an app for iPhone and Mac,
+and the server and data pipeline behind it. The accounting itself is pure
+Rust in [atecce/lib](https://github.com/atecce/lib)'s `equities/`: the server
+and the sources depend on it by git revision (Cargo.toml), and the app links
+it as an xcframework through uniffi (`Equities/`, released by lib's
+`equities/release-library.sh`). The rule: logic in pure Rust in lib where it
+can be, and here in Rust rather than Swift where it can be.
 
 ```
 Optimates.xcodeproj    the iOS app (bundle ID pub.atec.optimates, team Y82E2K77P5)
 Package.swift          the macOS app: swift run
 Sources/Optimates/     the SwiftUI sources, shared by both
   Generated/           the API's messages and client, from Proto/ (proto.sh)
-Proto/                 the API's contract, equities.proto, copied from lib
-proto.sh               copy the .proto from lib and generate the Swift
+Proto/                 the API's contract, equities.proto (the server compiles it too)
+proto.sh               generate the Swift from Proto/
+Equities/              lib's equities as a Swift package (an xcframework release)
+
+Cargo.toml             the Rust workspace: the server, and data/
+src/main.rs            the server: the API at api.atec.pub, over Connect, from
+                       Postgres (API.md); `cargo run --release`
+data/                  the sources (edgar, edinet, mops, fred, tiingo, stooq, ...),
+                       store (Postgres, its batch jobs and studies), the nightly
+                       jobs, Grafana, the tunnel (data/README.md, data/DATA.md);
+                       `cargo build --release --workspace`
 Sources/Optimates/Cache.swift  the most recently used replies, on the device (SwiftData)
 Sources/Optimates/Portfolio.swift  the owner's brokerage holdings and unrealized gains
 Tests/OptimatesTests/  the contract (golden bytes, shared with lib) and the charts' logic
-ci_scripts/            Xcode Cloud: build with the newest swift-protobuf
+ci_scripts/            Xcode Cloud: build with the newest swift-protobuf and Equities
+.github/workflows/     the Rust workspace's build and tests
 simulator.sh           build and run the iOS app in the Simulator
 ```
 

@@ -5,7 +5,7 @@
   at 14:30 after US markets close, paced to the free plan (about ten hours),
   so the 4 a.m. run (nightly/run.sh) finds them fresh; or on wake if the Mac
   was asleep then. For a checkout elsewhere, substitute its path:
-  Install: sed "s|/Users/atec/equities|$LIB|g" pub.atec.tiingo.plist > ~/Library/LaunchAgents/pub.atec.tiingo.plist &&
+  Install: sed "s|/Users/atec/optimates/data|$LIB|g" pub.atec.tiingo.plist > ~/Library/LaunchAgents/pub.atec.tiingo.plist &&
            launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/pub.atec.tiingo.plist
   Run now: launchctl kickstart gui/$(id -u)/pub.atec.tiingo
   Remove:  launchctl bootout gui/$(id -u)/pub.atec.tiingo && rm ~/Library/LaunchAgents/pub.atec.tiingo.plist
@@ -18,11 +18,11 @@
 	<array>
 		<string>/usr/bin/caffeinate</string>
 		<string>-ims</string>
-		<string>/Users/atec/equities/tiingo/nightly/run.sh</string>
+		<string>/Users/atec/optimates/data/tiingo/nightly/run.sh</string>
 		
 	</array>
 	<key>WorkingDirectory</key>
-	<string>/Users/atec/equities</string>
+	<string>/Users/atec/optimates/data</string>
 	<key>StartCalendarInterval</key>
 	<dict>
 		<key>Hour</key>
@@ -31,9 +31,9 @@
 		<integer>30</integer>
 	</dict>
 	<key>StandardOutPath</key>
-	<string>/Users/atec/equities/tiingo/nightly/launchd.log</string>
+	<string>/Users/atec/optimates/data/tiingo/nightly/launchd.log</string>
 	<key>StandardErrorPath</key>
-	<string>/Users/atec/equities/tiingo/nightly/launchd.log</string>
+	<string>/Users/atec/optimates/data/tiingo/nightly/launchd.log</string>
 	<key>SoftResourceLimits</key>
 	<dict>
 		<key>NumberOfFiles</key>

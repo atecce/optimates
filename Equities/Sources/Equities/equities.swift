@@ -546,6 +546,233 @@ public func FfiConverterTypeObservation_lower(_ value: Observation) -> RustBuffe
     return FfiConverterTypeObservation.lower(value)
 }
 
+
+/**
+ * One company at a date: what the models value it from. The fields of
+ * `valuation::Company`.
+ */
+public struct ValuationInputs: Equatable, Hashable {
+    public var ticker: String
+    /**
+     * The first two digits of its SIC code.
+     */
+    public var industry: String
+    /**
+     * Its market value, in its listing's currency.
+     */
+    public var marketValue: Double
+    /**
+     * Shareholders' equity, as of the latest report filed by the date.
+     */
+    public var book: Double
+    /**
+     * Net income over the last four quarters.
+     */
+    public var earnings: Double?
+    /**
+     * Net income averaged over the last three fiscal years.
+     */
+    public var earnings3y: Double?
+    /**
+     * Cash from operations over the last fiscal year.
+     */
+    public var operatingCashFlow: Double?
+    /**
+     * Debt over debt plus equity.
+     */
+    public var leverage: Double?
+    /**
+     * R&D over the last year, over book value.
+     */
+    public var rndToBook: Double?
+    /**
+     * Return on equity over the last four quarters.
+     */
+    public var roe: Double?
+    /**
+     * Ohlson's: the cost of equity, and the persistence of excess returns.
+     */
+    public var costOfEquity: Double?
+    public var persistence: Double?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ticker: String, 
+        /**
+         * The first two digits of its SIC code.
+         */industry: String, 
+        /**
+         * Its market value, in its listing's currency.
+         */marketValue: Double, 
+        /**
+         * Shareholders' equity, as of the latest report filed by the date.
+         */book: Double, 
+        /**
+         * Net income over the last four quarters.
+         */earnings: Double?, 
+        /**
+         * Net income averaged over the last three fiscal years.
+         */earnings3y: Double?, 
+        /**
+         * Cash from operations over the last fiscal year.
+         */operatingCashFlow: Double?, 
+        /**
+         * Debt over debt plus equity.
+         */leverage: Double?, 
+        /**
+         * R&D over the last year, over book value.
+         */rndToBook: Double?, 
+        /**
+         * Return on equity over the last four quarters.
+         */roe: Double?, 
+        /**
+         * Ohlson's: the cost of equity, and the persistence of excess returns.
+         */costOfEquity: Double?, persistence: Double?) {
+        self.ticker = ticker
+        self.industry = industry
+        self.marketValue = marketValue
+        self.book = book
+        self.earnings = earnings
+        self.earnings3y = earnings3y
+        self.operatingCashFlow = operatingCashFlow
+        self.leverage = leverage
+        self.rndToBook = rndToBook
+        self.roe = roe
+        self.costOfEquity = costOfEquity
+        self.persistence = persistence
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ValuationInputs: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeValuationInputs: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ValuationInputs {
+        return
+            try ValuationInputs(
+                ticker: FfiConverterString.read(from: &buf), 
+                industry: FfiConverterString.read(from: &buf), 
+                marketValue: FfiConverterDouble.read(from: &buf), 
+                book: FfiConverterDouble.read(from: &buf), 
+                earnings: FfiConverterOptionDouble.read(from: &buf), 
+                earnings3y: FfiConverterOptionDouble.read(from: &buf), 
+                operatingCashFlow: FfiConverterOptionDouble.read(from: &buf), 
+                leverage: FfiConverterOptionDouble.read(from: &buf), 
+                rndToBook: FfiConverterOptionDouble.read(from: &buf), 
+                roe: FfiConverterOptionDouble.read(from: &buf), 
+                costOfEquity: FfiConverterOptionDouble.read(from: &buf), 
+                persistence: FfiConverterOptionDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ValuationInputs, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ticker, into: &buf)
+        FfiConverterString.write(value.industry, into: &buf)
+        FfiConverterDouble.write(value.marketValue, into: &buf)
+        FfiConverterDouble.write(value.book, into: &buf)
+        FfiConverterOptionDouble.write(value.earnings, into: &buf)
+        FfiConverterOptionDouble.write(value.earnings3y, into: &buf)
+        FfiConverterOptionDouble.write(value.operatingCashFlow, into: &buf)
+        FfiConverterOptionDouble.write(value.leverage, into: &buf)
+        FfiConverterOptionDouble.write(value.rndToBook, into: &buf)
+        FfiConverterOptionDouble.write(value.roe, into: &buf)
+        FfiConverterOptionDouble.write(value.costOfEquity, into: &buf)
+        FfiConverterOptionDouble.write(value.persistence, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeValuationInputs_lift(_ buf: RustBuffer) throws -> ValuationInputs {
+    return try FfiConverterTypeValuationInputs.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeValuationInputs_lower(_ value: ValuationInputs) -> RustBuffer {
+    return FfiConverterTypeValuationInputs.lower(value)
+}
+
+
+/**
+ * A model, for a menu.
+ */
+public struct ValuationModel: Equatable, Hashable {
+    /**
+     * Its key: "fitted", "industry_pb", ...
+     */
+    public var name: String
+    /**
+     * What it is, in a line.
+     */
+    public var description: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Its key: "fitted", "industry_pb", ...
+         */name: String, 
+        /**
+         * What it is, in a line.
+         */description: String) {
+        self.name = name
+        self.description = description
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ValuationModel: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeValuationModel: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ValuationModel {
+        return
+            try ValuationModel(
+                name: FfiConverterString.read(from: &buf), 
+                description: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ValuationModel, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterString.write(value.description, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeValuationModel_lift(_ buf: RustBuffer) throws -> ValuationModel {
+    return try FfiConverterTypeValuationModel.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeValuationModel_lower(_ value: ValuationModel) -> RustBuffer {
+    return FfiConverterTypeValuationModel.lower(value)
+}
+
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
@@ -1491,6 +1718,81 @@ fileprivate struct FfiConverterSequenceTypeObservation: FfiConverterRustBuffer {
         return seq
     }
 }
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeValuationInputs: FfiConverterRustBuffer {
+    typealias SwiftType = [ValuationInputs]
+
+    public static func write(_ value: [ValuationInputs], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeValuationInputs.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ValuationInputs] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ValuationInputs]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeValuationInputs.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeValuationModel: FfiConverterRustBuffer {
+    typealias SwiftType = [ValuationModel]
+
+    public static func write(_ value: [ValuationModel], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeValuationModel.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ValuationModel] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ValuationModel]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeValuationModel.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceOptionDouble: FfiConverterRustBuffer {
+    typealias SwiftType = [Double?]
+
+    public static func write(_ value: [Double?], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterOptionDouble.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Double?] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Double?]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterOptionDouble.read(from: &buf))
+        }
+        return seq
+    }
+}
 /**
  * `a - b` at `a`'s times, `b` as of each: unemployment against its natural
  * rate, the 30-year mortgage over the 10-year Treasury.
@@ -1604,6 +1906,28 @@ public func yearOverYear(points: [Observation]) -> [Observation]  {
 })
 }
 /**
+ * Each company of `panel` (one date's) valued by `model`, fitted on the
+ * companies outside its fold: in `panel`'s order, None where the model
+ * can't value it, or for a model there is no such name.
+ */
+public func modelValues(model: String, panel: [ValuationInputs]) -> [Double?]  {
+    return try!  FfiConverterSequenceOptionDouble.lift(try! rustCall() {
+    uniffi_equities_fn_func_model_values(
+        FfiConverterString.lower(model),
+        FfiConverterSequenceTypeValuationInputs.lower(panel),$0
+    )
+})
+}
+/**
+ * The models, in the order the server lists them.
+ */
+public func valuationModels() -> [ValuationModel]  {
+    return try!  FfiConverterSequenceTypeValuationModel.lift(try! rustCall() {
+    uniffi_equities_fn_func_valuation_models($0
+    )
+})
+}
+/**
  * A rate's premium over a base, in percentage points a year, signed and to
  * a tenth: "+3.3 pts/yr", "-2.5 pts/yr". Rates are fractions (0.075).
  * Exported to the apps (uniffi): the same code the server runs.
@@ -1702,6 +2026,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_year_over_year() != 51134) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_model_values() != 50864) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_valuation_models() != 60068) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_premium_per_year() != 65505) {

@@ -343,6 +343,7 @@ dependencies = [
 [[package]]
 name = "backtest"
 version = "0.1.0"
+source = "git+https://github.com/atecce/lib?rev=334782b16af61002088cc1a9623c25b10bf48a50#334782b16af61002088cc1a9623c25b10bf48a50"
 dependencies = [
  "chrono",
 ]
@@ -906,24 +907,13 @@ dependencies = [
 [[package]]
 name = "equities"
 version = "0.1.0"
+source = "git+https://github.com/atecce/lib?rev=334782b16af61002088cc1a9623c25b10bf48a50#334782b16af61002088cc1a9623c25b10bf48a50"
 dependencies = [
- "axum",
- "bytes",
  "chrono",
- "jsonwebtoken",
- "pbjson",
- "pbjson-build",
- "prost",
- "prost-build",
- "protox",
  "regex",
- "reqwest",
  "serde",
- "serde_json",
- "tiingo",
- "tokio",
- "tokio-postgres",
  "uniffi",
+ "valuation",
 ]
 
 [[package]]
@@ -2083,6 +2073,29 @@ name = "openssl-probe"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7c87def4c32ab89d880effc9e097653c8da5d6ef28e6b539d313baaacfbafcbe"
+
+[[package]]
+name = "optimates"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "bytes",
+ "chrono",
+ "equities",
+ "jsonwebtoken",
+ "pbjson",
+ "pbjson-build",
+ "prost",
+ "prost-build",
+ "protox",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tiingo",
+ "tokio",
+ "tokio-postgres",
+]
 
 [[package]]
 name = "order-stat"
@@ -4100,6 +4113,7 @@ checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
 [[package]]
 name = "valuation"
 version = "0.1.0"
+source = "git+https://github.com/atecce/lib?rev=334782b16af61002088cc1a9623c25b10bf48a50#334782b16af61002088cc1a9623c25b10bf48a50"
 
 [[package]]
 name = "version_check"

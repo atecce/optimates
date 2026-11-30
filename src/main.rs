@@ -252,7 +252,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .or_else(|| std::fs::read_to_string(format!("{}/.plaid/owners", std::env::var("HOME").unwrap_or_default())).ok())
             .map(|v| v.split([',', '\n']).map(|e| e.trim().to_lowercase()).filter(|e| !e.is_empty() && !e.starts_with('#')).collect())
             .unwrap_or_default(),
-        store_plaid: env("STORE_PLAID").unwrap_or_else(|| "/Users/atec/equities/target/release/store-plaid".into()),
+        store_plaid: env("STORE_PLAID").unwrap_or_else(|| "/Users/atec/optimates/target/release/store-plaid".into()),
     });
 
     let checked = Router::new()

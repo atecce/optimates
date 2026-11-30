@@ -3,7 +3,7 @@
 <!--
   Nightly EDGAR fetch of every company with a ticker (all.sh), at 23:00, or on wake if the Mac
   was asleep then. For a checkout elsewhere, substitute its path:
-  Install: sed "s|/Users/atec/equities|$LIB|g" pub.atec.edgar.all.plist > ~/Library/LaunchAgents/pub.atec.edgar.all.plist &&
+  Install: sed "s|/Users/atec/optimates/data|$LIB|g" pub.atec.edgar.all.plist > ~/Library/LaunchAgents/pub.atec.edgar.all.plist &&
            launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/pub.atec.edgar.all.plist
   Run now: launchctl kickstart gui/$(id -u)/pub.atec.edgar.all
   Remove:  launchctl bootout gui/$(id -u)/pub.atec.edgar.all && rm ~/Library/LaunchAgents/pub.atec.edgar.all.plist
@@ -16,10 +16,10 @@
 	<array>
 		<string>/usr/bin/caffeinate</string>
 		<string>-ims</string>
-		<string>/Users/atec/equities/edgar/nightly/all.sh</string>
+		<string>/Users/atec/optimates/data/edgar/nightly/all.sh</string>
 	</array>
 	<key>WorkingDirectory</key>
-	<string>/Users/atec/equities</string>
+	<string>/Users/atec/optimates/data</string>
 	<key>EnvironmentVariables</key>
 	<dict>
 		<key>PATH</key>
@@ -33,9 +33,9 @@
 		<integer>0</integer>
 	</dict>
 	<key>StandardOutPath</key>
-	<string>/Users/atec/equities/edgar/nightly/launchd.log</string>
+	<string>/Users/atec/optimates/data/edgar/nightly/launchd.log</string>
 	<key>StandardErrorPath</key>
-	<string>/Users/atec/equities/edgar/nightly/launchd.log</string>
+	<string>/Users/atec/optimates/data/edgar/nightly/launchd.log</string>
 	<key>SoftResourceLimits</key>
 	<dict>
 		<key>NumberOfFiles</key>

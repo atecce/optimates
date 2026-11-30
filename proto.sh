@@ -1,18 +1,17 @@
 #!/bin/zsh
-# Compile the API's contract, equities.proto from atecce/equities (proto/),
-# into Swift: Proto/ gets a copy, Sources/Optimates/Generated its messages
-# (swift-protobuf). Commit both. The calls themselves are Series.swift's
+# Compile the API's contract, Proto/equities/v1/equities.proto (the server
+# at the root compiles the same file, build.rs), into Swift:
+# Sources/Optimates/Generated, its messages (swift-protobuf). Commit them. The calls themselves are Series.swift's
 # `Method`s, one per rpc of the .proto's service.
 #
-#     ./proto.sh [DIR]      DIR: a checkout of atecce/equities (default ~/equities)
-#     ./proto.sh --keep     regenerate from Proto/ as committed (Xcode Cloud)
+#     ./proto.sh
+#
+# (--keep, which Xcode Cloud passes, is the same: Proto/ is the contract.)
 #
 # The generator is built from the swift-protobuf Package.swift pins, the one
 # the app links, so generated code and runtime always match. Needs protoc
 # 3.15 or later (brew install protobuf).
 
-lib=${1:-$HOME/equities}
-keep=; [ "$1" = --keep ] && keep=1
 # The directory this script is in.
 cd ${0:A:h} || exit 1
 # A Swift older than 6 (Xcode 15.4) builds the last swift-protobuf it can
@@ -32,10 +31,6 @@ case $version in
 esac
 
 proto=equities/v1/equities.proto
-if [ -z "$keep" ]; then
-  [ -f $lib/proto/$proto ] || { echo "no $lib/proto/$proto" >&2; exit 1 }
-  mkdir -p Proto/${proto:h} && cp $lib/proto/$proto Proto/$proto || exit 1
-fi
 
 swift build -c release --product protoc-gen-swift -q || exit 1
 bin=$(swift build -c release --show-bin-path)

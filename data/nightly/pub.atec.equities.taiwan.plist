@@ -4,7 +4,7 @@
   Morning MOPS fetch, prices and push of Taiwan's largest companies (run.sh), at 06:40, after
   the night's EDGAR fetch (edgar/nightly/all.sh), or on wake if the
   Mac was asleep then. For a checkout elsewhere, substitute its path:
-  Install: sed "s|/Users/atec/equities|$LIB|g" pub.atec.equities.taiwan.plist > ~/Library/LaunchAgents/pub.atec.equities.taiwan.plist &&
+  Install: sed "s|/Users/atec/optimates/data|$LIB|g" pub.atec.equities.taiwan.plist > ~/Library/LaunchAgents/pub.atec.equities.taiwan.plist &&
            launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/pub.atec.equities.taiwan.plist
   Run now: launchctl kickstart gui/$(id -u)/pub.atec.equities.taiwan
   Remove:  launchctl bootout gui/$(id -u)/pub.atec.equities.taiwan && rm ~/Library/LaunchAgents/pub.atec.equities.taiwan.plist
@@ -17,11 +17,11 @@
 	<array>
 		<string>/usr/bin/caffeinate</string>
 		<string>-ims</string>
-		<string>/Users/atec/equities/nightly/run.sh</string>
+		<string>/Users/atec/optimates/data/nightly/run.sh</string>
 		<string>taiwan/all.txt</string>
 	</array>
 	<key>WorkingDirectory</key>
-	<string>/Users/atec/equities</string>
+	<string>/Users/atec/optimates/data</string>
 	<key>StartCalendarInterval</key>
 	<dict>
 		<key>Hour</key>
@@ -30,9 +30,9 @@
 		<integer>40</integer>
 	</dict>
 	<key>StandardOutPath</key>
-	<string>/Users/atec/equities/nightly/launchd.taiwan.log</string>
+	<string>/Users/atec/optimates/data/nightly/launchd.taiwan.log</string>
 	<key>StandardErrorPath</key>
-	<string>/Users/atec/equities/nightly/launchd.taiwan.log</string>
+	<string>/Users/atec/optimates/data/nightly/launchd.taiwan.log</string>
 	<key>SoftResourceLimits</key>
 	<dict>
 		<key>NumberOfFiles</key>

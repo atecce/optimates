@@ -9,7 +9,7 @@
 # Package.swift). The Mac's builds are the smoke tests; the workflow's test
 # action runs the tests against this build before it ships.
 #
-# Likewise the equities library: the newest release of atecce/equities
+# Likewise the equities library: the newest equities release of atecce/lib
 # replaces the committed Equities/ package.
 #
 # OPTIMATES_PINNED=1 in the workflow's environment builds the pins as
@@ -23,17 +23,19 @@ if [ -n "$OPTIMATES_PINNED" ]; then
   exit 0
 fi
 
-# The equities library (Rust, atecce/equities): the newest release's Swift
+# The equities library (pure Rust, atecce/lib's equities/): the newest
+# equities-* release's Swift
 # package, Equities.zip (Package.swift pointing at that release's
 # xcframework, and the bindings built with it), in place of the committed
 # one. A release without it, or no network: as committed.
-tag=$(curl -fsSL https://api.github.com/repos/atecce/equities/releases/latest \
-  | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1) || true
-committed=$(sed -n 's/.*release-library.sh in atecce\/equities, \([^ ]*\) .*/\1/p' Equities/Package.swift)
+# lib releases other things too: the newest whose tag starts equities-.
+tag=$(curl -fsSL "https://api.github.com/repos/atecce/lib/releases?per_page=50" \
+  | sed -n 's/.*"tag_name": *"\(equities-[^"]*\)".*/\1/p' | head -1) || true
+committed=$(sed -nE 's/.*release-library.sh in atecce\/(equities|lib), ([^ ]*) .*/\2/p' Equities/Package.swift)
 echo "Equities: committed $committed, newest release ${tag:-none}"
 if [ -n "$tag" ] && [ "$tag" != "$committed" ]; then
   tmp=$(mktemp -d)
-  if curl -fsSL -o $tmp/Equities.zip https://github.com/atecce/equities/releases/download/$tag/Equities.zip; then
+  if curl -fsSL -o $tmp/Equities.zip https://github.com/atecce/lib/releases/download/$tag/Equities.zip; then
     unzip -q $tmp/Equities.zip -d $tmp && rm -rf Equities && mv $tmp/Equities Equities
     echo "Equities: now $tag"
   else

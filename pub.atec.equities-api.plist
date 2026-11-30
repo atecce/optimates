@@ -15,7 +15,7 @@
 	<string>pub.atec.equities-api</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>/Users/atec/equities/target/release/equities</string>
+		<string>/Users/atec/optimates/target/release/optimates</string>
 	</array>
 	<key>EnvironmentVariables</key>
 	<dict>
@@ -25,7 +25,7 @@
 		<string>b798c58631c33377be4cf7518f1b6d98d9cf710a22a3ec1e611341feba13c13f</string>
 	</dict>
 	<key>WorkingDirectory</key>
-	<string>/Users/atec/equities</string>
+	<string>/Users/atec/optimates</string>
 	<key>RunAtLoad</key>
 	<true/>
 	<key>KeepAlive</key>
@@ -33,8 +33,8 @@
 	<key>ThrottleInterval</key>
 	<integer>10</integer>
 	<key>StandardOutPath</key>
-	<string>/Users/atec/equities/api.log</string>
+	<string>/Users/atec/optimates/api.log</string>
 	<key>StandardErrorPath</key>
-	<string>/Users/atec/equities/api.log</string>
+	<string>/Users/atec/optimates/api.log</string>
 </dict>
 </plist>

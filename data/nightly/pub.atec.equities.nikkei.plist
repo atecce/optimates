@@ -4,7 +4,7 @@
   Morning prices and InfluxDB push of the Nikkei companies on EDGAR (run.sh), at 06:30, after
   the night's EDGAR fetch (edgar/nightly/all.sh), or on wake if the
   Mac was asleep then. For a checkout elsewhere, substitute its path:
-  Install: sed "s|/Users/atec/equities|$LIB|g" pub.atec.equities.nikkei.plist > ~/Library/LaunchAgents/pub.atec.equities.nikkei.plist &&
+  Install: sed "s|/Users/atec/optimates/data|$LIB|g" pub.atec.equities.nikkei.plist > ~/Library/LaunchAgents/pub.atec.equities.nikkei.plist &&
            launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/pub.atec.equities.nikkei.plist
   Run now: launchctl kickstart gui/$(id -u)/pub.atec.equities.nikkei
   Remove:  launchctl bootout gui/$(id -u)/pub.atec.equities.nikkei && rm ~/Library/LaunchAgents/pub.atec.equities.nikkei.plist
@@ -17,11 +17,11 @@
 	<array>
 		<string>/usr/bin/caffeinate</string>
 		<string>-ims</string>
-		<string>/Users/atec/equities/nightly/run.sh</string>
+		<string>/Users/atec/optimates/data/nightly/run.sh</string>
 		<string>nikkei/all.txt</string>
 	</array>
 	<key>WorkingDirectory</key>
-	<string>/Users/atec/equities</string>
+	<string>/Users/atec/optimates/data</string>
 	<key>StartCalendarInterval</key>
 	<dict>
 		<key>Hour</key>
@@ -30,9 +30,9 @@
 		<integer>30</integer>
 	</dict>
 	<key>StandardOutPath</key>
-	<string>/Users/atec/equities/nightly/launchd.nikkei.log</string>
+	<string>/Users/atec/optimates/data/nightly/launchd.nikkei.log</string>
 	<key>StandardErrorPath</key>
-	<string>/Users/atec/equities/nightly/launchd.nikkei.log</string>
+	<string>/Users/atec/optimates/data/nightly/launchd.nikkei.log</string>
 	<key>SoftResourceLimits</key>
 	<dict>
 		<key>NumberOfFiles</key>

@@ -12,7 +12,7 @@ edinet = { path = "../edinet", default-features = false }
 mops = { path = "../mops", default-features = false }
 csv = "1"
 chrono = "0.4.44"
-equities = { path = "..", default-features = false }
+equities.workspace = true
 postgres = { version = "0.19", features = ["with-chrono-0_4"] }
 tiingo = { path = "../tiingo", default-features = false }
 fred = { path = "../fred", default-features = false }
@@ -20,9 +20,9 @@ fred = { path = "../fred", default-features = false }
 zillow = { path = "../zillow", default-features = false }
 macrohistory = { path = "../macrohistory", default-features = false }
 figi = { path = "../figi", default-features = false }
-valuation = { path = "../valuation" }
+valuation.workspace = true
 stooq = { path = "../stooq" }
-backtest = { path = "../backtest" }
+backtest.workspace = true
 french = { path = "../french", default-features = false }
 bea = { path = "../bea", default-features = false }
 plaid = { path = "../plaid" }

@@ -1,47 +1,31 @@
 [package]
-name = "equities"
+name = "optimates"
 version = "0.1.0"
 edition = "2024"
-# The library is the accounting (src/lib.rs): items, reported values, the
-# Statements interface, derivations, valuation, the company modules (tsla/,
-# gs/, ...): pure, no IO. Running it (src/main.rs) serves it: the API the app
-# reads (api.atec.pub), from Postgres, for whoever Cloudflare Access let
-# through (API.md). The server's dependencies are the `server` feature, on by
-# default; crates that only read (edgar, edinet, mops, the apps' library)
-# depend on equities with default-features = false.
 
-[features]
-default = ["server"]
-server = ["dep:axum", "dep:bytes", "dep:jsonwebtoken", "dep:pbjson", "dep:prost", "dep:reqwest",
-          "dep:serde_json", "dep:tiingo", "dep:tokio", "dep:tokio-postgres"]
+# Running it serves the API the app reads (api.atec.pub, over Connect, from
+# Postgres; API.md), for whoever Cloudflare Access let through. The
+# accounting it serves is atecce/lib's equities, pure; the data it serves
+# comes from the sources and store under data/. The app beside it (Sources/,
+# Optimates.xcodeproj) links the same library as an xcframework.
 
 [dependencies]
+equities.workspace = true
 chrono = { version = "0.4.44", features = ["serde"] }
 regex = "1.12.4"
 serde = { version = "1.0.228", features = ["derive"] }
-uniffi = "0.31.1"
-# The server.
-axum = { version = "0.8", optional = true }
-bytes = { version = "1.12.2", optional = true }
-jsonwebtoken = { version = "9", optional = true }
-pbjson = { version = "0.9.0", optional = true }
-prost = { version = "0.14.6", optional = true }
-reqwest = { version = "0.13.3", features = ["json"], optional = true }
-serde_json = { version = "1.0.149", optional = true }
-tiingo = { path = "tiingo", default-features = false, optional = true }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "signal", "process"], optional = true }
-tokio-postgres = { version = "0.7", features = ["with-chrono-0_4"], optional = true }
+axum = "0.8"
+bytes = "1.12.2"
+jsonwebtoken = "9"
+pbjson = "0.9.0"
+prost = "0.14.6"
+reqwest = { version = "0.13.3", features = ["json"] }
+serde_json = "1.0.149"
+tiingo = { path = "data/tiingo", default-features = false }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "signal", "process"] }
+tokio-postgres = { version = "0.7", features = ["with-chrono-0_4"] }
 
-# A static library too, for the apps (release-library.sh: an xcframework).
-[lib]
-crate-type = ["lib", "staticlib"]
-
-[[bin]]
-name = "equities"
-path = "src/main.rs"
-required-features = ["server"]
-
-# The contract (proto/equities/v1/equities.proto), compiled for the server.
+# The contract (Proto/equities/v1/equities.proto), compiled for the server.
 [build-dependencies]
 pbjson-build = "0.9.0"
 prost = "0.14.6"
@@ -54,30 +38,31 @@ members = [
     ".",
     # The sources: each fetches, caches, and reads its own format into
     # equities' items (edgar, edinet, mops), or serves a series (fred, tiingo).
-    "edgar", "edinet", "mops", "fred", "tiingo",
+    "data/edgar", "data/edinet", "data/mops", "data/fred", "data/tiingo",
     # The Fama-French factors (Kenneth French's data library).
-    "french",
+    "data/french",
     # Home values and rents by metro (Zillow Research).
-    "zillow",
+    "data/zillow",
     # Yearly returns on everything since 1870 (Jordà, Schularick, Taylor).
-    "macrohistory",
+    "data/macrohistory",
     # Price levels by state and metro, and real income (BEA).
-    "bea",
+    "data/bea",
     # Daily prices for every US stock and fund, adjusted (Stooq's bulk file).
-    "stooq",
+    "data/stooq",
     # ISINs to US tickers (OpenFIGI): funds' holdings to listings.
-    "figi",
+    "data/figi",
     # The portfolio, read-only, through Plaid.
-    "plaid",
-    # Valuation models and their evaluation, pure mathematics (MODELS.md).
-    "valuation",
-    # Postgres and the batch jobs, and the studies that read it (examples);
-    # the backtests' pure library.
-    "store", "backtest",
+    "data/plaid",
+    # Postgres and the batch jobs, and the studies that read it (examples).
+    "data/store",
 ]
 
-# Optimize dependencies in dev/test builds (calamine, scraper, regex parse
-# whole filings in tests and examples). Workspace crates stay at opt-level
-# 0, so incremental builds remain fast.
+# The pure library, atecce/lib's equities, valuation and backtest, at one
+# revision for the server and every source.
+[workspace.dependencies]
+equities = { git = "https://github.com/atecce/lib", rev = "334782b16af61002088cc1a9623c25b10bf48a50" }
+valuation = { git = "https://github.com/atecce/lib", rev = "334782b16af61002088cc1a9623c25b10bf48a50" }
+backtest = { git = "https://github.com/atecce/lib", rev = "334782b16af61002088cc1a9623c25b10bf48a50" }
+
 [profile.dev.package."*"]
 opt-level = 3

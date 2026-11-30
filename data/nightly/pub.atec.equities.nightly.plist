@@ -5,7 +5,7 @@
   Postgres (run.sh), at 06:00, after the night's EDGAR fetch
   (edgar/nightly/all.sh) and the day's prices (tiingo/nightly/run.sh), or on
   wake if the Mac was asleep then. For a checkout elsewhere, substitute its path:
-  Install: sed "s|/Users/atec/equities|$LIB|g" pub.atec.equities.nightly.plist > ~/Library/LaunchAgents/pub.atec.equities.nightly.plist &&
+  Install: sed "s|/Users/atec/optimates/data|$LIB|g" pub.atec.equities.nightly.plist > ~/Library/LaunchAgents/pub.atec.equities.nightly.plist &&
            launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/pub.atec.equities.nightly.plist
   Run now: launchctl kickstart gui/$(id -u)/pub.atec.equities.nightly
   Remove:  launchctl bootout gui/$(id -u)/pub.atec.equities.nightly && rm ~/Library/LaunchAgents/pub.atec.equities.nightly.plist
@@ -18,11 +18,11 @@
 	<array>
 		<string>/usr/bin/caffeinate</string>
 		<string>-ims</string>
-		<string>/Users/atec/equities/nightly/run.sh</string>
+		<string>/Users/atec/optimates/data/nightly/run.sh</string>
 		<string>sp500/all.txt</string>
 	</array>
 	<key>WorkingDirectory</key>
-	<string>/Users/atec/equities</string>
+	<string>/Users/atec/optimates/data</string>
 	<key>StartCalendarInterval</key>
 	<dict>
 		<key>Hour</key>
@@ -31,9 +31,9 @@
 		<integer>0</integer>
 	</dict>
 	<key>StandardOutPath</key>
-	<string>/Users/atec/equities/nightly/launchd.log</string>
+	<string>/Users/atec/optimates/data/nightly/launchd.log</string>
 	<key>StandardErrorPath</key>
-	<string>/Users/atec/equities/nightly/launchd.log</string>
+	<string>/Users/atec/optimates/data/nightly/launchd.log</string>
 	<key>SoftResourceLimits</key>
 	<dict>
 		<key>NumberOfFiles</key>

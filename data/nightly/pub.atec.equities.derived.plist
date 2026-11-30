@@ -8,7 +8,7 @@
 	<array>
 		<string>/usr/bin/caffeinate</string>
 		<string>-ims</string>
-		<string>/Users/atec/equities/nightly/derived.sh</string>
+		<string>/Users/atec/optimates/data/nightly/derived.sh</string>
 	</array>
 	<key>StartCalendarInterval</key>
 	<dict>
@@ -18,8 +18,8 @@
 		<integer>40</integer>
 	</dict>
 	<key>StandardOutPath</key>
-	<string>/Users/atec/equities/nightly/launchd.derived.log</string>
+	<string>/Users/atec/optimates/data/nightly/launchd.derived.log</string>
 	<key>StandardErrorPath</key>
-	<string>/Users/atec/equities/nightly/launchd.derived.log</string>
+	<string>/Users/atec/optimates/data/nightly/launchd.derived.log</string>
 </dict>
 </plist>

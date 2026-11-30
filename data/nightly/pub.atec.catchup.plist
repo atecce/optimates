@@ -16,7 +16,7 @@
 		<string>/Users/atec/nightly/catchup.sh</string>
 	</array>
 	<key>WorkingDirectory</key>
-	<string>/Users/atec/equities</string>
+	<string>/Users/atec/optimates/data</string>
 	<key>RunAtLoad</key>
 	<true/>
 	<key>StartInterval</key>

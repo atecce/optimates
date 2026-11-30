@@ -4,7 +4,7 @@
   Morning EDINET fetch, prices and InfluxDB push of the car makers (run.sh), at 06:45, after
   the night's EDGAR fetch (edgar/nightly/all.sh), or on wake if the
   Mac was asleep then. For a checkout elsewhere, substitute its path:
-  Install: sed "s|/Users/atec/equities|$LIB|g" pub.atec.equities.auto.plist > ~/Library/LaunchAgents/pub.atec.equities.auto.plist &&
+  Install: sed "s|/Users/atec/optimates/data|$LIB|g" pub.atec.equities.auto.plist > ~/Library/LaunchAgents/pub.atec.equities.auto.plist &&
            launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/pub.atec.equities.auto.plist
   Run now: launchctl kickstart gui/$(id -u)/pub.atec.equities.auto
   Remove:  launchctl bootout gui/$(id -u)/pub.atec.equities.auto && rm ~/Library/LaunchAgents/pub.atec.equities.auto.plist
@@ -17,11 +17,11 @@
 	<array>
 		<string>/usr/bin/caffeinate</string>
 		<string>-ims</string>
-		<string>/Users/atec/equities/nightly/run.sh</string>
+		<string>/Users/atec/optimates/data/nightly/run.sh</string>
 		<string>auto/all.txt</string>
 	</array>
 	<key>WorkingDirectory</key>
-	<string>/Users/atec/equities</string>
+	<string>/Users/atec/optimates/data</string>
 	<key>StartCalendarInterval</key>
 	<dict>
 		<key>Hour</key>
@@ -30,9 +30,9 @@
 		<integer>45</integer>
 	</dict>
 	<key>StandardOutPath</key>
-	<string>/Users/atec/equities/nightly/launchd.auto.log</string>
+	<string>/Users/atec/optimates/data/nightly/launchd.auto.log</string>
 	<key>StandardErrorPath</key>
-	<string>/Users/atec/equities/nightly/launchd.auto.log</string>
+	<string>/Users/atec/optimates/data/nightly/launchd.auto.log</string>
 	<key>SoftResourceLimits</key>
 	<dict>
 		<key>NumberOfFiles</key>
