@@ -343,9 +343,10 @@ dependencies = [
 [[package]]
 name = "backtest"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=d9f43c7ab4e431660a62ade650b81e4038049771#d9f43c7ab4e431660a62ade650b81e4038049771"
+source = "git+https://github.com/atecce/lib?rev=8b7d61c54446b39612ea3bb0c03c97704f955e76#8b7d61c54446b39612ea3bb0c03c97704f955e76"
 dependencies = [
  "chrono",
+ "equities",
 ]
 
 [[package]]
@@ -907,7 +908,7 @@ dependencies = [
 [[package]]
 name = "equities"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=d9f43c7ab4e431660a62ade650b81e4038049771#d9f43c7ab4e431660a62ade650b81e4038049771"
+source = "git+https://github.com/atecce/lib?rev=8b7d61c54446b39612ea3bb0c03c97704f955e76#8b7d61c54446b39612ea3bb0c03c97704f955e76"
 dependencies = [
  "calamine 0.35.0",
  "chrono",
@@ -917,6 +918,7 @@ dependencies = [
  "serde_json",
  "uniffi",
  "valuation",
+ "zip 7.2.0",
 ]
 
 [[package]]
@@ -1027,10 +1029,9 @@ dependencies = [
 name = "french"
 version = "0.1.0"
 dependencies = [
- "backtest",
  "chrono",
+ "equities",
  "reqwest",
- "zip 7.2.0",
 ]
 
 [[package]]
@@ -4116,7 +4117,7 @@ checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
 [[package]]
 name = "valuation"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=d9f43c7ab4e431660a62ade650b81e4038049771#d9f43c7ab4e431660a62ade650b81e4038049771"
+source = "git+https://github.com/atecce/lib?rev=8b7d61c54446b39612ea3bb0c03c97704f955e76#8b7d61c54446b39612ea3bb0c03c97704f955e76"
 
 [[package]]
 name = "version_check"
