@@ -1,7 +1,8 @@
 # The Rust workspace: the server at the root and the sources, store and
 # studies under data/, against atecce/lib's equities at the revision
 # Cargo.toml pins. (The app is Xcode Cloud's: its Default and Rust
-# workflows.)
+# workflows.) Shell steps only, no JavaScript actions: the runner's git
+# and rustup do it all.
 name: Rust
 
 on:
@@ -13,8 +14,11 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - name: Check out
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo build --workspace --all-targets
       - run: cargo test --workspace
