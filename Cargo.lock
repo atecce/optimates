@@ -343,7 +343,7 @@ dependencies = [
 [[package]]
 name = "backtest"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=8b7d61c54446b39612ea3bb0c03c97704f955e76#8b7d61c54446b39612ea3bb0c03c97704f955e76"
+source = "git+https://github.com/atecce/lib?rev=9bbc5eaed53fe2583e3350f221f66e682eb0341f#9bbc5eaed53fe2583e3350f221f66e682eb0341f"
 dependencies = [
  "chrono",
  "equities",
@@ -908,7 +908,7 @@ dependencies = [
 [[package]]
 name = "equities"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=8b7d61c54446b39612ea3bb0c03c97704f955e76#8b7d61c54446b39612ea3bb0c03c97704f955e76"
+source = "git+https://github.com/atecce/lib?rev=9bbc5eaed53fe2583e3350f221f66e682eb0341f#9bbc5eaed53fe2583e3350f221f66e682eb0341f"
 dependencies = [
  "calamine 0.35.0",
  "chrono",
@@ -4216,7 +4216,7 @@ checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
 [[package]]
 name = "valuation"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=8b7d61c54446b39612ea3bb0c03c97704f955e76#8b7d61c54446b39612ea3bb0c03c97704f955e76"
+source = "git+https://github.com/atecce/lib?rev=9bbc5eaed53fe2583e3350f221f66e682eb0341f#9bbc5eaed53fe2583e3350f221f66e682eb0341f"
 
 [[package]]
 name = "vcpkg"
