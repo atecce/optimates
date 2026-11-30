@@ -9,7 +9,7 @@
 #      tickers (figi-fetch, only those not yet asked) and every report written
 #      again. Otherwise nothing.
 #   3. Housing, weekly (Zillow monthly, BEA yearly): fetched, and written
-#      beside FRED's series by store-housing.
+#      beside FRED's series by load-housing.
 #   4. The valuation models (MODELS.md) at every month-end, valued again from
 #      the day's market values and filings: about fifteen seconds.
 #
@@ -26,7 +26,7 @@ wait_for_network || exit 1
 wait_for_stores || exit 1
 
 echo "=== lenders" >> $log
-./target/release/store-equities CIK38009 CIK804269 CIK834071 CIK864270 >> $log 2>&1 || failed=1
+./target/release/load-equities CIK38009 CIK804269 CIK834071 CIK864270 >> $log 2>&1 || failed=1
 
 echo "=== funds" >> $log
 ./target/release/edgar-funds nport >> $log 2>&1 || failed=1
@@ -34,16 +34,16 @@ if [ -z "$(find edgar/cache/dera/nport -name '*.zip' -newer $stamp 2>/dev/null)"
   echo "no new N-PORT data set" >> $log
 else
   touch $stamp.next
-  ./target/release/store-funds --list funds/all.txt >> $log 2>&1 || failed=1
+  ./target/release/load-funds --list funds/all.txt >> $log 2>&1 || failed=1
   /opt/homebrew/opt/postgresql@17/bin/psql -d financials -At -c "select distinct isin from fund_holding where asset_category = 'EC' and isin is not null" \
     | ./target/release/figi-fetch - >> $log 2>&1 || failed=1
-  ./target/release/store-funds --isins >> $log 2>&1 || failed=1
+  ./target/release/load-funds --isins >> $log 2>&1 || failed=1
   (( failed )) || mv $stamp.next $stamp
 fi
 
 echo "=== housing" >> $log
 # Weekly: Zillow publishes monthly, BEA yearly; the macrohistory database
-# is a fixed release, read from its cache. store-housing writes all three
+# is a fixed release, read from its cache. load-housing writes all three
 # (and BEA's state and metro series) beside FRED's.
 housing=nightly/pushed.housing
 if [ -e $housing ] && [ -z "$(find $housing -mtime +6 2>/dev/null)" ]; then
@@ -52,12 +52,12 @@ else
   hfailed=0
   ./target/release/zillow-fetch >> $log 2>&1 || hfailed=1
   ./target/release/bea-fetch >> $log 2>&1 || hfailed=1
-  ./target/release/store-housing >> $log 2>&1 || hfailed=1
+  ./target/release/load-housing >> $log 2>&1 || hfailed=1
   (( hfailed )) && failed=1 || touch $housing
 fi
 
 echo "=== valuation" >> $log
-./target/release/store-valuation >> $log 2>&1 || failed=1
+./target/release/load-valuation >> $log 2>&1 || failed=1
 
 (( failed )) || mark_ok pub.atec.equities.derived
 exit $failed

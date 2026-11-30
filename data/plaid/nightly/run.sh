@@ -11,5 +11,5 @@ source nightly/common.sh
 log=plaid/nightly/plaid.log
 echo "$(date '+%F %T') run" >> $log
 ./target/release/tiingo-fetch MINT SPY >> $log 2>&1
-./target/release/store-plaid >> $log 2>&1 || exit 1
+./target/release/load-plaid >> $log 2>&1 || exit 1
 mark_ok pub.atec.plaid

@@ -54,7 +54,7 @@ members = [
     # The portfolio, read-only, through Plaid.
     "data/plaid",
     # Postgres and the batch jobs, and the studies that read it (examples).
-    "data/store",
+    "data/load",
     # lib's equities::store, implemented: on the server's Postgres, and on a
     # device's SQLite file.
     "data/postgres", "data/sqlite",

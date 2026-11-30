@@ -3,7 +3,7 @@
 <!--
   The portfolio's daily sync (run.sh), at 07:20: MINT's prices from Tiingo,
   then every Plaid connection's holdings and recent investment transactions
-  into Postgres (store-plaid). The app's
+  into Postgres (load-plaid). The app's
   pull to refresh runs the same sync, through the equities API.
   Install: cp pub.atec.plaid.plist ~/Library/LaunchAgents/ &&
            launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/pub.atec.plaid.plist

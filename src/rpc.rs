@@ -175,7 +175,7 @@ async fn dashboard(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes)
     let mut series: Vec<pb::Series> = series;
     let mut valuation_models = Vec::new();
     if req.valuation_models {
-        // Each model's market values for the listing (store-valuation), in
+        // Each model's market values for the listing (load-valuation), in
         // its listing's currency, and the models with their scores.
         let client = app.client().await?;
         let rows = client.query(
@@ -462,9 +462,9 @@ async fn holdings(State(app): State<Arc<App>>, who: Option<Extension<crate::acce
             let run = tokio::process::Command::new(&app.store_plaid).kill_on_drop(true).output();
             match tokio::time::timeout(std::time::Duration::from_secs(90), run).await {
                 Ok(Ok(out)) if out.status.success() => {}
-                Ok(Ok(out)) => eprintln!("store-plaid: {}", String::from_utf8_lossy(&out.stderr).trim()),
-                Ok(Err(e)) => eprintln!("store-plaid: {}", e),
-                Err(_) => eprintln!("store-plaid: over 90 s, stopped"),
+                Ok(Ok(out)) => eprintln!("load-plaid: {}", String::from_utf8_lossy(&out.stderr).trim()),
+                Ok(Err(e)) => eprintln!("load-plaid: {}", e),
+                Err(_) => eprintln!("load-plaid: over 90 s, stopped"),
             }
         }
     }

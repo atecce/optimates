@@ -3,7 +3,7 @@
 # compressed file each, so they survive this Mac:
 #
 #   /keybase/private/atec/optimates/data/<source>.tar.zst   each source's cache/
-#   /keybase/private/atec/optimates/data/store.dump.zst     pg_dump of financials
+#   /keybase/private/atec/optimates/data/load.dump.zst     pg_dump of financials
 #
 # One file per cache, not a mirror: KBFS isn't mounted here, `keybase fs cp`
 # copies one file at a time, and EDGAR's cache alone is hundreds of

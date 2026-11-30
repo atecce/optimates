@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Daily: bring the FRED series in fred/rates.txt, macro.txt and realestate.txt up to date, then load them
-# into Postgres (store-fred writes only new and revised observations).
+# into Postgres (load-fred writes only new and revised observations).
 #
 #     run.sh
 #
@@ -13,7 +13,7 @@ log=fred/nightly/log.$(date +%Y%m%d-%H%M%S)
 wait_for "curl -s -o /dev/null -m 10 -A lib-fetch https://fred.stlouisfed.org/" || exit 1
 wait_for "/opt/homebrew/opt/postgresql@17/bin/pg_isready -q" 600 || exit 1
 ./target/release/fred-fetch --list fred/rates.txt --list fred/macro.txt --list fred/realestate.txt --list fred/wages.txt >> $log 2>&1 || exit 1
-./target/release/store-fred >> $log 2>&1 || exit 1
+./target/release/load-fred >> $log 2>&1 || exit 1
 # r*, the New York Fed's (Holston-Laubach-Williams), beside FRED's series.
-./target/release/store-rstar >> $log 2>&1
+./target/release/load-rstar >> $log 2>&1
 mark_ok pub.atec.fred
