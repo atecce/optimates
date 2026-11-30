@@ -63,6 +63,8 @@ members = [
     "macrohistory",
     # Price levels by state and metro, and real income (BEA).
     "bea",
+    # Daily prices for every US stock and fund, adjusted (Stooq's bulk file).
+    "stooq",
     # ISINs to US tickers (OpenFIGI): funds' holdings to listings.
     "figi",
     # The portfolio, read-only, through Plaid.
