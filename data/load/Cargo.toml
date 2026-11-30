@@ -78,3 +78,7 @@ path = "src/bin/housing.rs"
 [dev-dependencies]
 augurs = { version = "0.10.3", features = ["outlier", "changepoint", "seasons"] }
 regex = "1.12.4"
+
+[[bin]]
+name = "load-characteristics"
+path = "src/bin/characteristics.rs"
