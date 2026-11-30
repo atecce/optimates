@@ -1,5 +1,5 @@
 //! Goldman Sachs's residual income per common share, fiscal 2000–2025, from
-//! `equities::gs` (the 10-Ks) and its prices (Tiingo, from the May 1999 IPO).
+//! `equities::companies::gs` (the 10-Ks) and its prices (Tiingo, from the May 1999 IPO).
 //!
 //!     cargo run --release -p store --example gs_history [-- R]     # R defaults to 0.09
 //!     cargo run --release -p store --example gs_history -- --premium P
@@ -16,7 +16,8 @@
 //! same B₋₁).
 
 use chrono::NaiveDate;
-use equities::{gs, treasury};
+use equities::companies::gs;
+use equities::treasury;
 
 const ERAS: [(i32, i32, &str); 3] = [
     (2000, 2006, "Paulson"),

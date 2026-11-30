@@ -22,7 +22,7 @@ use std::error::Error;
 
 use chrono::{Datelike, NaiveDate};
 use backtest::factors::ols;
-use equities::brk;
+use equities::companies::brk;
 use postgres::{Client, NoTls};
 
 /// The corporate rate on Berkshire's unrealized gain: a dollar Apple adds

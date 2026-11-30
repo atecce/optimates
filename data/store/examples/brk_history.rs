@@ -1,5 +1,5 @@
 //! Berkshire Hathaway's residual income per share, 1965–2025, from
-//! `equities::brk` (Buffett's scorecard, then the 10-Ks) and Class A prices
+//! `equities::companies::brk` (Buffett's scorecard, then the 10-Ks) and Class A prices
 //! (Tiingo; before them, the scorecard's market changes scaled to the 2018
 //! close).
 //!
@@ -15,7 +15,8 @@
 //! the averages and the persistence of excess ROE: x₊₁ on x, both over the
 //! same B₋₁.
 
-use equities::{brk, treasury};
+use equities::companies::brk;
+use equities::treasury;
 
 const ERAS: [(i32, i32, &str); 4] = [
     (1965, 1979, "textile mill to insurer"),

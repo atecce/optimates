@@ -1,11 +1,11 @@
 //! Goldman Sachs's 2025 10-K (filings/gs/000088698226000091: its summary and
 //! statement pages), read by the EDGAR reader, against its statements as
-//! transcribed in equities::gs.
+//! transcribed in equities::companies::gs.
 
 mod common;
 
 use chrono::NaiveDate;
-use equities::gs::{BALANCE_SHEET_2025, INCOME_STATEMENT_2025};
+use equities::companies::gs::{BALANCE_SHEET_2025, INCOME_STATEMENT_2025};
 use equities::item::{Item, Reported};
 use equities::{Period, Ticker};
 
@@ -17,7 +17,7 @@ const M: f64 = 1e6;
 /// reads as Revenue (item.rs lists the element last, after the usual totals).
 #[test]
 fn net_revenues_are_revenue() {
-    let row = edgar::filing::row_item(equities::gs::ISSUERS[0], Some("us-gaap_RevenuesNetOfInterestExpense"), Some("Total net revenues"));
+    let row = edgar::filing::row_item(equities::companies::gs::ISSUERS[0], Some("us-gaap_RevenuesNetOfInterestExpense"), Some("Total net revenues"));
     assert_eq!(row.map(|(item, _)| item), Some(Item::Revenue));
 }
 
@@ -27,7 +27,7 @@ fn net_revenues_are_revenue() {
 #[test]
 fn the_reader_agrees() {
     let path = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/gs/000088698226000091"));
-    let mut r = common::filing_dir(path, Ticker::new("GS"), equities::gs::ISSUERS[0]).unwrap();
+    let mut r = common::filing_dir(path, Ticker::new("GS"), equities::companies::gs::ISSUERS[0]).unwrap();
     let read: Vec<Reported> = [
         equities::Reader::process_balance_sheet(&mut r).unwrap(),
         equities::Reader::process_income_statement(&mut r).unwrap(),

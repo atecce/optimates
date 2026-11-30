@@ -1,8 +1,8 @@
 
-use equities::nvda::CashFlowStatement;
+use equities::companies::nvda::CashFlowStatement;
 use equities::Reader;
 use equities::IncomeStatement as IS;
-use equities::nvda::{BalanceSheet, IncomeStatement};
+use equities::companies::nvda::{BalanceSheet, IncomeStatement};
 
 #[test]
 fn report() {
@@ -212,7 +212,7 @@ fn report() {
     ];
 
 
-    let mut r = crate::common::workbook(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/nvda/2025-11-19.xlsx")), equities::Ticker::new("NVDA"), equities::nvda::ISSUERS[0]).unwrap();
+    let mut r = crate::common::workbook(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/nvda/2025-11-19.xlsx")), equities::Ticker::new("NVDA"), equities::companies::nvda::ISSUERS[0]).unwrap();
 
     crate::common::assert_reported(r.process_balance_sheet().unwrap(), balance_sheets.into_iter().map(|sheet| sheet.reported()).flatten().collect());
     crate::common::assert_reported(r.process_income_statement().unwrap(), income_statements.into_iter().map(|stmt| stmt.reported()).flatten().collect());

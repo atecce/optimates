@@ -1,7 +1,7 @@
 
 use equities::Reader;
-use equities::tsla::BalanceSheet;
-use equities::tsla::IncomeStatement;
+use equities::companies::tsla::BalanceSheet;
+use equities::companies::tsla::IncomeStatement;
 
 use equities::item::Item::RestructuringAndOther;
 
@@ -9,7 +9,7 @@ use equities::item::Item::RestructuringAndOther;
 fn q3_2020() {
 
     let balance_sheets = vec![
-        equities::tsla::Q4_2019_BALANCE_SHEET,
+        equities::companies::tsla::Q4_2019_BALANCE_SHEET,
         BalanceSheet {
             date: chrono::NaiveDate::from_ymd_opt(2020, 09, 30).unwrap(),
 
@@ -173,7 +173,7 @@ fn q3_2020() {
         .collect();
 
     let readers: Vec<Box<dyn Reader>> = vec![
-        Box::new(crate::common::filing_dir(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/tsla/000156459020047486")), equities::Ticker::new("TSLA"), equities::tsla::ISSUERS[0]).unwrap()),
+        Box::new(crate::common::filing_dir(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/tsla/000156459020047486")), equities::Ticker::new("TSLA"), equities::companies::tsla::ISSUERS[0]).unwrap()),
     ];
 
     for mut r in readers {

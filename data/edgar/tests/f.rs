@@ -13,7 +13,7 @@ const M: f64 = 1e6;
 
 fn read() -> Vec<Reported> {
     let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/f/000003799626000015"));
-    let mut r = crate::common::filing_dir(dir, Ticker::new("F"), equities::f::ISSUERS[0]).unwrap();
+    let mut r = crate::common::filing_dir(dir, Ticker::new("F"), equities::companies::f::ISSUERS[0]).unwrap();
     [equities::Reader::process_balance_sheet(&mut r).unwrap(), equities::Reader::process_income_statement(&mut r).unwrap()].concat()
 }
 

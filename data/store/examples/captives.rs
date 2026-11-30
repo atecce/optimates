@@ -74,9 +74,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     // the ratios compare. Toyota is US GAAP to fiscal 2019, then IFRS (2020
     // restated: fiscal 2020's ROE divides IFRS earnings by US GAAP net
     // assets). Honda's earnings are before tax.
-    let toyota: Vec<_> = equities::tm::BY_BUSINESS_US_GAAP.iter().chain(&equities::tm::BY_BUSINESS).collect();
+    let toyota: Vec<_> = equities::companies::tm::BY_BUSINESS_US_GAAP.iter().chain(&equities::companies::tm::BY_BUSINESS).collect();
     by_year("Toyota (fiscal years to March 31): non-financial services and Toyota Financial Services; US GAAP to 2019, IFRS from 2020", &toyota, r);
-    let honda: Vec<_> = equities::hmc::BY_BUSINESS.iter().collect();
+    let honda: Vec<_> = equities::companies::hmc::BY_BUSINESS.iter().collect();
     by_year("Honda (fiscal years to March 31): non-financial services and the finance subsidiaries; ROE before tax", &honda, r);
 
     let tesla = totals("i.id = (SELECT issuer_id FROM listing WHERE ticker = $1)", &"TSLA")?;

@@ -10,8 +10,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ticker = std::env::args().nth(1).ok_or("a ticker: AAPL or NVDA")?.to_uppercase();
     let r: f64 = std::env::args().nth(2).map(|s| s.parse()).transpose()?.unwrap_or(0.09);
     let years: &[equities::Annual] = match ticker.as_str() {
-        "AAPL" => &equities::aapl::BEFORE_XBRL,
-        "NVDA" => &equities::nvda::BEFORE_XBRL,
+        "AAPL" => &equities::companies::aapl::BEFORE_XBRL,
+        "NVDA" => &equities::companies::nvda::BEFORE_XBRL,
         _ => return Err(format!("no 10-Ks before XBRL for {ticker}").into()),
     };
     let prices = tiingo::Cache::new(tiingo::Cache::default_dir()).prices(&ticker)?;

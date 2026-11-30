@@ -1,18 +1,18 @@
 //! Berkshire Hathaway's 2025 10-K (filings/brk/000119312526083899: its summary,
 //! balance sheet and income statement), read by the EDGAR reader, against
-//! its statements as transcribed in equities::brk: where both name an item,
+//! its statements as transcribed in equities::companies::brk: where both name an item,
 //! they agree.
 
 mod common;
 
-use equities::brk::{BALANCE_SHEET_2025, INCOME_STATEMENT_2025};
+use equities::companies::brk::{BALANCE_SHEET_2025, INCOME_STATEMENT_2025};
 use equities::item::Reported;
 use equities::Ticker;
 
 #[test]
 fn the_reader_agrees() {
     let path = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/brk/000119312526083899"));
-    let mut r = common::filing_dir(path, Ticker::new("BRK-B"), equities::brk::ISSUERS[0]).unwrap();
+    let mut r = common::filing_dir(path, Ticker::new("BRK-B"), equities::companies::brk::ISSUERS[0]).unwrap();
     let read: Vec<Reported> = [
         equities::Reader::process_balance_sheet(&mut r).unwrap(),
         equities::Reader::process_income_statement(&mut r).unwrap(),

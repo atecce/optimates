@@ -1,7 +1,7 @@
 
 use equities::Reader;
-use equities::tsla::BalanceSheet;
-use equities::tsla::IncomeStatement;
+use equities::companies::tsla::BalanceSheet;
+use equities::companies::tsla::IncomeStatement;
 
 use equities::item::Item::RestructuringAndOther;
 
@@ -9,7 +9,7 @@ use equities::item::Item::RestructuringAndOther;
 fn report() {
 
     let balance_sheets = vec![
-        equities::tsla::Q4_2019_BALANCE_SHEET,
+        equities::companies::tsla::Q4_2019_BALANCE_SHEET,
         BalanceSheet {
             date: chrono::NaiveDate::from_ymd_opt(2020, 06, 30).unwrap(),
 
@@ -163,7 +163,7 @@ fn report() {
         },
     ];
 
-    let mut r = crate::common::filing_dir(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/tsla/000156459020033670")), equities::Ticker::new("TSLA"), equities::tsla::ISSUERS[0]).unwrap();
+    let mut r = crate::common::filing_dir(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/tsla/000156459020033670")), equities::Ticker::new("TSLA"), equities::companies::tsla::ISSUERS[0]).unwrap();
 
     crate::common::assert_reported(r.process_balance_sheet().unwrap(), balance_sheets.into_iter()
         .map(|sheet| sheet.reported()).flatten()

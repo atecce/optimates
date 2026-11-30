@@ -1,7 +1,7 @@
 
 use equities::Reader;
-use equities::tsla::BalanceSheet;
-use equities::tsla::IncomeStatement;
+use equities::companies::tsla::BalanceSheet;
+use equities::companies::tsla::IncomeStatement;
 
 use equities::item::Item::RestructuringAndOther;
 
@@ -9,7 +9,7 @@ use equities::item::Item::RestructuringAndOther;
 fn report() {
 
     let balance_sheets = vec![
-        equities::tsla::Q4_2019_BALANCE_SHEET,
+        equities::companies::tsla::Q4_2019_BALANCE_SHEET,
         BalanceSheet {
             date: chrono::NaiveDate::from_ymd_opt(2020, 03, 31).unwrap(),
 
@@ -105,7 +105,7 @@ fn report() {
         },
     ];
 
-    let mut r = crate::common::filing_dir(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/tsla/000156459020019931")), equities::Ticker::new("TSLA"), equities::tsla::ISSUERS[0]).unwrap();
+    let mut r = crate::common::filing_dir(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/tsla/000156459020019931")), equities::Ticker::new("TSLA"), equities::companies::tsla::ISSUERS[0]).unwrap();
 
     let balance = r.process_balance_sheet().unwrap();
     // Total debt: the current portion of debt and finance leases plus the

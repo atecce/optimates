@@ -14,7 +14,7 @@ const M: f64 = 1e6;
 #[test]
 fn the_2025_10k() {
     let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/filings/gm/000146785826000013"));
-    let mut r = crate::common::filing_dir(dir, Ticker::new("GM"), equities::gm::ISSUERS[0]).unwrap();
+    let mut r = crate::common::filing_dir(dir, Ticker::new("GM"), equities::companies::gm::ISSUERS[0]).unwrap();
     let read = [equities::Reader::process_balance_sheet(&mut r).unwrap(), equities::Reader::process_income_statement(&mut r).unwrap()].concat();
     let year_end = NaiveDate::from_ymd_opt(2025, 12, 31).unwrap();
     let get = |item: Item, p: Period| read.iter().find(|r| r.item == item && r.p == p && r.date == year_end).map(|r| r.val);
