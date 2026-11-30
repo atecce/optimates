@@ -32,6 +32,28 @@ ci_scripts/            Xcode Cloud: build with the newest swift-protobuf and Equ
 simulator.sh           build and run the iOS app in the Simulator
 ```
 
+## Conventions
+
+These hold for atecce/lib and atecce/optimates alike.
+
+1. **Pure Rust in lib, wherever it can be pure.** Accounting, models and each
+   source's logic (what to ask, how to read the reply) go in lib's
+   `equities`, with no network, files or database. The caller lends I/O
+   through interfaces: reqwest and Postgres on the server, URLSession and
+   the app's stores on the devices.
+2. **In optimates, Rust rather than Swift wherever it can be,** especially
+   around the protos (the API's contract). Swift draws the screens; Rust,
+   through uniffi, does the rest.
+3. **As little JavaScript as possible.** CI is shell steps (git, rustup),
+   not JavaScript actions; no npm in any build.
+4. **History is linear: no merge commits, ever.** Work goes in small
+   feature branches, each a fast-forward of the branch it extends, for the
+   owner to fast-forward; a pull request is where it's discussed.
+5. **Every push goes to Keybase first, then GitHub.**
+6. **Secrets are never committed, logged or compiled in.** iCloud Keychain
+   (for the Apple devices) and Keybase (for the server and the nightly
+   jobs) mirror them.
+
 ## The API
 
 The app makes two calls, `Tickers` and `Dashboard`, to
