@@ -36,7 +36,8 @@ upload() {
     keybase fs mv $dest/$2.part $dest/$2 >> $log 2>&1
 }
 
-keybase fs mkdir -p $dest >> $log 2>&1
+# keybase fs mkdir has no -p: each level, the existing ones failing harmlessly.
+for d in ${dest:h} $dest; do keybase fs mkdir $d >> $log 2>&1 || true; done
 sources=(${@:-${${(f)"$(ls -d */cache(N) 2>/dev/null)"}%/cache}})
 for s in $sources; do
   [ -d $s/cache ] || { echo "$s: no cache" >> $log; continue }
