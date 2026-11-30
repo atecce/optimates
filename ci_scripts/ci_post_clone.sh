@@ -28,9 +28,12 @@ fi
 # package, Equities.zip (Package.swift pointing at that release's
 # xcframework, and the bindings built with it), in place of the committed
 # one. A release without it, or no network: as committed.
-# lib releases other things too: the newest whose tag starts equities-.
+# lib releases other things too: the most recently published whose tag
+# starts equities-. (GitHub's list isn't in publishing order: pair each tag
+# with its published_at and sort by it.)
 tag=$(curl -fsSL "https://api.github.com/repos/atecce/lib/releases?per_page=50" \
-  | sed -n 's/.*"tag_name": *"\(equities-[^"]*\)".*/\1/p' | head -1) || true
+  | awk -F'"' '/"tag_name":/ { tag = $4 } /"published_at":/ && tag ~ /^equities-/ { print $4, tag; tag = "" }' \
+  | sort | tail -1 | cut -d' ' -f2) || true
 committed=$(sed -nE 's/.*release-library.sh in atecce\/(equities|lib), ([^ ]*) .*/\2/p' Equities/Package.swift)
 echo "Equities: committed $committed, newest release ${tag:-none}"
 if [ -n "$tag" ] && [ "$tag" != "$committed" ]; then
