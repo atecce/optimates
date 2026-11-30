@@ -9,7 +9,7 @@
 # Package.swift). The Mac's builds are the smoke tests; the workflow's test
 # action runs the tests against this build before it ships.
 #
-# Likewise the equities library: the newest equities release of atecce/lib
+# Likewise the apps' Rust: the newest equities release of atecce/optimates
 # replaces the committed Equities/ package.
 #
 # OPTIMATES_PINNED=1 in the workflow's environment builds the pins as
@@ -23,7 +23,7 @@ if [ -n "$OPTIMATES_PINNED" ]; then
   exit 0
 fi
 
-# The equities library (pure Rust, atecce/lib's equities/): the newest
+# The apps' Rust (apple/: lib's equities and data/sqlite): the newest
 # equities-* release's Swift
 # package, Equities.zip (Package.swift pointing at that release's
 # xcframework, and the bindings built with it), in place of the committed
@@ -31,14 +31,14 @@ fi
 # lib releases other things too: the most recently published whose tag
 # starts equities-. (GitHub's list isn't in publishing order: pair each tag
 # with its published_at and sort by it.)
-tag=$(curl -fsSL "https://api.github.com/repos/atecce/lib/releases?per_page=50" \
+tag=$(curl -fsSL "https://api.github.com/repos/atecce/optimates/releases?per_page=50" \
   | awk -F'"' '/"tag_name":/ { tag = $4 } /"published_at":/ && tag ~ /^equities-/ { print $4, tag; tag = "" }' \
   | sort | tail -1 | cut -d' ' -f2) || true
-committed=$(sed -nE 's/.*release-library.sh in atecce\/(equities|lib), ([^ ]*) .*/\2/p' Equities/Package.swift)
+committed=$(sed -nE 's/.*release-library.sh in atecce\/(equities|lib|optimates), ([^ ]*) .*/\2/p' Equities/Package.swift)
 echo "Equities: committed $committed, newest release ${tag:-none}"
 if [ -n "$tag" ] && [ "$tag" != "$committed" ]; then
   tmp=$(mktemp -d)
-  if curl -fsSL -o $tmp/Equities.zip https://github.com/atecce/lib/releases/download/$tag/Equities.zip; then
+  if curl -fsSL -o $tmp/Equities.zip https://github.com/atecce/optimates/releases/download/$tag/Equities.zip; then
     unzip -q $tmp/Equities.zip -d $tmp && rm -rf Equities && mv $tmp/Equities Equities
     echo "Equities: now $tag"
   else

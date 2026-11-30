@@ -55,6 +55,11 @@ members = [
     "data/plaid",
     # Postgres and the batch jobs, and the studies that read it (examples).
     "data/store",
+    # lib's equities::store, implemented: on the server's Postgres, and on a
+    # device's SQLite file.
+    "data/postgres", "data/sqlite",
+    # The apps' Rust, for uniffi: release-library.sh packages it (Equities/).
+    "apple",
 ]
 
 # The pure library, atecce/lib's equities, valuation and backtest, at one

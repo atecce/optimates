@@ -17,7 +17,6 @@ use equities::item::{Item, Reported, Unit};
 use equities::valuation::Market;
 use postgres::{Client, NoTls, Transaction};
 
-pub mod pg_store;
 pub mod portfolio;
 pub mod robinhood;
 pub mod sources;

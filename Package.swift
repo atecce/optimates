@@ -29,11 +29,11 @@ let package = Package(
         // The same in Optimates.xcodeproj; proto.sh builds the code generator
         // from it, so generated code and runtime match.
         protobuf,
-        // atecce/lib's equities (pure Rust) as an xcframework released on
-        // GitHub: equities/release-library.sh --into . in atecce/lib writes
-        // Equities/. The same in Optimates.xcodeproj. OPTIMATES_EQUITIES_LOCAL
-        // points at a package built on this Mac instead (lib's
-        // equities/local-library.sh), to try a change to the Rust before it
+        // The apps' Rust (apple/: lib's equities and data/sqlite) as an
+        // xcframework released on GitHub: ./release-library.sh --into .
+        // writes Equities/. The same in Optimates.xcodeproj.
+        // OPTIMATES_EQUITIES_LOCAL points at a package built on this Mac
+        // instead (./local-library.sh), to try a change to the Rust before it
         // is released; unset, as committed.
         .package(path: ProcessInfo.processInfo.environment["OPTIMATES_EQUITIES_LOCAL"] ?? "Equities"),
     ],

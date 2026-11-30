@@ -5,7 +5,7 @@
 use equities::listing::{choose_sorted, Vintage};
 use equities::store::{FactRow, FilingRow, ListingRow, PriceRow, Store};
 use postgres::{Client, NoTls};
-use store::pg_store::PgStore;
+use postgres_store::PgStore;
 
 #[test]
 fn store_round_trip() {

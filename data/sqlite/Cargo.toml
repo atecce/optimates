@@ -1,0 +1,19 @@
+[package]
+name = "sqlite"
+version = "0.1.0"
+edition = "2024"
+
+# equities' store on SQLite, for the devices (and anywhere a file will do):
+# lib's equities::store, the tables of equities::schema, the same questions
+# as data/postgres asks of the server's database.
+
+[dependencies]
+equities.workspace = true
+chrono = "0.4.44"
+# SQLite compiled in, everywhere: the apps' xcframework is then
+# self-contained (linking Apple's own would need every app to ask its linker
+# for libsqlite3), at about a megabyte.
+rusqlite = { version = "0.37", features = ["chrono", "bundled"] }
+
+[dev-dependencies]
+ureq = "2"

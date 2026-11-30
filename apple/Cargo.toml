@@ -1,0 +1,16 @@
+[package]
+name = "equities-apple"
+version = "0.1.0"
+edition = "2024"
+
+# The apps' Rust: lib's equities and the device's store (data/sqlite) as one
+# static library for uniffi, which release-library.sh packages as the
+# xcframework the app links (Equities/).
+
+[dependencies]
+equities.workspace = true
+sqlite = { path = "../data/sqlite" }
+uniffi = "0.31.1"
+
+[lib]
+crate-type = ["lib", "staticlib"]

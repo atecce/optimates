@@ -7,3 +7,8 @@ xcuserdata/
 # Rust: the workspace builds into target/ (data/target links to it, for the
 # nightly scripts, which run from data/).
 /target/
+
+# What cargo swift writes beside apple/ when it packages it
+# (release-library.sh, local-library.sh): rebuilt each time.
+/apple/generated/
+/apple/Equities/
