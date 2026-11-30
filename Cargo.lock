@@ -343,7 +343,7 @@ dependencies = [
 [[package]]
 name = "backtest"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=334782b16af61002088cc1a9623c25b10bf48a50#334782b16af61002088cc1a9623c25b10bf48a50"
+source = "git+https://github.com/atecce/lib?rev=e2e02e9bc44f8367767599c76109863a1459d0c0#e2e02e9bc44f8367767599c76109863a1459d0c0"
 dependencies = [
  "chrono",
 ]
@@ -907,7 +907,7 @@ dependencies = [
 [[package]]
 name = "equities"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=334782b16af61002088cc1a9623c25b10bf48a50#334782b16af61002088cc1a9623c25b10bf48a50"
+source = "git+https://github.com/atecce/lib?rev=e2e02e9bc44f8367767599c76109863a1459d0c0#e2e02e9bc44f8367767599c76109863a1459d0c0"
 dependencies = [
  "chrono",
  "regex",
@@ -4113,7 +4113,7 @@ checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
 [[package]]
 name = "valuation"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=334782b16af61002088cc1a9623c25b10bf48a50#334782b16af61002088cc1a9623c25b10bf48a50"
+source = "git+https://github.com/atecce/lib?rev=e2e02e9bc44f8367767599c76109863a1459d0c0#e2e02e9bc44f8367767599c76109863a1459d0c0"
 
 [[package]]
 name = "version_check"

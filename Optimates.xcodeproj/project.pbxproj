@@ -28,6 +28,7 @@
 		E0000000000000000000C101 /* Funds.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B101 /* Funds.swift */; };
 		E0000000000000000000C102 /* Auto.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B102 /* Auto.swift */; };
 		E0000000000000000000C104 /* Semis.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B104 /* Semis.swift */; };
+		E0000000000000000000C105 /* Direct.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B105 /* Direct.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -61,6 +62,7 @@
 		E0000000000000000000B101 /* Funds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Funds.swift; sourceTree = "<group>"; };
 		E0000000000000000000B102 /* Auto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Auto.swift; sourceTree = "<group>"; };
 		E0000000000000000000B104 /* Semis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Semis.swift; sourceTree = "<group>"; };
+		E0000000000000000000B105 /* Direct.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Direct.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -112,6 +114,7 @@
 				E0000000000000000000B101 /* Funds.swift */,
 				E0000000000000000000B102 /* Auto.swift */,
 				E0000000000000000000B104 /* Semis.swift */,
+				E0000000000000000000B105 /* Direct.swift */,
 				E0000000000000000000E005 /* Generated */,
 			);
 			path = Sources/Optimates;
@@ -259,6 +262,7 @@
 				E0000000000000000000C101 /* Funds.swift in Sources */,
 				E0000000000000000000C102 /* Auto.swift in Sources */,
 				E0000000000000000000C104 /* Semis.swift in Sources */,
+				E0000000000000000000C105 /* Direct.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

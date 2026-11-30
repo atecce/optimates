@@ -119,6 +119,11 @@ struct FREDScreen: View {
                 data = macroData(kept)
                 keptFrom = fetched
             }
+            if directOnly {
+                data = await fredDirect(series)
+                (keptFrom, notUpdated) = (nil, "read from FRED directly (OPTIMATES_DIRECT)")
+                return
+            }
             var request = Equities_V1_MacroRequest()
             request.series = series
             do {
@@ -127,7 +132,19 @@ struct FREDScreen: View {
                 (keptFrom, notUpdated) = (nil, nil)
             } catch where isCancellation(error) {
             } catch {
-                if data == nil { self.error = describe(error) } else { notUpdated = describe(error) }
+                // The API out of reach: FRED's own series, read directly
+                // (Direct.swift), when nothing was kept on the device.
+                if data == nil {
+                    let direct = await fredDirect(series)
+                    if direct.isEmpty {
+                        self.error = describe(error)
+                    } else {
+                        data = direct
+                        notUpdated = "read from FRED directly: \(describe(error))"
+                    }
+                } else {
+                    notUpdated = describe(error)
+                }
             }
         }
     }
