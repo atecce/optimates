@@ -14,7 +14,7 @@ results to Postgres, where the API (`../src/main.rs`) reads them.
     load/                  the caches into Postgres: the batch jobs
                            (load-equities, load-valuation, ...), and the
                            studies that read it (examples/)
-    postgres/ sqlite/      lib's equities::store, implemented: the server's
+    pg/ sqlite/            lib's equities::store, implemented: the server's
                            Postgres, a device's SQLite file
     nightly/               the launchd jobs (each source's own beside it)
     grafana/ tunnel/       the dashboards; the Cloudflare tunnel

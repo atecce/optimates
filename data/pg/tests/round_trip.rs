@@ -1,11 +1,10 @@
-//! PgStore end to end, the same case as equities/sqlite's SqliteStore test,
-//! in a scratch database built from equities::schema (created and dropped
-//! here). Without a Postgres server to reach (CI), it says so and passes.
+//! pg::Store end to end, the same case as sqlite::Store's test, in a
+//! scratch database built from equities::schema (created and dropped here).
+//! Without a Postgres server to reach (CI), it says so and passes.
 
 use equities::listing::{choose_sorted, Vintage};
-use equities::store::{FactRow, FilingRow, ListingRow, PriceRow, Store};
+use equities::store::{FactRow, FilingRow, ListingRow, PriceRow, Store as _};
 use postgres::{Client, NoTls};
-use postgres_store::PgStore;
 
 #[test]
 fn store_round_trip() {
@@ -16,7 +15,7 @@ fn store_round_trip() {
     let name = format!("equities_store_test_{}", std::process::id());
     admin.batch_execute(&format!("CREATE DATABASE {}", name)).unwrap();
     let result = std::panic::catch_unwind(|| {
-        let mut s = PgStore::new(Client::connect(&format!("host=localhost dbname={}", name), NoTls).unwrap());
+        let mut s = pg::Store::new(Client::connect(&format!("host=localhost dbname={}", name), NoTls).unwrap());
         assert_eq!(s.migrate().unwrap(), ["001_observed"]);
         assert!(s.migrate().unwrap().is_empty());
         assert_eq!(s.issuer_by_cik(320193).unwrap(), None);

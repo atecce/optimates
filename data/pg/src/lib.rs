@@ -1,22 +1,22 @@
-//! equities::store::Store on Postgres: the same SQL texts as the devices'
-//! SQLite (equities::store::sql), run here as written.
+//! equities::store::Store on Postgres, the server's: pg::Store runs the same
+//! SQL texts (equities::store::sql) as sqlite::Store does on the devices.
 
 use equities::listing::Report;
-use equities::store::{sql, FactRow, FilingRow, IssuerRow, ListingRow, PriceRow, Store};
+use equities::store::{sql, FactRow, FilingRow, IssuerRow, ListingRow, PriceRow};
 use postgres::{Client, Row};
 
 /// The store on a Postgres connection.
-pub struct PgStore {
+pub struct Store {
     pub db: Client,
 }
 
-impl PgStore {
-    pub fn new(db: Client) -> PgStore {
-        PgStore { db }
+impl Store {
+    pub fn new(db: Client) -> Store {
+        Store { db }
     }
 
     /// A database with equities::schema's tables: the migrations applied
-    /// in order and recorded, as equities/sqlite applies them.
+    /// in order and recorded, as sqlite::Store applies them.
     pub fn migrate(&mut self) -> Result<Vec<&'static str>, postgres::Error> {
         self.db.batch_execute("CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at text NOT NULL)")?;
         let mut applied = Vec::new();
@@ -36,7 +36,7 @@ fn issuer(r: &Row) -> IssuerRow {
     IssuerRow { id: r.get(0), name: r.get(1), cik: r.get(2), edinet_code: r.get(3), mops_code: r.get(4), sic: r.get(5) }
 }
 
-impl Store for PgStore {
+impl equities::store::Store for Store {
     type Error = postgres::Error;
 
     fn issuer_by_cik(&mut self, cik: i64) -> Result<Option<IssuerRow>, postgres::Error> {

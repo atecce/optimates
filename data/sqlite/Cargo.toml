@@ -5,7 +5,7 @@ edition = "2024"
 
 # equities' store on SQLite, for the devices (and anywhere a file will do):
 # lib's equities::store, the tables of equities::schema, the same questions
-# as data/postgres asks of the server's database.
+# as pg::Store (data/pg) asks of the server's database.
 
 [dependencies]
 equities.workspace = true

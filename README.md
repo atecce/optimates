@@ -22,7 +22,7 @@ src/main.rs            the server: the API at api.atec.pub, over Connect, from
                        Postgres (API.md); `cargo run --release`
 data/                  the sources (edgar, edinet, mops, fred, tiingo, stooq, ...),
                        load (the caches into Postgres, and studies), the store's
-                       implementations (postgres, sqlite), the nightly
+                       implementations (pg, sqlite), the nightly
                        jobs, Grafana, the tunnel (data/README.md, data/DATA.md);
                        `cargo build --release --workspace`
 Sources/Optimates/Cache.swift  the most recently used replies, on the device (SwiftData)

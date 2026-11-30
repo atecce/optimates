@@ -57,7 +57,7 @@ members = [
     "data/load",
     # lib's equities::store, implemented: on the server's Postgres, and on a
     # device's SQLite file.
-    "data/postgres", "data/sqlite",
+    "data/pg", "data/sqlite",
     # The apps' Rust, for uniffi: release-library.sh packages it (Equities/).
     "apple",
 ]

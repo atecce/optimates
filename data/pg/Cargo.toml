@@ -1,0 +1,15 @@
+[package]
+name = "pg"
+version = "0.1.0"
+edition = "2024"
+
+# equities' store on Postgres, the server's: pg::Store implements lib's
+# equities::store::Store over equities::schema's tables, asking the same
+# questions sqlite::Store asks of a device's file.
+
+[dependencies]
+equities.workspace = true
+postgres = { version = "0.19", features = ["with-chrono-0_4"] }
+
+[dev-dependencies]
+chrono = "0.4.44"

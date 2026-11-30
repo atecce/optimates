@@ -10,9 +10,8 @@ use equities::item::Source;
 use equities::local::{latest, reported, series, LocalSeries};
 use equities::sources::edgar::sync::sync_issuer;
 use equities::sources::Http;
-use equities::store::Store;
+use equities::store::Store as _;
 use equities::{Issuer, Ticker};
-use sqlite::SqliteStore;
 
 uniffi::setup_scaffolding!();
 
@@ -62,7 +61,7 @@ pub struct SyncSummary {
 /// The device's store of companies: a SQLite file in the app's container.
 #[derive(uniffi::Object)]
 pub struct LocalStore {
-    store: Mutex<SqliteStore>,
+    store: Mutex<sqlite::Store>,
 }
 
 #[uniffi::export]
@@ -70,7 +69,7 @@ impl LocalStore {
     /// Open (or create) the store at `path`.
     #[uniffi::constructor]
     pub fn open(path: String) -> Result<Arc<LocalStore>, LocalError> {
-        Ok(Arc::new(LocalStore { store: Mutex::new(SqliteStore::open(&path).map_err(store_error)?) }))
+        Ok(Arc::new(LocalStore { store: Mutex::new(sqlite::Store::open(&path).map_err(store_error)?) }))
     }
 
     /// Whether `ticker`'s company is kept here.

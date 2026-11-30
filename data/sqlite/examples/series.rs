@@ -2,17 +2,16 @@
 //! equities::local over the store's reports. Prints each series' last
 //! values, to compare with the API's.
 //!
-//!     cargo run --release -p equities-sqlite --example series -- DB TICKER ITEM[:PERIOD] ...
+//!     cargo run --release -p sqlite --example series -- DB TICKER ITEM[:PERIOD] ...
 
 use equities::item::Source;
 use equities::local::{latest, reported, series};
-use equities::store::Store;
+use equities::store::Store as _;
 use equities::{Issuer, Ticker};
-use sqlite::SqliteStore;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let mut store = SqliteStore::open(&args[0]).unwrap();
+    let mut store = sqlite::Store::open(&args[0]).unwrap();
     let listing = store.listing(&args[1]).unwrap().expect("not in the store");
     let issuer = store.issuer(listing.issuer_id).unwrap().unwrap();
     let reports = store.reports(issuer.id, "edgar").unwrap();

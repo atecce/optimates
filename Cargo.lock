@@ -2280,6 +2280,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pg"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "equities",
+ "postgres",
+]
+
+[[package]]
 name = "phf"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2389,15 +2398,6 @@ dependencies = [
  "rand 0.10.4",
  "sha2",
  "stringprep",
-]
-
-[[package]]
-name = "postgres-store"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "equities",
- "postgres",
 ]
 
 [[package]]

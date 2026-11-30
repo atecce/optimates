@@ -1,9 +1,9 @@
-//! equities' store on SQLite: a database file with equities::schema's
-//! tables, migrated on open, answering equities::store's questions with its
-//! SQL (the same text as the server's Postgres).
+//! equities::store::Store on SQLite, the devices': sqlite::Store, a
+//! database file with equities::schema's tables, migrated on open, running
+//! the same SQL texts (equities::store::sql) as pg::Store on the server.
 
 use equities::listing::Report;
-use equities::store::{numbered_for_sqlite, sql, FactRow, FilingRow, IssuerRow, ListingRow, PriceRow, Store};
+use equities::store::{numbered_for_sqlite, sql, FactRow, FilingRow, IssuerRow, ListingRow, PriceRow};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 pub use rusqlite;
@@ -36,14 +36,14 @@ pub fn migrate(db: &mut Connection) -> rusqlite::Result<Vec<&'static str>> {
 }
 
 /// equities::store::Store on a SQLite database.
-pub struct SqliteStore {
+pub struct Store {
     pub db: Connection,
 }
 
-impl SqliteStore {
+impl Store {
     /// Open (or create) the store at `path`; see [`open`].
-    pub fn open(path: &str) -> rusqlite::Result<SqliteStore> {
-        Ok(SqliteStore { db: open(path)? })
+    pub fn open(path: &str) -> rusqlite::Result<Store> {
+        Ok(Store { db: open(path)? })
     }
 }
 
@@ -55,7 +55,7 @@ fn issuer(r: &Row) -> rusqlite::Result<IssuerRow> {
     Ok(IssuerRow { id: r.get(0)?, name: r.get(1)?, cik: r.get(2)?, edinet_code: r.get(3)?, mops_code: r.get(4)?, sic: r.get(5)? })
 }
 
-impl Store for SqliteStore {
+impl equities::store::Store for Store {
     type Error = rusqlite::Error;
 
     fn issuer_by_cik(&mut self, cik: i64) -> rusqlite::Result<Option<IssuerRow>> {
@@ -159,7 +159,8 @@ mod tests {
     #[test]
     fn store_round_trip() {
         use equities::listing::{choose_sorted, Vintage};
-        let mut s = SqliteStore::open(":memory:").unwrap();
+        use equities::store::Store as _;
+        let mut s = Store::open(":memory:").unwrap();
         assert_eq!(s.issuer_by_cik(320193).unwrap(), None);
         let apple = s.add_issuer("Apple Inc.", Some(320193), Some("3571")).unwrap();
         let other = s.add_issuer("Other", Some(1), None).unwrap();
