@@ -14,7 +14,9 @@ use std::time::{Duration, Instant};
 use chrono::NaiveDate;
 use serde_json::Value;
 
-use crate::{Cache, Document, EdinetError};
+use equities::sources::edinet::Document;
+
+use crate::{Cache, EdinetError};
 
 const API: &str = "https://api.edinet-fsa.go.jp/api/v2";
 
