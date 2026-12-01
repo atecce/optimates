@@ -7,7 +7,7 @@ use std::error::Error;
 
 use equities::item::{Filed, Source};
 use edgar::filing::EdgarFiling;
-use edinet::report::EdinetReport;
+use equities::sources::edinet::report::EdinetReport;
 use equities::sources::mops::report::MopsReport;
 use equities::statements::Statements;
 use equities::Ticker;
@@ -66,7 +66,7 @@ fn edgar_statements(dir: &std::path::Path, filed: Filed, ticker: Ticker, issuer:
 pub fn edinet(cache: &edinet::Cache, ticker: Ticker) -> Result<Company, Box<dyn Error>> {
     let mut company = Company::default();
     for d in &cache.reports(ticker.as_str())? {
-        let Some(kind) = d.doc_type.as_deref().and_then(|t| edinet::report::kind(t, d.description.as_deref())) else {
+        let Some(kind) = d.doc_type.as_deref().and_then(|t| equities::sources::edinet::report::kind(t, d.description.as_deref())) else {
             company.without_statements += 1;
             continue;
         };
@@ -82,14 +82,16 @@ pub fn edinet(cache: &edinet::Cache, ticker: Ticker) -> Result<Company, Box<dyn 
             form: d.doc_type.clone().unwrap_or_default(),
             period_end: d.period_end,
         };
-        let files = cache.csv_files(d).and_then(|paths| paths.iter().map(|p| {
-            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
-            Ok((name, std::fs::read(p)?))
-        }).collect::<Result<Vec<_>, Box<dyn Error>>>());
-        match files {
-            // Who filed it: the report's own EDINET code.
-            Ok(files) => match d.edinet_code.as_deref().and_then(equities::Issuer::edinet_code) {
-                Some(issuer) => company.filings.push(Box::new(EdinetReport::new(filed, ticker, issuer, kind, files))),
+        match cache.csv_files(d) {
+            // Who filed it: the report's own EDINET code. Its files are read
+            // from the cache when the report is.
+            Ok(paths) => match d.edinet_code.as_deref().and_then(equities::Issuer::edinet_code) {
+                Some(issuer) => company.filings.push(Box::new(EdinetReport::new(filed, ticker, issuer, kind, Box::new(move || {
+                    paths.iter().map(|p| {
+                        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+                        Ok((name, std::fs::read(p)?))
+                    }).collect()
+                })))),
                 None => company.failures.push(format!("{} {}: no EDINET code", ticker, d.doc_id)),
             },
             Err(e) => match e.downcast_ref::<edinet::EdinetError>() {

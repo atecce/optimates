@@ -19,7 +19,8 @@
 use std::error::Error;
 
 use chrono::{Local, NaiveDate};
-use edinet::{sec_code, Cache, Client, Document};
+use edinet::{Cache, Client};
+use equities::sources::edinet::{sec_code, Document};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);

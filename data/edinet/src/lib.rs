@@ -31,63 +31,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use chrono::NaiveDate;
-use serde::Deserialize;
-
-/// Reading a report's CSV files into equities' items: `report::read_csv`,
-/// and `report::EdinetReport`, which implements equities' `Statements`.
-pub mod report;
+use equities::sources::edinet::{sec_code, ticker, DayList, Document};
 
 #[cfg(feature = "fetch")]
 mod client;
 #[cfg(feature = "fetch")]
 pub use client::Client;
-
-/// The reports kept: annual, quarterly and semiannual, and their amendments.
-pub const DOC_TYPES: [&str; 6] = ["120", "130", "140", "150", "160", "170"];
-
-/// A document as EDINET lists it.
-#[derive(Debug, Clone, Deserialize)]
-pub struct Document {
-    #[serde(rename = "docID")]
-    pub doc_id: String,
-    /// The filer's EDINET code, e.g. "E02144" (Toyota).
-    #[serde(rename = "edinetCode")]
-    pub edinet_code: Option<String>,
-    /// The securities code with its check digit, e.g. "72030" for 7203.
-    #[serde(rename = "secCode")]
-    pub sec_code: Option<String>,
-    /// e.g. "トヨタ自動車株式会社" (Toyota Jidōsha Kabushiki-gaisha).
-    #[serde(rename = "filerName")]
-    pub filer_name: Option<String>,
-    #[serde(rename = "docTypeCode")]
-    pub doc_type: Option<String>,
-    #[serde(rename = "periodStart")]
-    pub period_start: Option<NaiveDate>,
-    #[serde(rename = "periodEnd")]
-    pub period_end: Option<NaiveDate>,
-    /// "2025-06-18 09:00", Japan time.
-    #[serde(rename = "submitDateTime")]
-    pub submitted: Option<String>,
-    /// e.g. "有価証券報告書－第121期(2024/04/01－2025/03/31)", the 121st term.
-    #[serde(rename = "docDescription")]
-    pub description: Option<String>,
-    /// "1" when the XBRL facts are available as CSV.
-    #[serde(rename = "csvFlag")]
-    pub csv_flag: Option<String>,
-    /// "1" when withdrawn (取下げ, torisage).
-    #[serde(rename = "withdrawalStatus")]
-    pub withdrawal: Option<String>,
-}
-
-impl Document {
-    /// A report this crate keeps, with its facts as CSV, not withdrawn.
-    pub fn is_report(&self) -> bool {
-        self.doc_type.as_deref().is_some_and(|t| DOC_TYPES.contains(&t))
-            && self.csv_flag.as_deref() == Some("1")
-            && self.withdrawal.as_deref() != Some("1")
-            && self.edinet_code.is_some()
-    }
-}
 
 #[derive(Debug)]
 pub enum EdinetError {
@@ -109,28 +58,6 @@ impl std::fmt::Display for EdinetError {
 }
 
 impl Error for EdinetError {}
-
-/// A day's list, as the API returns it.
-#[derive(Deserialize)]
-struct DayList {
-    #[serde(default)]
-    results: Vec<Document>,
-}
-
-/// The securities code EDINET lists for a Tokyo ticker: "7203.T" or "7203"
-/// is "72030" (the code and a check digit, always 0 in these lists); newer
-/// alphanumeric codes ("130A") likewise.
-pub fn sec_code(ticker: &str) -> String {
-    let code = ticker.trim().trim_end_matches(".T").trim_end_matches(".t").to_uppercase();
-    if code.len() == 4 { format!("{}0", code) } else { code }
-}
-
-/// The Tokyo ticker for a securities code: "72030" is "7203.T".
-pub fn ticker(sec_code: &str) -> String {
-    let code = sec_code.trim();
-    let code = if code.len() == 5 && code.ends_with('0') { &code[..4] } else { code };
-    format!("{}.T", code)
-}
 
 /// The cache, read only.
 #[derive(Debug, Clone)]

@@ -13,13 +13,12 @@ default = ["fetch"]
 fetch = ["dep:reqwest", "dep:zip"]
 
 [dependencies]
-chrono = { version = "0.4.44", features = ["serde"] }
-serde = { version = "1.0", features = ["derive"] }
+chrono = "0.4.44"
 serde_json = "1.0.150"
 reqwest = { version = "0.13.4", features = ["blocking", "gzip"], optional = true }
 zip = { version = "7.2.0", default-features = false, features = ["deflate"], optional = true }
-# Reading reports into the accounting's items (equities' vocabulary and
-# its Statements interface); the format is ours.
+# Where EDINET's reports are and how they're read: lib's
+# equities::sources::edinet.
 equities.workspace = true
 
 [[bin]]
