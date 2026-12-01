@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::error::Error;
 
 use chrono::{Datelike, NaiveDate};
-use backtest::factors::ols;
+use stats::regression::least_squares;
 use equities::companies::brk;
 use postgres::{Client, NoTls};
 
@@ -116,7 +116,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             w.push(weight.range(..d).next_back().map_or(0.0, |(_, w)| *w));
         }
         if y.len() < 24 { continue }
-        let show = |x: &[Vec<f64>]| ols(x, &y).map_or("".to_string(), |(b, t)| format!("{:+.2} (t {:+.1})", b[1], t[1]));
+        let show = |x: &[Vec<f64>]| least_squares(x, &y, 0.0).map_or("".to_string(), |f| format!("{:+.2} (t {:+.1})", f.coefficients[1], f.t_stats[1]));
         let a: Vec<f64> = alone.iter().map(|r| r[1]).collect();
         let corr = cov(&y, &a) / (cov(&y, &y) * cov(&a, &a)).sqrt();
         println!("{:<28} {:>6} {:>5.2} {:>12} {:>15} {:>15} {:>9.2}",

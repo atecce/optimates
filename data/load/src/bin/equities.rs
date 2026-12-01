@@ -76,7 +76,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // cost of equity. Without it, no model values.
     let ten_year = load::sources::fred_series("DGS10").unwrap_or_else(|e| {
         eprintln!("no DGS10 ({}): market values without the model", e);
-        equities::series::Series::default()
+        stats::Series::default()
     });
 
     for equity in tickers {

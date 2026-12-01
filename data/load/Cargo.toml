@@ -13,6 +13,7 @@ mops = { path = "../mops", default-features = false }
 csv = "1"
 chrono = "0.4.44"
 equities.workspace = true
+stats.workspace = true
 postgres = { version = "0.19", features = ["with-chrono-0_4"] }
 tiingo = { path = "../tiingo", default-features = false }
 fred = { path = "../fred", default-features = false }

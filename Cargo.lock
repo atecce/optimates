@@ -343,10 +343,11 @@ dependencies = [
 [[package]]
 name = "backtest"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=47fced523a6be24ed2428207e827ac574204197c#47fced523a6be24ed2428207e827ac574204197c"
+source = "git+https://github.com/atecce/lib?rev=eeefe3c6ab01cdbf8d1762eaca387ebb914e3ac3#eeefe3c6ab01cdbf8d1762eaca387ebb914e3ac3"
 dependencies = [
  "chrono",
  "equities",
+ "stats",
 ]
 
 [[package]]
@@ -907,7 +908,7 @@ dependencies = [
 [[package]]
 name = "equities"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=47fced523a6be24ed2428207e827ac574204197c#47fced523a6be24ed2428207e827ac574204197c"
+source = "git+https://github.com/atecce/lib?rev=eeefe3c6ab01cdbf8d1762eaca387ebb914e3ac3#eeefe3c6ab01cdbf8d1762eaca387ebb914e3ac3"
 dependencies = [
  "calamine 0.35.0",
  "chrono",
@@ -916,6 +917,7 @@ dependencies = [
  "scraper",
  "serde",
  "serde_json",
+ "stats",
  "uniffi",
  "valuation",
  "zip 7.2.0",
@@ -1752,6 +1754,7 @@ dependencies = [
  "regex",
  "reqwest",
  "serde_json",
+ "stats",
  "stooq",
  "tiingo",
  "valuation",
@@ -3471,6 +3474,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
+name = "stats"
+version = "0.1.0"
+source = "git+https://github.com/atecce/lib?rev=eeefe3c6ab01cdbf8d1762eaca387ebb914e3ac3#eeefe3c6ab01cdbf8d1762eaca387ebb914e3ac3"
+dependencies = [
+ "chrono",
+]
+
+[[package]]
 name = "stooq"
 version = "0.1.0"
 dependencies = [
@@ -4214,7 +4225,10 @@ checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
 [[package]]
 name = "valuation"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=47fced523a6be24ed2428207e827ac574204197c#47fced523a6be24ed2428207e827ac574204197c"
+source = "git+https://github.com/atecce/lib?rev=eeefe3c6ab01cdbf8d1762eaca387ebb914e3ac3#eeefe3c6ab01cdbf8d1762eaca387ebb914e3ac3"
+dependencies = [
+ "stats",
+]
 
 [[package]]
 name = "vcpkg"
