@@ -4,10 +4,13 @@ import Equities
 // Reading the sources directly, when api.atec.pub can't be reached: the
 // sources' logic is Rust (atecce/lib's equities::sources, through uniffi),
 // and the app lends it the network, URLSession, through equities' `Http`.
-// OPTIMATES_DIRECT=1 skips the API altogether (to try this path on the Mac).
+// Settings' "Read the sources on this device" (or OPTIMATES_DIRECT=1, on
+// the Mac) skips the API altogether.
 
 /// Whether to skip the API and read the sources directly.
-let directOnly = ProcessInfo.processInfo.environment["OPTIMATES_DIRECT"] != nil
+var directOnly: Bool {
+    ProcessInfo.processInfo.environment["OPTIMATES_DIRECT"] != nil || UserDefaults.standard.bool(forKey: "readSourcesOnDevice")
+}
 
 /// equities' `Http`, by URLSession: a blocking GET, as the Rust calls it,
 /// which is never on the main thread (`direct` detaches).
@@ -66,22 +69,35 @@ let periodNames: [(Equities_V1_Period, String)] = [
 ]
 
 /// A company's dashboard from the local store, syncing it from EDGAR first
-/// if it isn't kept: the reported lines of `sources` (market and valuation
-/// series aren't kept locally), as the charts read them. Off the main
-/// thread; `progress` hears each filing a sync reads.
+/// if it isn't kept: the reported lines of `sources`, and, with a Tiingo key
+/// (Settings), its market lines from its prices, brought up to date and
+/// valued here as the server values them (equities::local::market), as the
+/// charts read them, and what to say of the prices: where they're from, or
+/// why they aren't current. Off the main thread; `progress` hears each
+/// filing a sync reads, and the prices.
 func companyDirect(_ ticker: String, sources: [Source], periods: [Equities_V1_Period],
-                   progress: @escaping @MainActor (String) -> Void) async throws -> CompanyData {
+                   progress: @escaping @MainActor (String) -> Void) async throws -> (CompanyData, String) {
     guard let store = LocalCompanies.store else { throw APIError.server("the local store couldn't be opened") }
     var items: [String: Equities_V1_Item] = [:]
     for case let .reported(item, _) in sources { items[itemName(item)] = item }
     let periodOf = Dictionary(uniqueKeysWithValues: periodNames.map { ($0.1, $0.0) })
     let wanted = periodNames.filter { periods.contains($0.0) }.map(\.1)
     let names = Array(items.keys)
-    let series = try await Task.detached {
+    let key = TiingoKey.value
+    let lines = ProgressLines(progress)
+    let (series, market, note) = try await Task.detached {
         if !(try store.has(ticker: ticker)) {
-            _ = try store.syncEdgar(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: ProgressLines(progress))
+            _ = try store.syncEdgar(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: lines)
         }
-        return try store.series(ticker: ticker, items: names, periods: wanted)
+        let series = try store.series(ticker: ticker, items: names, periods: wanted)
+        guard let key else { return (series, [LocalMarket](), "from EDGAR, kept on this device; prices need a Tiingo key (Settings)") }
+        // Prices are worth having without being current: a failed sync
+        // (offline, a limit reached) still values what's kept.
+        lines.line(text: "prices from Tiingo…")
+        var note = "from EDGAR and Tiingo, kept on this device"
+        do { _ = try store.syncPrices(http: URLSessionHttp(), key: key, ticker: ticker) }
+        catch { note = "from EDGAR, kept on this device; prices not updated: \(error)" }
+        return (series, try store.market(http: URLSessionHttp(), ticker: ticker), note)
     }.value
     var data = CompanyData()
     for s in series {
@@ -90,7 +106,19 @@ func companyDirect(_ ticker: String, sources: [Source], periods: [Equities_V1_Pe
             Point(time: Date(timeIntervalSince1970: $0.time), value: $0.value)
         }
     }
-    return data
+    // The market lines, each a day's value where it has one.
+    let fields: [(Equities_V1_MarketField, (LocalMarket) -> Double?)] = [
+        (.close, { $0.close }), (.marketCap, { $0.marketCap }), (.priceToBook, \.priceToBook),
+        (.returnOnEquity, \.returnOnEquity), (.earningsYield, \.earningsYield), (.costOfEquity, \.costOfEquity),
+        (.persistence, \.persistence), (.fairPriceToBook, \.fairPriceToBook), (.modelPremium, \.modelPremium),
+    ]
+    for (field, value) in fields {
+        for m in market {
+            guard let v = value(m) else { continue }
+            data[m.currency, default: [:]][.market(field), default: []].append(Point(time: Date(timeIntervalSince1970: m.time), value: v))
+        }
+    }
+    return (data, note)
 }
 
 /// FRED's series `ids`, read directly, off the main thread: those that

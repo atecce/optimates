@@ -17,3 +17,6 @@ rusqlite = { version = "0.37", features = ["chrono", "bundled"] }
 
 [dev-dependencies]
 ureq = "2"
+tiingo = { path = "../tiingo", default-features = false }
+stats.workspace = true
+chrono = "0.4.44"
