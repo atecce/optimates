@@ -7,8 +7,10 @@
 use std::sync::{Arc, Mutex};
 
 use equities::item::Source;
-use equities::local::{latest, reported, series, LocalSeries};
+use equities::local::{latest, market, market_series_ids, reported, series, LocalMarket, LocalSeries};
 use equities::sources::edgar::sync::sync_issuer;
+use equities::sources::fred::fred_series;
+use equities::sources::tiingo::sync_prices;
 use equities::sources::Http;
 use equities::store::Store as _;
 use equities::{Issuer, Ticker};
@@ -101,5 +103,43 @@ impl LocalStore {
         let reports = store.reports(issuer.id, "edgar").map_err(store_error)?;
         let read = latest(reported(Ticker::new(&ticker), Issuer::Sec(cik as u64), Source::Edgar, reports));
         Ok(series(&read, &items, &periods))
+    }
+
+    /// Bring `ticker`'s prices up to date from Tiingo through `http`, with
+    /// the user's own `key`: the whole history the first time, then the
+    /// days since. The company must be kept (sync it from EDGAR first).
+    /// Returns the days added. Blocks: call it off the main thread.
+    pub fn sync_prices(&self, http: Arc<dyn Http>, key: String, ticker: String) -> Result<u32, LocalError> {
+        let ticker = ticker.to_uppercase();
+        let mut store = self.store.lock().unwrap();
+        if store.listing(&ticker).map_err(store_error)?.is_none() {
+            return Err(LocalError::NotKept { ticker });
+        }
+        let today = chrono::Local::now().date_naive();
+        sync_prices(http, &mut *store, &key, &ticker, today).map(|n| n as u32).map_err(|message| LocalError::Sync { message })
+    }
+
+    /// `ticker`'s daily market values from the prices and reports kept here,
+    /// valued as the server values them (equities::local::market), with the
+    /// FRED series that takes fetched through `http` (without them, no cost
+    /// of equity or model price-to-book). Empty without prices. Blocks:
+    /// call it off the main thread.
+    pub fn market(&self, http: Arc<dyn Http>, ticker: String) -> Result<Vec<LocalMarket>, LocalError> {
+        let ticker = ticker.to_uppercase();
+        let (issuer, prices, reports) = {
+            let mut store = self.store.lock().unwrap();
+            let listing = store.listing(&ticker).map_err(store_error)?.ok_or(LocalError::NotKept { ticker: ticker.clone() })?;
+            let issuer = store.issuer(listing.issuer_id).map_err(store_error)?.ok_or(LocalError::NotKept { ticker: ticker.clone() })?;
+            let Some(cik) = issuer.cik else { return Err(LocalError::NotKept { ticker }) };
+            (Issuer::Sec(cik as u64), store.prices(&ticker).map_err(store_error)?, store.reports(issuer.id, "edgar").map_err(store_error)?)
+        };
+        if prices.is_empty() { return Ok(Vec::new()) }
+        let ids = market_series_ids(issuer).into_iter().map(String::from).collect();
+        let fred: Vec<(String, stats::Series)> = fred_series(http, ids).into_iter().filter(|s| s.error.is_none()).map(|s| {
+            let points = s.points.iter().filter_map(|p| Some((chrono::DateTime::from_timestamp(p.time as i64, 0)?.date_naive(), p.value)));
+            (s.id, stats::Series::new(points))
+        }).collect();
+        let t = Ticker::new(&ticker);
+        Ok(market(t, issuer, &prices, &reported(t, issuer, Source::Edgar, reports), &fred))
     }
 }

@@ -438,9 +438,9 @@ struct Dashboard: View {
             // was kept.
             let direct = {
                 notUpdated = "reading from EDGAR…"
-                let local = try await companyDirect(ticker, sources: allSources, periods: periods) { notUpdated = $0 }
+                let (local, note) = try await companyDirect(ticker, sources: allSources, periods: periods) { notUpdated = $0 }
                 show(local)
-                (keptFrom, notUpdated) = (nil, "from EDGAR, kept on this device")
+                (keptFrom, notUpdated) = (nil, note)
             }
             if directOnly {
                 do { try await direct() } catch { self.error = describe(error) }

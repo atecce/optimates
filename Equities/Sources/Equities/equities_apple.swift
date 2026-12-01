@@ -517,6 +517,15 @@ public protocol LocalStoreProtocol: AnyObject, Sendable {
     func has(ticker: String) throws  -> Bool
     
     /**
+     * `ticker`'s daily market values from the prices and reports kept here,
+     * valued as the server values them (equities::local::market), with the
+     * FRED series that takes fetched through `http` (without them, no cost
+     * of equity or model price-to-book). Empty without prices. Blocks:
+     * call it off the main thread.
+     */
+    func market(http: Http, ticker: String) throws  -> [LocalMarket]
+    
+    /**
      * `ticker`'s series kept here: each item of `items` ("Revenue") in each
      * of `periods` ("3m", "12m", "pit") that has data, as the API serves
      * them (equities::local).
@@ -529,6 +538,14 @@ public protocol LocalStoreProtocol: AnyObject, Sendable {
      * fetches (a first sync, a minute or two): call it off the main thread.
      */
     func syncEdgar(http: Http, contact: String, ticker: String, progress: SyncProgress) throws  -> SyncSummary
+    
+    /**
+     * Bring `ticker`'s prices up to date from Tiingo through `http`, with
+     * the user's own `key`: the whole history the first time, then the
+     * days since. The company must be kept (sync it from EDGAR first).
+     * Returns the days added. Blocks: call it off the main thread.
+     */
+    func syncPrices(http: Http, key: String, ticker: String) throws  -> UInt32
     
 }
 /**
@@ -611,6 +628,23 @@ open func has(ticker: String)throws  -> Bool  {
 }
     
     /**
+     * `ticker`'s daily market values from the prices and reports kept here,
+     * valued as the server values them (equities::local::market), with the
+     * FRED series that takes fetched through `http` (without them, no cost
+     * of equity or model price-to-book). Empty without prices. Blocks:
+     * call it off the main thread.
+     */
+open func market(http: Http, ticker: String)throws  -> [LocalMarket]  {
+    return try  FfiConverterSequenceTypeLocalMarket.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_market(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeHttp_lower(http),
+        FfiConverterString.lower(ticker),$0
+    )
+})
+}
+    
+    /**
      * `ticker`'s series kept here: each item of `items` ("Revenue") in each
      * of `periods` ("3m", "12m", "pit") that has data, as the API serves
      * them (equities::local).
@@ -639,6 +673,23 @@ open func syncEdgar(http: Http, contact: String, ticker: String, progress: SyncP
         FfiConverterString.lower(contact),
         FfiConverterString.lower(ticker),
         FfiConverterTypeSyncProgress_lower(progress),$0
+    )
+})
+}
+    
+    /**
+     * Bring `ticker`'s prices up to date from Tiingo through `http`, with
+     * the user's own `key`: the whole history the first time, then the
+     * days since. The company must be kept (sync it from EDGAR first).
+     * Returns the days added. Blocks: call it off the main thread.
+     */
+open func syncPrices(http: Http, key: String, ticker: String)throws  -> UInt32  {
+    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_sync_prices(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeHttp_lower(http),
+        FfiConverterString.lower(key),
+        FfiConverterString.lower(ticker),$0
     )
 })
 }
@@ -1079,6 +1130,31 @@ fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeLocalMarket: FfiConverterRustBuffer {
+    typealias SwiftType = [LocalMarket]
+
+    public static func write(_ value: [LocalMarket], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeLocalMarket.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [LocalMarket] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [LocalMarket]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeLocalMarket.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeLocalSeries: FfiConverterRustBuffer {
     typealias SwiftType = [LocalSeries]
 
@@ -1119,10 +1195,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_equities_apple_checksum_method_localstore_has() != 63720) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_equities_apple_checksum_method_localstore_market() != 47088) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_equities_apple_checksum_method_localstore_series() != 56314) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_method_localstore_sync_edgar() != 53865) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_sync_prices() != 48048) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_method_syncprogress_line() != 30203) {

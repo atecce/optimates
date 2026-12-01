@@ -9,6 +9,8 @@ edition = "2024"
 
 [dependencies]
 equities.workspace = true
+stats.workspace = true
+chrono = "0.4.44"
 sqlite = { path = "../data/sqlite" }
 uniffi = "0.31.1"
 
