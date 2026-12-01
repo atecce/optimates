@@ -23,7 +23,7 @@
 use std::error::Error;
 
 use chrono::{Datelike, NaiveDate};
-use equities::series::Series;
+use stats::Series;
 
 /// Gross rent over price, when both are known: the American Community
 /// Survey's 2023 one-year estimates, median gross rent ($1,406 a month)
