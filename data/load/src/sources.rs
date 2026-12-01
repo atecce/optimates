@@ -8,7 +8,7 @@ use std::error::Error;
 use equities::item::{Filed, Source};
 use edgar::filing::EdgarFiling;
 use edinet::report::EdinetReport;
-use mops::report::MopsReport;
+use equities::sources::mops::report::MopsReport;
 use equities::statements::Statements;
 use equities::Ticker;
 
@@ -113,10 +113,9 @@ pub fn mops(cache: &mops::Cache, ticker: Ticker) -> Result<Company, Box<dyn Erro
             form: if report.quarter == 4 { "annual".into() } else { format!("Q{}", report.quarter) },
             period_end: Some(report.period_end()),
         };
-        match std::fs::read(&report.path) {
-            Ok(bytes) => company.filings.push(Box::new(MopsReport::new(filed, ticker, bytes))),
-            Err(e) => company.failures.push(format!("{} {}: {}", ticker, report.id(), e)),
-        }
+        // The page from the cache, read when the report is.
+        let path = report.path.clone();
+        company.filings.push(Box::new(MopsReport::new(filed, ticker, Box::new(move || Ok(std::fs::read(&path)?)))));
     }
     Ok(company)
 }

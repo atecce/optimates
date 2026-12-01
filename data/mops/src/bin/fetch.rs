@@ -15,7 +15,7 @@ use mops::{Cache, Client};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
-    let mut from = mops::FIRST_YEAR;
+    let mut from = equities::sources::mops::FIRST_YEAR;
     let mut companies = Vec::new();
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -41,13 +41,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let today = chrono::Local::now().date_naive();
     let mut failed = Vec::new();
     for company in &companies {
-        let code = mops::code(company);
+        let code = equities::sources::mops::code(company);
         let (mut new, mut missing, mut errors) = (0, 0, 0);
         let before = client.requests();
         for year in from..=today.year() {
             for quarter in 1..=4 {
                 // Not before the quarter has ended.
-                if mops::quarter_end(year, quarter) >= today {
+                if equities::sources::mops::quarter_end(year, quarter) >= today {
                     continue;
                 }
                 match client.fetch(&code, year, quarter) {

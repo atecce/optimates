@@ -9,7 +9,6 @@ use std::time::{Duration, Instant};
 
 use crate::Cache;
 
-const VIEWER: &str = "https://mopsov.twse.com.tw/server-java/t164sb01";
 const MIN_INTERVAL: Duration = Duration::from_secs(2);
 /// Identifies us without personal details.
 const USER_AGENT: &str = "Mozilla/5.0 (Macintosh) lib-mops";
@@ -82,9 +81,9 @@ impl Client {
             return Ok(Fetched::Cached);
         }
         for report in ["C", "A"] {
-            let url = format!("{}?step=1&CO_ID={}&SYEAR={}&SSEASON={}&REPORT_ID={}", VIEWER, code, year, quarter, report);
+            let url = equities::sources::mops::report_url(code, year, quarter, report);
             let bytes = self.get(&url)?;
-            if has_statements(&bytes) {
+            if equities::sources::mops::has_statements(&bytes) {
                 fs::create_dir_all(html.parent().unwrap())?;
                 let tmp = html.with_extension("part");
                 fs::write(&tmp, &bytes)?;
@@ -92,20 +91,11 @@ impl Client {
                 return Ok(Fetched::New);
             }
         }
-        let overdue = crate::quarter_end(year, quarter) + chrono::Duration::days(183);
+        let overdue = equities::sources::mops::quarter_end(year, quarter) + chrono::Duration::days(183);
         if chrono::Local::now().date_naive() > overdue {
             fs::create_dir_all(none.parent().unwrap())?;
             fs::write(&none, "")?;
         }
         Ok(Fetched::Missing)
     }
-}
-
-/// Whether a page is a report: MOPS answers a missing one with a short page
-/// ("不存在!", bù cúnzài, "doesn't exist"; or 查無資料, cháwú zīliào, "no
-/// data found"). A report runs to hundreds of kilobytes, and names its
-/// statement of comprehensive income (綜合損益表, zònghé sǔnyì biǎo), in Big5.
-fn has_statements(bytes: &[u8]) -> bool {
-    const INCOME_STATEMENT_BIG5: &[u8] = &[0xba, 0xee, 0xa6, 0x58, 0xb7, 0x6c, 0xaf, 0x71, 0xaa, 0xed]; // 綜合損益表
-    bytes.len() > 20_000 && bytes.windows(INCOME_STATEMENT_BIG5.len()).any(|w| w == INCOME_STATEMENT_BIG5)
 }
