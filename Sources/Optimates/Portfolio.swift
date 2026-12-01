@@ -29,7 +29,7 @@ struct PortfolioView: View {
             if let reply {
                 Section {
                     Totals(positions: reply.accounts.flatMap(\.positions), balance: reply.accounts.map(\.balance).reduce(0, +), baseline: reply.baseline, market: reply.market,
-                           rates: (reply.annualRate, reply.baselineRate, reply.marketRate), r10: reply.r10Rate)
+                           rates: reply.rates)
                 } footer: {
                     if reply.syncedUnix > 0 {
                         Text("Synced with the brokerage \(Date(timeIntervalSince1970: TimeInterval(reply.syncedUnix)).formatted(.relative(presentation: .named))). Pull to refresh.")
@@ -38,7 +38,7 @@ struct PortfolioView: View {
                 ForEach(reply.accounts, id: \.name) { account in
                     Section {
                         Totals(positions: account.positions, balance: account.balance, baseline: reply.baseline, market: reply.market,
-                               rates: (account.annualRate, account.baselineRate, account.marketRate), r10: account.r10Rate)
+                               rates: account.rates)
                         let positions = ordered(account.positions)
                         let all = expanded.contains(account.name)
                         ForEach(Array((all ? positions : Array(positions.prefix(Self.shownAtFirst))).enumerated()), id: \.offset) { _, p in
@@ -182,10 +182,8 @@ private struct Totals: View {
     let balance: Double
     let baseline: String
     let market: String
-    /// Annual rates (yours, r's, the market's), from the API.
-    var rates: (Double?, Double?, Double?) = (nil, nil, nil)
-    /// r10's annual rate.
-    var r10: Double? = nil
+    /// Annual rates: yours, r's, the market's, r10's.
+    var rates = Rates(own: nil, baseline: nil, market: nil, r10: nil)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -208,7 +206,7 @@ private struct Totals: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1).minimumScaleFactor(0.75)
                     Spacer()
-                    Text(againstR(m.gain - m.baseline, rate: rates.0, base: rates.1)).monospacedDigit()
+                    Text(againstR(m.gain - m.baseline, rate: rates.own, base: rates.baseline)).monospacedDigit()
                         .foregroundStyle(m.gain - m.baseline >= 0 ? Color.green : Color.red)
                 }
                 .font(.caption)
@@ -219,7 +217,7 @@ private struct Totals: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1).minimumScaleFactor(0.75)
                         Spacer()
-                        Text(againstR10(t.gain - t.r10, rate: rates.0, base: r10)).monospacedDigit()
+                        Text(againstR10(t.gain - t.r10, rate: rates.own, base: rates.r10)).monospacedDigit()
                             .foregroundStyle(t.gain - t.r10 >= 0 ? Color.green : Color.red)
                     }
                     .font(.caption)
@@ -231,7 +229,7 @@ private struct Totals: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1).minimumScaleFactor(0.75)
                         Spacer()
-                        Text(againstMarket(k.gain - k.market, rate: rates.0, base: rates.2)).monospacedDigit()
+                        Text(againstMarket(k.gain - k.market, rate: rates.own, base: rates.market)).monospacedDigit()
                             .foregroundStyle(k.gain - k.market >= 0 ? Color.green : Color.red)
                     }
                     .font(.caption)
@@ -256,6 +254,7 @@ private struct PositionRow: View {
     }
 
     var body: some View {
+        let rates = position.rates
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(position.ticker.isEmpty ? position.name : position.ticker).font(.body.bold())
@@ -270,17 +269,17 @@ private struct PositionRow: View {
                         .foregroundStyle(gain >= 0 ? Color.green : Color.red)
                 }
                 if let m = overBaseline([position]) {
-                    Text(againstR(m.gain - m.baseline, rate: position.annualRate, base: position.baselineRate))
+                    Text(againstR(m.gain - m.baseline, rate: rates.own, base: rates.baseline))
                         .font(.caption2).monospacedDigit()
                         .foregroundStyle(m.gain - m.baseline >= 0 ? Color.green : Color.red)
                 }
                 if let t = overR10([position]) {
-                    Text(againstR10(t.gain - t.r10, rate: position.annualRate, base: position.r10Rate))
+                    Text(againstR10(t.gain - t.r10, rate: rates.own, base: rates.r10))
                         .font(.caption2).monospacedDigit()
                         .foregroundStyle(t.gain - t.r10 >= 0 ? Color.green : Color.red)
                 }
                 if let k = overMarket([position]) {
-                    Text(againstMarket(k.gain - k.market, rate: position.annualRate, base: position.marketRate))
+                    Text(againstMarket(k.gain - k.market, rate: rates.own, base: rates.market))
                         .font(.caption2).monospacedDigit()
                         .foregroundStyle(k.gain - k.market >= 0 ? Color.green : Color.red)
                 }
@@ -289,23 +288,47 @@ private struct PositionRow: View {
     }
 }
 
-// Optional proto fields as Swift optionals: the annual rates (XIRR), set
-// only when solvable over a year or more.
+// The annual rates (XIRR), set only when solvable over a year or more:
+// solved here, from the buys and dividends the server sends with each
+// position, by lib's equities::returns::rates (the server's own code), for
+// a position, an account, or the portfolio pooled. A server that sends no
+// flows (older than this) has its own solutions used.
+
+/// Today as the protos count days: since 1970-01-01, here.
+private var today: Int32 {
+    Int32(((Date().timeIntervalSince1970 + Double(TimeZone.current.secondsFromGMT())) / 86_400).rounded(.down))
+}
+
+/// The pooled rates of `positions`, or nil when the server sent no flows.
+private func solved(_ positions: [Equities_V1_Position]) -> Rates? {
+    guard positions.contains(where: { !$0.lots.isEmpty }) else { return nil }
+    return Equities.rates(positions: positions.compactMap(\.held), today: today)
+}
+
 extension Equities_V1_Position {
-    var annualRate: Double? { hasAnnualReturn ? annualReturn : nil }
-    var baselineRate: Double? { hasBaselineAnnual ? baselineAnnual : nil }
-    var marketRate: Double? { hasMarketAnnual ? marketAnnual : nil }
-    var r10Rate: Double? { hasR10Annual ? r10Annual : nil }
+    /// What its rates are solved from: nil without the buys behind it, or
+    /// the brokerage's cost they're scaled to.
+    var held: Held? {
+        guard !lots.isEmpty, hasCost, hasBaselineCost, hasBaselineValue else { return nil }
+        let flows = { (f: [Equities_V1_Flow]) in f.map { Flow(epochDay: $0.epochDay, amount: $0.amount) } }
+        return Held(lots: flows(lots), dividends: flows(dividendPayments), cost: cost, lotsCost: baselineCost,
+                    value: value, baselineValue: baselineValue,
+                    marketValue: hasMarketValue ? marketValue : nil, r10Value: hasR10Value ? r10Value : nil)
+    }
+    var rates: Rates {
+        solved([self]) ?? Rates(own: hasAnnualReturn ? annualReturn : nil, baseline: hasBaselineAnnual ? baselineAnnual : nil,
+                                market: hasMarketAnnual ? marketAnnual : nil, r10: hasR10Annual ? r10Annual : nil)
+    }
 }
 extension Equities_V1_Account {
-    var annualRate: Double? { hasAnnualReturn ? annualReturn : nil }
-    var baselineRate: Double? { hasBaselineAnnual ? baselineAnnual : nil }
-    var marketRate: Double? { hasMarketAnnual ? marketAnnual : nil }
-    var r10Rate: Double? { hasR10Annual ? r10Annual : nil }
+    var rates: Rates {
+        solved(positions) ?? Rates(own: hasAnnualReturn ? annualReturn : nil, baseline: hasBaselineAnnual ? baselineAnnual : nil,
+                                   market: hasMarketAnnual ? marketAnnual : nil, r10: hasR10Annual ? r10Annual : nil)
+    }
 }
 extension Equities_V1_HoldingsResponse {
-    var annualRate: Double? { hasAnnualReturn ? annualReturn : nil }
-    var baselineRate: Double? { hasBaselineAnnual ? baselineAnnual : nil }
-    var marketRate: Double? { hasMarketAnnual ? marketAnnual : nil }
-    var r10Rate: Double? { hasR10Annual ? r10Annual : nil }
+    var rates: Rates {
+        solved(accounts.flatMap(\.positions)) ?? Rates(own: hasAnnualReturn ? annualReturn : nil, baseline: hasBaselineAnnual ? baselineAnnual : nil,
+                                                       market: hasMarketAnnual ? marketAnnual : nil, r10: hasR10Annual ? r10Annual : nil)
+    }
 }

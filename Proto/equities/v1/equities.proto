@@ -324,6 +324,20 @@ message Position {
   // day (r10), as baseline_value is in MINT; and its annual rate.
   optional double r10_value = 17;
   optional double r10_annual = 18;
+  // What the rates are solved from, so an app can solve them itself, for
+  // any pooling (lib's equities::returns::rates): the buys behind the
+  // shares held (dollars paid, positive), and the dividends since the
+  // oldest (cash in, positive). Set with the baseline. The annual fields
+  // above are the server's solutions, kept for the apps that don't yet.
+  repeated Flow lots = 19;
+  repeated Flow dividend_payments = 20;
+}
+
+// Dollars on a day.
+message Flow {
+  // Days since 1970-01-01.
+  int32 epoch_day = 1;
+  double amount = 2;
 }
 
 enum PositionKind {

@@ -18,7 +18,7 @@ use axum::{Json, Router};
 use chrono::NaiveDate;
 use prost::Message;
 
-use equities::returns::xirr;
+use equities::returns::{self, Flow, Held};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
@@ -423,10 +423,6 @@ pub fn locked_in(lots: &[(NaiveDate, f64)], ten: &[(NaiveDate, f64)], today: Nai
     }).sum()
 }
 
-/// Rates for less than a year aren't annualized (the GIPS standard): a
-/// week's move, compounded over a year, is noise made enormous.
-const ANNUALIZE_AFTER_DAYS: i64 = 365;
-
 /// Dividends a position received from `since` on: cash in, positive (Plaid
 /// writes money in as a negative amount; a short pays dividends out, which
 /// count against it). `paid` is (day, amount as Plaid wrote it).
@@ -519,13 +515,11 @@ async fn holdings(State(app): State<Arc<App>>, who: Option<Extension<crate::acce
          ORDER BY a.balance DESC NULLS LAST, a.account_id, abs(coalesce(h.value, 0)) DESC", &[]).await?;
     let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
     let mut accounts: Vec<(String, pb::Account)> = Vec::new();
-    // Dated flows (yours, MINT's, the market's), pooled by account and in all.
-    type Flows = (Vec<(NaiveDate, f64)>, Vec<(NaiveDate, f64)>, Vec<(NaiveDate, f64)>);
-    let mut pooled: std::collections::HashMap<String, Flows> = Default::default();
-    let mut total: Flows = Default::default();
-    let mut pooled10: std::collections::HashMap<String, Vec<(NaiveDate, f64)>> = Default::default();
-    let mut total10: Vec<(NaiveDate, f64)> = Vec::new();
+    // Positions as their rates are solved from, pooled by account and in all.
+    let mut pooled: std::collections::HashMap<String, Vec<Held>> = Default::default();
+    let mut total: Vec<Held> = Vec::new();
     let today = chrono::Local::now().date_naive();
+    let day = |d: NaiveDate| (d - epoch).num_days() as i32;
     for r in rows {
         let account_id: String = r.get(0);
         if accounts.last().is_none_or(|(id, _)| *id != account_id) {
@@ -568,38 +562,31 @@ async fn holdings(State(app): State<Arc<App>>, who: Option<Extension<crate::acce
         };
         let value: f64 = r.get(11);
 
-        // Annual rates (xirr), for positions held a year or more: the buys
-        // (scaled to the brokerage's cost, which holds every dollar the
-        // position took), its dividends on their days, and today's value;
-        // MINT's and the market's the same buys, ending in what they'd be
-        // worth. Pooled by account and in all, for their rates too.
+        // What its annual rates are solved from (lib's returns::rates, which
+        // the apps run too): the buys behind the shares held, the dividends
+        // since the oldest (cash in, positive: Plaid writes it negative), and
+        // what it and the same dollars elsewhere are worth now. Pooled by
+        // account and in all, for their rates too.
         let r10_value = measured.as_ref().and_then(|m| locked_in(&m.lots, &ten, today));
-        let mut r10_annual = None;
-        let mut rates = (None, None, None);
-        if let (Some(m), Some(c)) = (measured.as_ref(), cost) {
-            if (today - m.since).num_days() >= ANNUALIZE_AFTER_DAYS && m.cost > 0.0 {
-                let k = c / m.cost;
-                let buys_in: Vec<(NaiveDate, f64)> = m.lots.iter().map(|&(d, x)| (d, -x * k)).collect();
-                let divs: Vec<(NaiveDate, f64)> = paid.get(&key).into_iter().flatten()
-                    .filter(|(d, _)| *d >= m.since).map(|&(d, a)| (d, -a)).collect();
-                let own = [buys_in.clone(), divs, vec![(today, value)]].concat();
-                let base = [buys_in.clone(), vec![(today, m.value * k)]].concat();
-                let mkt = in_market.map(|v| [buys_in.clone(), vec![(today, v * k)]].concat());
-                rates = (xirr(&own), xirr(&base), mkt.as_deref().and_then(xirr));
-                if let Some(v) = r10_value {
-                    let flows = [buys_in.clone(), vec![(today, v * k)]].concat();
-                    r10_annual = xirr(&flows);
-                    pooled10.entry(account_id.clone()).or_default().extend(&flows);
-                    total10.extend(&flows);
-                }
-                let pool = pooled.entry(account_id.clone()).or_default();
-                for p in [&mut *pool, &mut total] {
-                    p.0.extend(&own);
-                    p.1.extend(&base);
-                    if let Some(f) = &mkt { p.2.extend(f) }
-                }
-            }
+        let lots: Vec<Flow> = measured.iter().flat_map(|m| &m.lots).map(|&(d, x)| Flow { epoch_day: day(d), amount: x }).collect();
+        let dividend_payments: Vec<Flow> = match &measured {
+            Some(m) => paid.get(&key).into_iter().flatten().filter(|(d, _)| *d >= m.since)
+                .map(|&(d, a)| Flow { epoch_day: day(d), amount: -a }).collect(),
+            None => Vec::new(),
+        };
+        let held = match (measured.as_ref(), cost) {
+            (Some(m), Some(c)) => Some(Held {
+                lots: lots.clone(), dividends: dividend_payments.clone(), cost: c, lots_cost: m.cost,
+                value, baseline_value: m.value, market_value: in_market, r10_value,
+            }),
+            _ => None,
+        };
+        let rates = held.as_ref().map(|h| returns::rates(std::slice::from_ref(h), day(today))).unwrap_or_default();
+        if let Some(h) = held {
+            pooled.entry(account_id.clone()).or_default().push(h.clone());
+            total.push(h);
         }
+        let flows = |f: Vec<Flow>| f.into_iter().map(|f| pb::Flow { epoch_day: f.epoch_day, amount: f.amount }).collect();
         accounts.last_mut().unwrap().1.positions.push(pb::Position {
             ticker: r.get(6), name: r.get(7), kind: kind as i32, quantity, price: r.get(10), value,
             cost, cost_source: source as i32,
@@ -608,20 +595,21 @@ async fn holdings(State(app): State<Arc<App>>, who: Option<Extension<crate::acce
             baseline_value: measured.as_ref().map(|m| m.value),
             dividends,
             market_value: in_market,
-            annual_return: rates.0,
-            baseline_annual: rates.1,
-            market_annual: rates.2,
+            annual_return: rates.own,
+            baseline_annual: rates.baseline,
+            market_annual: rates.market,
             r10_value,
-            r10_annual,
+            r10_annual: rates.r10,
+            lots: flows(lots),
+            dividend_payments: flows(dividend_payments),
         });
     }
-    // Each account's rates, and the portfolio's, from their pooled flows.
+    // Each account's rates, and the portfolio's, from their pooled positions.
     for (id, account) in accounts.iter_mut() {
-        if let Some((own, base, mkt)) = pooled.get(id.as_str()) {
-            (account.annual_return, account.baseline_annual, account.market_annual) = (xirr(own), xirr(base), xirr(mkt));
-        }
-        account.r10_annual = pooled10.get(id.as_str()).and_then(|f| xirr(f));
+        let r = pooled.get(id.as_str()).map(|p| returns::rates(p, day(today))).unwrap_or_default();
+        (account.annual_return, account.baseline_annual, account.market_annual, account.r10_annual) = (r.own, r.baseline, r.market, r.r10);
     }
+    let all = returns::rates(&total, day(today));
     let synced_unix = synced(db).await?.unwrap_or(0);
     let last_day = |i: &[(NaiveDate, f64)]| i.last().map(|(d, _)| (*d - epoch).num_days() as i32).unwrap_or(0);
     Ok(codec.encode(&pb::HoldingsResponse {
@@ -631,10 +619,10 @@ async fn holdings(State(app): State<Arc<App>>, who: Option<Extension<crate::acce
         baseline_epoch_day: last_day(&index),
         market: MARKET.into(),
         market_epoch_day: last_day(&market),
-        annual_return: xirr(&total.0),
-        baseline_annual: xirr(&total.1),
-        market_annual: xirr(&total.2),
-        r10_annual: xirr(&total10),
+        annual_return: all.own,
+        baseline_annual: all.baseline,
+        market_annual: all.market,
+        r10_annual: all.r10,
     }))
 }
 
@@ -794,7 +782,7 @@ mod tests {
         // No yield near the day: none.
         assert_eq!(locked_in(&[(d(2023, 1, 2), 100.0)], &ten, d(2025, 1, 1)), None);
         // Its XIRR is the yield itself.
-        let r = xirr(&[(d(2024, 1, 2), -100.0), (d(2025, 1, 1), locked_in(&[(d(2024, 1, 2), 100.0)], &ten, d(2025, 1, 1)).unwrap())]).unwrap();
+        let r = returns::xirr(&[(d(2024, 1, 2), -100.0), (d(2025, 1, 1), locked_in(&[(d(2024, 1, 2), 100.0)], &ten, d(2025, 1, 1)).unwrap())]).unwrap();
         assert!((r - 0.04).abs() < 1e-9);
     }
 
