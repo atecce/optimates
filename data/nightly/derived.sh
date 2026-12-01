@@ -59,7 +59,13 @@ else
 fi
 
 echo "=== valuation" >> $log
-./target/release/load-valuation >> $log 2>&1 || failed=1
+# And the last month-end's fitted models, published beside the breakpoints
+# for the apps to value the companies they keep (valuation::Published).
+if ./target/release/load-valuation load/published/models.json >> $log 2>&1; then
+  gh release upload breakpoints load/published/models.json -R atecce/optimates --clobber >> $log 2>&1 || failed=1
+else
+  failed=1
+fi
 
 echo "=== characteristics" >> $log
 # The characteristics' breakpoints at every month-end, published where the

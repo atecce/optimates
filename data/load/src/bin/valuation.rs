@@ -3,7 +3,12 @@
 //! that date, written to Postgres (model_value), with each model's scores
 //! (model_score), and the comparison printed.
 //!
-//!     load-valuation
+//!     load-valuation [PUBLISHED]
+//!
+//! With PUBLISHED (a path), the last month-end's fit is also written there
+//! as JSON (valuation::Published: every model fitted on that day's whole
+//! cross-section), for the apps to value the companies they keep
+//! (derived.sh uploads it beside the breakpoints).
 //!
 //! The panel at a month-end, point in time: each listing's market cap,
 //! price-to-book (so book value), trailing earnings and return on equity,
@@ -127,6 +132,12 @@ fn main() -> Result<(), Box<dyn Error>> {
             l.map(|l| format!("{:.2}×", l.typical)).unwrap_or_default(), l.map(|l| format!("{:.2}", l.r2)).unwrap_or_default());
     }
     tx.commit()?;
+    if let (Some(path), Some(companies)) = (std::env::args().nth(1), panels.get(&last)) {
+        let published = valuation::publish(&models, companies, &last.to_string());
+        if let Some(dir) = std::path::Path::new(&path).parent() { std::fs::create_dir_all(dir)? }
+        std::fs::write(&path, serde_json::to_vec(&published)?)?;
+        eprintln!("published {} models fitted on {} companies at {} to {}", published.models.len(), companies.len(), last, path);
+    }
     Ok(())
 }
 
