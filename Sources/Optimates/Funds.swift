@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 // Funds: a fund's portfolio from its latest N-PORT report (the API's Fund;
-// store-funds in atecce/equities), broken down and listed holding by
+// load-funds, data/load), broken down and listed holding by
 // holding. A stock whose ticker matches a listing opens that company.
 
 /// N-PORT's asset categories, in words.

@@ -2,7 +2,7 @@ import SwiftUI
 
 // Semiconductors from FRED: US production, capacity use, prices and new
 // orders. The companies by business model (who owns a factory, and what it
-// costs them) are semis/README.md in atecce/equities; the notes above the
+// costs them) are industries/semis/README.md in atecce/lib's equities; the notes above the
 // charts sum it up.
 
 struct SemisView: View {

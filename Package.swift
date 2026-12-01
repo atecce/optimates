@@ -1,5 +1,5 @@
 // swift-tools-version:5.9
-// Optimates, the equities dashboards as an app, reading the equities API (atecce/equities)
+// Optimates, the equities dashboards as an app, reading the equities API (src/, this repository)
 // (equities/api, at api.atec.pub behind Cloudflare Access) over Connect
 // (a protobuf message POSTed, Sources/Optimates/Series.swift):
 // Proto/equities/v1/equities.proto, compiled to Sources/Optimates/Generated
