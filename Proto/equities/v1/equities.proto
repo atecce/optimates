@@ -34,6 +34,23 @@ service Equities {
   // VALUATION.md) and naive baselines predict, and the typical error at
   // each year-end.
   rpc Valuation(ValuationRequest) returns (ValuationResponse);
+  // The owner's own keys to the sources (Tiingo, EDINET), for their devices
+  // to keep in the Keychain and read the sources themselves. Read from the
+  // owner's Keybase on the server. Only for the owner, as Holdings. A
+  // stand-in, until the app is a Keybase device itself.
+  rpc Credentials(CredentialsRequest) returns (CredentialsResponse);
+}
+
+message CredentialsRequest {}
+
+message CredentialsResponse {
+  repeated Credential credentials = 1;
+}
+
+message Credential {
+  // "tiingo", "edinet": the folder in Keybase (etc/<service>/key).
+  string service = 1;
+  string key = 2;
 }
 
 message TickersRequest {}

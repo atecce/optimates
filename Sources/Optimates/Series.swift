@@ -96,6 +96,10 @@ struct Method<Input: SwiftProtobuf.Message, Output: SwiftProtobuf.Message> {
     static var fund: Method<Equities_V1_FundRequest, Equities_V1_FundResponse> {
         .init(path: "equities.v1.Equities/Fund")
     }
+    /// Never through ReplyCache: keys belong in the Keychain, not on disk.
+    static var credentials: Method<Equities_V1_CredentialsRequest, Equities_V1_CredentialsResponse> {
+        .init(path: "equities.v1.Equities/Credentials")
+    }
 }
 
 /// The equities API (lib's `equities/api`), at api.atec.pub behind

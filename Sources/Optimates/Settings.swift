@@ -100,8 +100,24 @@ enum Keychain {
     }
 }
 
-/// The user's own Tiingo key, for prices read on the device: in the
-/// Keychain (synced; how it gets there is to come), else TIINGO_API_KEY.
+/// The owner's keys to the sources, from atec.pub (its Credentials call:
+/// read from the owner's Keybase there, served only to them), kept in this
+/// device's Keychain as "<service>Key"; asked for at most once a day. A
+/// stand-in until the app is a Keybase device itself.
+enum Credentials {
+    private static let fetchedKey = "credentialsFetched"
+
+    static func refresh() async {
+        let last = UserDefaults.standard.double(forKey: fetchedKey)
+        guard Date().timeIntervalSince1970 - last > 86_400 else { return }
+        guard let reply = try? await API.current().call(.credentials, Equities_V1_CredentialsRequest()) else { return }
+        for c in reply.credentials where !c.key.isEmpty { Keychain.set("\(c.service)Key", c.key) }
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: fetchedKey)
+    }
+}
+
+/// The owner's Tiingo key, for prices read on the device: from the Keychain
+/// (Credentials), else TIINGO_API_KEY.
 enum TiingoKey {
     static var value: String? {
         let key = Keychain.get("tiingoKey") ?? ProcessInfo.processInfo.environment["TIINGO_API_KEY"] ?? ""
