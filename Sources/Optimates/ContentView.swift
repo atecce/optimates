@@ -193,7 +193,7 @@ struct Dashboard: View {
     @AppStorage("period") private var period = FlowPeriod.quarter
     @AppStorage("range") private var range = DateRange.all
     /// The valuation model the market value chart shows, by name, and the
-    /// models the API has (store-valuation in atecce/equities; MODELS.md).
+    /// models the API has (load-valuation in data/load; MODELS.md in atecce/lib's equities).
     @AppStorage("valuationModelName") private var chosenModel = "fitted"
     @State private var models: [Equities_V1_ValuationModel] = []
     /// The latest month-end's breakpoints of the characteristics across the
@@ -258,7 +258,7 @@ struct Dashboard: View {
             ("goodwill", pit(.goodwill)),
             ("intangibles", pit(.intangibleAssetsNet)),
         ]),
-        // The valuation model (atecce/equities VALUATION.md 2), each day from
+        // The valuation model (VALUATION.md 2 in atecce/lib's equities), each day from
         // what was known that day: Ohlson's price-to-book at the estimated r
         // and ω, against the market's.
         PanelSpec(title: "price-to-book: the market's and the model's", lines: [
@@ -691,7 +691,7 @@ func utcDay(_ date: Date) -> String {
 }
 
 /// The valuation model's estimates for the company today, read-only
-/// (atecce/equities VALUATION.md 2): r and ω as the server estimated them
+/// (VALUATION.md 2 in atecce/lib's equities): r and ω as the server estimated them
 /// from what was known, and the price-to-book they give against the
 /// market's. The models are equities::valuation (Rust), the code the server
 /// runs. Tested, the model predicts no returns beyond the Fama-French factors

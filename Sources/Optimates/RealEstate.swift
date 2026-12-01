@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 
 // Real estate and the mortgage market, from FRED (fred/realestate.txt in
-// atecce/equities): what a house costs, what it costs to borrow for one, what
+// atecce/lib's equities): what a house costs, what it costs to borrow for one, what
 // it would rent for, how much is built and sold, and how the debt is doing.
 // The arithmetic is equities::measures (Rust), as in Macro.swift.
 
@@ -113,8 +113,8 @@ func percentOf(_ a: [Point], _ b: [Point], scale: Double = 1) -> [Point] {
     Equities.percentOf(a: a.observations, b: b.observations, scale: scale).points
 }
 
-// Housing as an asset priced against the 30-year rate (atecce/equities
-// backtest/examples/housing.rs, which does the same yearly since 1994).
+// Housing as an asset priced against the 30-year rate (data/load's
+// examples/housing.rs, which does the same yearly since 1994).
 
 /// Gross rent over price when both are known: the American Community
 /// Survey's 2023 medians, $1,406 a month over $303,400. After it, the yield

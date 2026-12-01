@@ -4,7 +4,7 @@ import SwiftUI
 // Money: the medium of exchange itself, before its price (π and r). FRED's
 // monetary series, and since 1870 the Jordà–Schularick–Taylor
 // macrohistory data (JST_*, loaded beside FRED's by store-housing in
-// atecce/equities). The history and the arguments are MONEY.md there.
+// atecce/lib's equities). The history and the arguments are MONEY.md there.
 
 /// `a / b` at `a`'s dates, `b` read as of each: the money multiplier,
 /// broad money over narrow.
@@ -100,7 +100,7 @@ struct MoneyView: View {
     }
 }
 
-/// The history behind the charts, short; MONEY.md in atecce/equities has it
+/// The history behind the charts, short; MONEY.md in atecce/lib's equities has it
 /// in full.
 struct MoneyNotes: View {
     @State private var open = false

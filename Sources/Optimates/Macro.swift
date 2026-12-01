@@ -4,7 +4,7 @@ import SwiftUI
 
 // What the macro panels compute from FRED's series: inflation over a year,
 // the output gap, the Taylor rule. The API serves the series as published;
-// the arithmetic is equities::measures (Rust, atecce/equities), the code the
+// the arithmetic is equities::measures (Rust, atecce/lib), the code the
 // server runs, through the Equities package; the tests here pin it.
 
 /// Percent change over twelve months, for an index (CPI, PCE): each point

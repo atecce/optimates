@@ -2,9 +2,9 @@ import Charts
 import Foundation
 import SwiftUI
 
-// Housing beside stocks (atecce/equities backtest examples metros.rs and
+// Housing beside stocks (data/load's examples metros.rs and
 // everything.rs): Zillow's 50 largest metros against the 30-year rate, and
-// the Jordà-Schularick-Taylor returns since 1870, both from store-housing's
+// the Jordà-Schularick-Taylor returns since 1870, both from load-housing's
 // series, which the API's Macro serves beside FRED's.
 
 /// The JST countries (ISO codes); those without housing returns are left

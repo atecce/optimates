@@ -2,7 +2,7 @@ import SwiftUI
 
 // The auto market from FRED: units sold, prices, loans, production and
 // inventories. The car makers' own lenders, taken out of their statements,
-// are auto/FINANCE.md in atecce/equities; the notes above the charts sum it up.
+// are industries/auto/FINANCE.md in atecce/lib's equities; the notes above the charts sum it up.
 
 struct AutoView: View {
     /// The sidebar's tag for this screen.
