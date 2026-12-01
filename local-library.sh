@@ -14,7 +14,7 @@ ROOT=$(git -C $LIB rev-parse --show-toplevel)
 out=$ROOT/target/local
 cd $LIB/apple
 rm -rf Equities $out/Equities && mkdir -p $out
-CARGO_TARGET_DIR=$ROOT/target cargo swift package -p macos@14 -n Equities -y -r --swift-tools-version 5.9 > $out/build.log 2>&1 \
+MACOSX_DEPLOYMENT_TARGET=14.0 CARGO_TARGET_DIR=$ROOT/target cargo swift package -p macos@14 -n Equities -y -r --swift-tools-version 5.9 > $out/build.log 2>&1 \
   || { tail -20 $out/build.log >&2; exit 1 }
 mv Equities $out/
 echo $out/Equities
