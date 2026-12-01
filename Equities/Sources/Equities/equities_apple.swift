@@ -441,6 +441,22 @@ fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
+    typealias FfiType = UInt64
+    typealias SwiftType = UInt64
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt64 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterBool : FfiConverter {
     typealias FfiType = Int8
     typealias SwiftType = Bool
@@ -546,6 +562,28 @@ public protocol LocalStoreProtocol: AnyObject, Sendable {
      * Returns the days added. Blocks: call it off the main thread.
      */
     func syncPrices(http: Http, key: String, ticker: String) throws  -> UInt32
+    
+    /**
+     * Keep the store under `budget` bytes: drop what the rule says, lowest
+     * rank first. Returns the names of the companies dropped.
+     */
+    func evict(budget: UInt64) throws  -> [String]
+    
+    /**
+     * `ticker`'s pin, under `budget` bytes on disk.
+     */
+    func pin(ticker: String, budget: UInt64) throws  -> Pin
+    
+    /**
+     * Mark `ticker`'s company: true to keep it whatever its rank, false to
+     * drop it first, None to leave it to the rank.
+     */
+    func setMark(ticker: String, mark: Bool?) throws 
+    
+    /**
+     * A visit to `ticker`'s company: its screen opened, now.
+     */
+    func visit(ticker: String) throws 
     
 }
 /**
@@ -692,6 +730,56 @@ open func syncPrices(http: Http, key: String, ticker: String)throws  -> UInt32  
         FfiConverterString.lower(ticker),$0
     )
 })
+}
+    
+    /**
+     * Keep the store under `budget` bytes: drop what the rule says, lowest
+     * rank first. Returns the names of the companies dropped.
+     */
+open func evict(budget: UInt64)throws  -> [String]  {
+    return try  FfiConverterSequenceString.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_evict(
+            self.uniffiCloneHandle(),
+        FfiConverterUInt64.lower(budget),$0
+    )
+})
+}
+    
+    /**
+     * `ticker`'s pin, under `budget` bytes on disk.
+     */
+open func pin(ticker: String, budget: UInt64)throws  -> Pin  {
+    return try  FfiConverterTypePin_lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_pin(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(ticker),
+        FfiConverterUInt64.lower(budget),$0
+    )
+})
+}
+    
+    /**
+     * Mark `ticker`'s company: true to keep it whatever its rank, false to
+     * drop it first, None to leave it to the rank.
+     */
+open func setMark(ticker: String, mark: Bool?)throws   {try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_set_mark(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(ticker),
+        FfiConverterOptionBool.lower(mark),$0
+    )
+}
+}
+    
+    /**
+     * A visit to `ticker`'s company: its screen opened, now.
+     */
+open func visit(ticker: String)throws   {try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_visit(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(ticker),$0
+    )
+}
 }
     
 
@@ -935,6 +1023,64 @@ public func FfiConverterTypeSyncProgress_lower(_ value: SyncProgress) -> UInt64 
 
 
 /**
+ * A company's pin: whether the cache keeps it (highlighted), and the
+ * user's mark, if any (true: kept whatever its rank; false: dropped first).
+ */
+public struct Pin: Equatable, Hashable {
+    public var kept: Bool
+    public var mark: Bool?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(kept: Bool, mark: Bool?) {
+        self.kept = kept
+        self.mark = mark
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Pin: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePin: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Pin {
+        return
+            try Pin(
+                kept: FfiConverterBool.read(from: &buf), 
+                mark: FfiConverterOptionBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Pin, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.kept, into: &buf)
+        FfiConverterOptionBool.write(value.mark, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePin_lift(_ buf: RustBuffer) throws -> Pin {
+    return try FfiConverterTypePin.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePin_lower(_ value: Pin) -> RustBuffer {
+    return FfiConverterTypePin.lower(value)
+}
+
+
+/**
  * What a sync did.
  */
 public struct SyncSummary: Equatable, Hashable {
@@ -1105,6 +1251,30 @@ public func FfiConverterTypeLocalError_lower(_ value: LocalError) -> RustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionBool: FfiConverterRustBuffer {
+    typealias SwiftType = Bool?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterBool.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterBool.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
     typealias SwiftType = [String]
 
@@ -1176,6 +1346,16 @@ fileprivate struct FfiConverterSequenceTypeLocalSeries: FfiConverterRustBuffer {
         return seq
     }
 }
+/**
+ * The budget when the app sets none (exported, so the app and the store
+ * agree).
+ */
+public func defaultCacheBudget() -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
+    uniffi_equities_apple_fn_func_default_cache_budget($0
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -1192,6 +1372,9 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
+    if (uniffi_equities_apple_checksum_func_default_cache_budget() != 35887) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_equities_apple_checksum_method_localstore_has() != 63720) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -1205,6 +1388,18 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_method_localstore_sync_prices() != 48048) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_evict() != 58409) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_pin() != 5276) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_set_mark() != 52213) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_visit() != 56245) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_method_syncprogress_line() != 30203) {
