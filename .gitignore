@@ -12,3 +12,6 @@ xcuserdata/
 # (release-library.sh, local-library.sh): rebuilt each time.
 /apple/generated/
 /apple/Equities/
+
+# The API server's log (pub.atec.equities-api.plist).
+/api.log
