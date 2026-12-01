@@ -183,6 +183,8 @@ struct Dashboard: View {
     /// the API hasn't answered since; why not, if it failed.
     @State private var keptFrom: Date?
     @State private var notUpdated: String?
+    /// Counts the loads from the device's store, so its pin reads again.
+    @State private var localLoads = 0
     /// Pulled down to refresh: the load runs again.
     @State private var reloads = 0
     @State private var error: String?
@@ -420,7 +422,11 @@ struct Dashboard: View {
                     ForEach(currencies, id: \.self) { Text($0) }
                 }
             }
-            PinButton(key: "dashboard/\(ticker.uppercased())", pins: $pins)
+            if directOnly {
+                LocalPinButton(ticker: ticker, loads: localLoads)
+            } else {
+                PinButton(key: "dashboard/\(ticker.uppercased())", pins: $pins)
+            }
         }
         .refreshable { reloads += 1 }
         .task { if breakpoints == nil { breakpoints = await PublishedBreakpoints.latest() } }
@@ -441,6 +447,8 @@ struct Dashboard: View {
                 let (local, note) = try await companyDirect(ticker, sources: allSources, periods: periods) { notUpdated = $0 }
                 show(local)
                 (keptFrom, notUpdated) = (nil, note)
+                await LocalCompanies.visited(ticker)
+                localLoads += 1
             }
             if directOnly {
                 do { try await direct() } catch { self.error = describe(error) }
