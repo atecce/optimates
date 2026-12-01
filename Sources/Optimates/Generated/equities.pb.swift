@@ -1153,11 +1153,42 @@ struct Equities_V1_Position: @unchecked Sendable {
   /// Clears the value of `r10Annual`. Subsequent reads from it will return its default value.
   mutating func clearR10Annual() {_uniqueStorage()._r10Annual = nil}
 
+  /// What the rates are solved from, so an app can solve them itself, for
+  /// any pooling (lib's equities::returns::rates): the buys behind the
+  /// shares held (dollars paid, positive), and the dividends since the
+  /// oldest (cash in, positive). Set with the baseline. The annual fields
+  /// above are the server's solutions, kept for the apps that don't yet.
+  var lots: [Equities_V1_Flow] {
+    get {_storage._lots}
+    set {_uniqueStorage()._lots = newValue}
+  }
+
+  var dividendPayments: [Equities_V1_Flow] {
+    get {_storage._dividendPayments}
+    set {_uniqueStorage()._dividendPayments = newValue}
+  }
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
 
   fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+/// Dollars on a day.
+struct Equities_V1_Flow: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Days since 1970-01-01.
+  var epochDay: Int32 = 0
+
+  var amount: Double = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
 }
 
 struct Equities_V1_MacroRequest: Sendable {
@@ -1924,7 +1955,7 @@ extension Equities_V1_Account: SwiftProtobuf.Message, SwiftProtobuf._MessageImpl
 
 extension Equities_V1_Position: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".Position"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{1}name\0\u{1}kind\0\u{1}quantity\0\u{1}price\0\u{1}value\0\u{1}cost\0\u{3}cost_source\0\u{3}price_epoch_day\0\u{3}baseline_cost\0\u{3}baseline_value\0\u{1}dividends\0\u{3}market_value\0\u{3}annual_return\0\u{3}baseline_annual\0\u{3}market_annual\0\u{3}r10_value\0\u{3}r10_annual\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{1}name\0\u{1}kind\0\u{1}quantity\0\u{1}price\0\u{1}value\0\u{1}cost\0\u{3}cost_source\0\u{3}price_epoch_day\0\u{3}baseline_cost\0\u{3}baseline_value\0\u{1}dividends\0\u{3}market_value\0\u{3}annual_return\0\u{3}baseline_annual\0\u{3}market_annual\0\u{3}r10_value\0\u{3}r10_annual\0\u{1}lots\0\u{3}dividend_payments\0")
 
   fileprivate class _StorageClass {
     var _ticker: String = String()
@@ -1945,6 +1976,8 @@ extension Equities_V1_Position: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     var _marketAnnual: Double? = nil
     var _r10Value: Double? = nil
     var _r10Annual: Double? = nil
+    var _lots: [Equities_V1_Flow] = []
+    var _dividendPayments: [Equities_V1_Flow] = []
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -1973,6 +2006,8 @@ extension Equities_V1_Position: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
       _marketAnnual = source._marketAnnual
       _r10Value = source._r10Value
       _r10Annual = source._r10Annual
+      _lots = source._lots
+      _dividendPayments = source._dividendPayments
     }
   }
 
@@ -2009,6 +2044,8 @@ extension Equities_V1_Position: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
         case 16: try { try decoder.decodeSingularDoubleField(value: &_storage._marketAnnual) }()
         case 17: try { try decoder.decodeSingularDoubleField(value: &_storage._r10Value) }()
         case 18: try { try decoder.decodeSingularDoubleField(value: &_storage._r10Annual) }()
+        case 19: try { try decoder.decodeRepeatedMessageField(value: &_storage._lots) }()
+        case 20: try { try decoder.decodeRepeatedMessageField(value: &_storage._dividendPayments) }()
         default: break
         }
       }
@@ -2075,6 +2112,12 @@ extension Equities_V1_Position: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
       try { if let v = _storage._r10Annual {
         try visitor.visitSingularDoubleField(value: v, fieldNumber: 18)
       } }()
+      if !_storage._lots.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._lots, fieldNumber: 19)
+      }
+      if !_storage._dividendPayments.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._dividendPayments, fieldNumber: 20)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2102,10 +2145,47 @@ extension Equities_V1_Position: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
         if _storage._marketAnnual != rhs_storage._marketAnnual {return false}
         if _storage._r10Value != rhs_storage._r10Value {return false}
         if _storage._r10Annual != rhs_storage._r10Annual {return false}
+        if _storage._lots != rhs_storage._lots {return false}
+        if _storage._dividendPayments != rhs_storage._dividendPayments {return false}
         return true
       }
       if !storagesAreEqual {return false}
     }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_Flow: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".Flow"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}epoch_day\0\u{1}amount\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt32Field(value: &self.epochDay) }()
+      case 2: try { try decoder.decodeSingularDoubleField(value: &self.amount) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.epochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.epochDay, fieldNumber: 1)
+    }
+    if self.amount.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.amount, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_Flow, rhs: Equities_V1_Flow) -> Bool {
+    if lhs.epochDay != rhs.epochDay {return false}
+    if lhs.amount != rhs.amount {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
