@@ -5,13 +5,10 @@ import SwiftUI
 // Reading the sources directly, when api.atec.pub can't be reached: the
 // sources' logic is Rust (atecce/lib's equities::sources, through uniffi),
 // and the app lends it the network, URLSession, through equities' `Http`.
-// Settings' "Read the sources on this device" (or OPTIMATES_DIRECT=1, on
-// the Mac) skips the API altogether.
+// OPTIMATES_DIRECT=1 skips the API altogether (to try this path on the Mac).
 
 /// Whether to skip the API and read the sources directly.
-var directOnly: Bool {
-    ProcessInfo.processInfo.environment["OPTIMATES_DIRECT"] != nil || UserDefaults.standard.bool(forKey: "readSourcesOnDevice")
-}
+let directOnly = ProcessInfo.processInfo.environment["OPTIMATES_DIRECT"] != nil
 
 /// equities' `Http`, by URLSession: a blocking GET, as the Rust calls it,
 /// which is never on the main thread (`direct` detaches).
@@ -138,11 +135,23 @@ extension LocalCompanies {
     /// The store's budget on disk.
     static var budget: UInt64 { defaultCacheBudget() }
 
-    /// A visit to the company's screen, and the store kept under budget
-    /// afterwards. Off the main thread.
-    static func visited(_ ticker: String) async {
+    /// Whether the device keeps the company.
+    static func has(_ ticker: String) async -> Bool {
+        guard let store else { return false }
+        return await Task.detached { (try? store.has(ticker: ticker)) ?? false }.value
+    }
+
+    /// After a visit to the company's screen, however it was shown: the
+    /// company kept on the device, brought up to date from EDGAR (only the
+    /// filings it hasn't), and its prices with a Tiingo key; the visit
+    /// counted; and the store kept under budget. Off the main thread; a
+    /// company EDGAR doesn't have (a Taipei or Tokyo listing) isn't kept yet.
+    static func keep(_ ticker: String) async {
         guard let store else { return }
+        let key = TiingoKey.value
         await Task.detached {
+            _ = try? store.syncEdgar(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: ProgressLines { _ in })
+            if let key { _ = try? store.syncPrices(http: URLSessionHttp(), key: key, ticker: ticker) }
             try? store.visit(ticker: ticker)
             _ = try? store.evict(budget: budget)
         }.value

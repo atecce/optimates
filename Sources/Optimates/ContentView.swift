@@ -199,8 +199,6 @@ struct Dashboard: View {
     /// The latest month-end's breakpoints of the characteristics across the
     /// listings (PublishedBreakpoints), to place this company among them.
     @State private var breakpoints: Equities.Breakpoints?
-    /// The pinned replies (Pins): this company's is "dashboard/<TICKER>".
-    @AppStorage(Pins.defaultsKey) private var pins = Pins.initial
     /// The custom range, as seconds since 1970 (what AppStorage keeps).
     @AppStorage("rangeFrom") private var rangeFrom = Date().addingTimeInterval(-10 * 365.25 * 86_400).timeIntervalSince1970
     @AppStorage("rangeTo") private var rangeTo = Date().timeIntervalSince1970
@@ -422,33 +420,41 @@ struct Dashboard: View {
                     ForEach(currencies, id: \.self) { Text($0) }
                 }
             }
-            if directOnly {
-                LocalPinButton(ticker: ticker, loads: localLoads)
-            } else {
-                PinButton(key: "dashboard/\(ticker.uppercased())", pins: $pins)
-            }
+            LocalPinButton(ticker: ticker, loads: localLoads)
         }
         .refreshable { reloads += 1 }
         .task { if breakpoints == nil { breakpoints = await PublishedBreakpoints.latest() } }
         .task(id: reloads) {
-            // What the device kept from last time, at once; then the API's.
+            // The device first (LRU.md: the data's read layers): the API's
+            // last reply, kept, or else the company as the device's store
+            // keeps it; then the API's; then the sources themselves. Every
+            // way, the company is kept on the device afterwards, brought up
+            // to date from EDGAR, and the visit counted (its pin).
             let key = "dashboard/\(ticker.uppercased())"
+            let periods: [Equities_V1_Period] = [.pointInTime, .quarter, .year]
+            defer {
+                Task {
+                    await LocalCompanies.keep(ticker)
+                    localLoads += 1
+                }
+            }
             if data == nil, let (kept, fetched) = ReplyCache.shared.get(Equities_V1_DashboardResponse.self, key) {
                 show(companyData(kept))
                 models = kept.valuationModels
                 keptFrom = fetched
+            } else if data == nil, await LocalCompanies.has(ticker),
+                      let (local, note) = try? await companyDirect(ticker, sources: allSources, periods: periods, progress: { _ in }) {
+                show(local)
+                notUpdated = note
             }
-            let periods: [Equities_V1_Period] = [.pointInTime, .quarter, .year]
             // The local store and EDGAR itself (Direct.swift): with
             // OPTIMATES_DIRECT, or when the API can't be reached and nothing
-            // was kept.
+            // was shown.
             let direct = {
                 notUpdated = "reading from EDGAR…"
                 let (local, note) = try await companyDirect(ticker, sources: allSources, periods: periods) { notUpdated = $0 }
                 show(local)
                 (keptFrom, notUpdated) = (nil, note)
-                await LocalCompanies.visited(ticker)
-                localLoads += 1
             }
             if directOnly {
                 do { try await direct() } catch { self.error = describe(error) }
