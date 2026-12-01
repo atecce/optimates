@@ -1307,6 +1307,100 @@ public func FfiConverterTypeHttpReply_lower(_ value: HttpReply) -> RustBuffer {
 
 
 /**
+ * A day's market values, as the API's Dashboard serves them (its market
+ * fields): at seconds since 1970 (UTC midnight), in a currency.
+ */
+public struct LocalMarket: Equatable, Hashable {
+    public var time: Double
+    public var currency: String
+    public var close: Double
+    public var marketCap: Double
+    public var priceToBook: Double?
+    public var returnOnEquity: Double?
+    public var earningsYield: Double?
+    public var costOfEquity: Double?
+    public var persistence: Double?
+    public var fairPriceToBook: Double?
+    public var modelPremium: Double?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(time: Double, currency: String, close: Double, marketCap: Double, priceToBook: Double?, returnOnEquity: Double?, earningsYield: Double?, costOfEquity: Double?, persistence: Double?, fairPriceToBook: Double?, modelPremium: Double?) {
+        self.time = time
+        self.currency = currency
+        self.close = close
+        self.marketCap = marketCap
+        self.priceToBook = priceToBook
+        self.returnOnEquity = returnOnEquity
+        self.earningsYield = earningsYield
+        self.costOfEquity = costOfEquity
+        self.persistence = persistence
+        self.fairPriceToBook = fairPriceToBook
+        self.modelPremium = modelPremium
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension LocalMarket: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeLocalMarket: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> LocalMarket {
+        return
+            try LocalMarket(
+                time: FfiConverterDouble.read(from: &buf), 
+                currency: FfiConverterString.read(from: &buf), 
+                close: FfiConverterDouble.read(from: &buf), 
+                marketCap: FfiConverterDouble.read(from: &buf), 
+                priceToBook: FfiConverterOptionDouble.read(from: &buf), 
+                returnOnEquity: FfiConverterOptionDouble.read(from: &buf), 
+                earningsYield: FfiConverterOptionDouble.read(from: &buf), 
+                costOfEquity: FfiConverterOptionDouble.read(from: &buf), 
+                persistence: FfiConverterOptionDouble.read(from: &buf), 
+                fairPriceToBook: FfiConverterOptionDouble.read(from: &buf), 
+                modelPremium: FfiConverterOptionDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: LocalMarket, into buf: inout [UInt8]) {
+        FfiConverterDouble.write(value.time, into: &buf)
+        FfiConverterString.write(value.currency, into: &buf)
+        FfiConverterDouble.write(value.close, into: &buf)
+        FfiConverterDouble.write(value.marketCap, into: &buf)
+        FfiConverterOptionDouble.write(value.priceToBook, into: &buf)
+        FfiConverterOptionDouble.write(value.returnOnEquity, into: &buf)
+        FfiConverterOptionDouble.write(value.earningsYield, into: &buf)
+        FfiConverterOptionDouble.write(value.costOfEquity, into: &buf)
+        FfiConverterOptionDouble.write(value.persistence, into: &buf)
+        FfiConverterOptionDouble.write(value.fairPriceToBook, into: &buf)
+        FfiConverterOptionDouble.write(value.modelPremium, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLocalMarket_lift(_ buf: RustBuffer) throws -> LocalMarket {
+    return try FfiConverterTypeLocalMarket.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLocalMarket_lower(_ value: LocalMarket) -> RustBuffer {
+    return FfiConverterTypeLocalMarket.lower(value)
+}
+
+
+/**
  * An item over a period, in a currency: its values in date order, each at
  * its period's end (seconds since 1970, UTC midnight).
  */
