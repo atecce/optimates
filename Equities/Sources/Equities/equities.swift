@@ -457,6 +457,22 @@ fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterInt32: FfiConverterPrimitive {
+    typealias FfiType = Int32
+    typealias SwiftType = Int32
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Int32 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: Int32, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterDouble: FfiConverterPrimitive {
     typealias FfiType = Double
     typealias SwiftType = Double
@@ -971,6 +987,63 @@ public func FfiConverterTypeDistribution_lower(_ value: Distribution) -> RustBuf
 
 
 /**
+ * Dollars on a day: days since 1970-01-01, as the protos count them.
+ */
+public struct Flow: Equatable, Hashable {
+    public var epochDay: Int32
+    public var amount: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(epochDay: Int32, amount: Double) {
+        self.epochDay = epochDay
+        self.amount = amount
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Flow: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFlow: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Flow {
+        return
+            try Flow(
+                epochDay: FfiConverterInt32.read(from: &buf), 
+                amount: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Flow, into buf: inout [UInt8]) {
+        FfiConverterInt32.write(value.epochDay, into: &buf)
+        FfiConverterDouble.write(value.amount, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFlow_lift(_ buf: RustBuffer) throws -> Flow {
+    return try FfiConverterTypeFlow.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFlow_lower(_ value: Flow) -> RustBuffer {
+    return FfiConverterTypeFlow.lower(value)
+}
+
+
+/**
  * A series as fetched: its points (seconds since 1970, UTC midnight of each
  * observation's date; those without a value left out), or why not.
  */
@@ -1086,6 +1159,93 @@ public func FfiConverterTypeHeader_lift(_ buf: RustBuffer) throws -> Header {
 #endif
 public func FfiConverterTypeHeader_lower(_ value: Header) -> RustBuffer {
     return FfiConverterTypeHeader.lower(value)
+}
+
+
+/**
+ * A position as its rates are solved from: the buys behind the shares
+ * still held (`lots`, dollars paid, positive) and the dividends received
+ * since the oldest (`dividends`, cash in, positive); what the brokerage
+ * says the position cost (`cost`, which holds every dollar it took, so the
+ * lots are scaled to it) and what the lots add up to (`lots_cost`); what
+ * it's worth now (`value`); and what the lots' dollars would be worth in
+ * the baseline, the market, and at the 10-year yield of each buy day (r10).
+ */
+public struct Held: Equatable, Hashable {
+    public var lots: [Flow]
+    public var dividends: [Flow]
+    public var cost: Double
+    public var lotsCost: Double
+    public var value: Double
+    public var baselineValue: Double
+    public var marketValue: Double?
+    public var r10Value: Double?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(lots: [Flow], dividends: [Flow], cost: Double, lotsCost: Double, value: Double, baselineValue: Double, marketValue: Double?, r10Value: Double?) {
+        self.lots = lots
+        self.dividends = dividends
+        self.cost = cost
+        self.lotsCost = lotsCost
+        self.value = value
+        self.baselineValue = baselineValue
+        self.marketValue = marketValue
+        self.r10Value = r10Value
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Held: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHeld: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Held {
+        return
+            try Held(
+                lots: FfiConverterSequenceTypeFlow.read(from: &buf), 
+                dividends: FfiConverterSequenceTypeFlow.read(from: &buf), 
+                cost: FfiConverterDouble.read(from: &buf), 
+                lotsCost: FfiConverterDouble.read(from: &buf), 
+                value: FfiConverterDouble.read(from: &buf), 
+                baselineValue: FfiConverterDouble.read(from: &buf), 
+                marketValue: FfiConverterOptionDouble.read(from: &buf), 
+                r10Value: FfiConverterOptionDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Held, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeFlow.write(value.lots, into: &buf)
+        FfiConverterSequenceTypeFlow.write(value.dividends, into: &buf)
+        FfiConverterDouble.write(value.cost, into: &buf)
+        FfiConverterDouble.write(value.lotsCost, into: &buf)
+        FfiConverterDouble.write(value.value, into: &buf)
+        FfiConverterDouble.write(value.baselineValue, into: &buf)
+        FfiConverterOptionDouble.write(value.marketValue, into: &buf)
+        FfiConverterOptionDouble.write(value.r10Value, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHeld_lift(_ buf: RustBuffer) throws -> Held {
+    return try FfiConverterTypeHeld.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHeld_lower(_ value: Held) -> RustBuffer {
+    return FfiConverterTypeHeld.lower(value)
 }
 
 
@@ -1475,6 +1635,73 @@ public func FfiConverterTypePlacement_lift(_ buf: RustBuffer) throws -> Placemen
 #endif
 public func FfiConverterTypePlacement_lower(_ value: Placement) -> RustBuffer {
     return FfiConverterTypePlacement.lower(value)
+}
+
+
+/**
+ * Annual rates (XIRR): yours, dividends in, and the same dollars on the
+ * same days in the baseline, the market, and at r10. None where not
+ * solvable.
+ */
+public struct Rates: Equatable, Hashable {
+    public var own: Double?
+    public var baseline: Double?
+    public var market: Double?
+    public var r10: Double?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(own: Double?, baseline: Double?, market: Double?, r10: Double?) {
+        self.own = own
+        self.baseline = baseline
+        self.market = market
+        self.r10 = r10
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Rates: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRates: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Rates {
+        return
+            try Rates(
+                own: FfiConverterOptionDouble.read(from: &buf), 
+                baseline: FfiConverterOptionDouble.read(from: &buf), 
+                market: FfiConverterOptionDouble.read(from: &buf), 
+                r10: FfiConverterOptionDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Rates, into buf: inout [UInt8]) {
+        FfiConverterOptionDouble.write(value.own, into: &buf)
+        FfiConverterOptionDouble.write(value.baseline, into: &buf)
+        FfiConverterOptionDouble.write(value.market, into: &buf)
+        FfiConverterOptionDouble.write(value.r10, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRates_lift(_ buf: RustBuffer) throws -> Rates {
+    return try FfiConverterTypeRates.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRates_lower(_ value: Rates) -> RustBuffer {
+    return FfiConverterTypeRates.lower(value)
 }
 
 
@@ -2831,6 +3058,31 @@ fileprivate struct FfiConverterSequenceTypeBreakpoints: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeFlow: FfiConverterRustBuffer {
+    typealias SwiftType = [Flow]
+
+    public static func write(_ value: [Flow], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFlow.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Flow] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Flow]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFlow.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeFredSeries: FfiConverterRustBuffer {
     typealias SwiftType = [FredSeries]
 
@@ -2873,6 +3125,31 @@ fileprivate struct FfiConverterSequenceTypeHeader: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeHeader.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeHeld: FfiConverterRustBuffer {
+    typealias SwiftType = [Held]
+
+    public static func write(_ value: [Held], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeHeld.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Held] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Held]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeHeld.read(from: &buf))
         }
         return seq
     }
@@ -3251,6 +3528,23 @@ public func premiumPerYear(rate: Double, base: Double) -> String  {
 })
 }
 /**
+ * The rates of positions pooled: one position's, an account's, the whole
+ * portfolio's. Positions whose oldest held buy is under a year old on
+ * `today` (days since 1970) are left out, as are those without lots. Each
+ * side's flows are the buys (scaled to the brokerage's cost), money in,
+ * and the end worth (scaled likewise; yours as the brokerage values it),
+ * money out; your side adds the dividends.
+ * Exported to the apps (uniffi): the same code the server runs.
+ */
+public func rates(positions: [Held], today: Int32) -> Rates  {
+    return try!  FfiConverterTypeRates_lift(try! rustCall() {
+    uniffi_equities_fn_func_rates(
+        FfiConverterSequenceTypeHeld.lower(positions),
+        FfiConverterInt32.lower(today),$0
+    )
+})
+}
+/**
  * Each of `ids` from FRED, through `http`, one after another. A series
  * that fails (no such series, the network) carries its error; the rest
  * still come.
@@ -3376,6 +3670,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_premium_per_year() != 65505) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_rates() != 31283) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_fred_series() != 49654) {
