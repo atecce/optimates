@@ -100,8 +100,8 @@ enum Keychain {
     }
 }
 
-/// The user's own Tiingo key, for prices read on the device: in iCloud
-/// Keychain (set once, on any of the user's devices), else TIINGO_API_KEY.
+/// The user's own Tiingo key, for prices read on the device: in the
+/// Keychain (synced; how it gets there is to come), else TIINGO_API_KEY.
 enum TiingoKey {
     static var value: String? {
         let key = Keychain.get("tiingoKey") ?? ProcessInfo.processInfo.environment["TIINGO_API_KEY"] ?? ""
@@ -116,9 +116,6 @@ struct SettingsView: View {
     @State private var signingIn = false
     /// The flag Panel reads: vectorized charts (iOS 18), off by default.
     @AppStorage("vectorizedCharts") private var vectorizedCharts = false
-    /// Read the sources on this device even when the API can be reached.
-    @AppStorage("readSourcesOnDevice") private var readSourcesOnDevice = false
-    @State private var tiingoKey = Keychain.get("tiingoKey") ?? ""
     /// Called after saving, to load again.
     let onSave: () -> Void
 
@@ -166,18 +163,6 @@ struct SettingsView: View {
                     Text("Empty address: \(ServerSettings.cloudflareURL). The service token, instead of signing in: equities-app, in ~/.cloudflared/equities-app.env on the Mac.")
                 }
                 Section {
-                    Toggle("Read the sources on this device", isOn: $readSourcesOnDevice)
-                    SecureField("Tiingo API key", text: $tiingoKey)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                } header: {
-                    Text("On this device")
-                } footer: {
-                    Text("Companies from EDGAR, prices from Tiingo with your own key (tiingo.com, Account → API), kept on this device, instead of from the server. The key is kept in iCloud Keychain, for your other devices too.")
-                }
-                Section {
                     // Takes effect at once, without Save: the flag is the
                     // phone's, not the server's.
                     Toggle("Vectorized charts (iOS 18)", isOn: $vectorizedCharts)
@@ -195,7 +180,6 @@ struct SettingsView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         settings.save()
-                        Keychain.set("tiingoKey", tiingoKey.trimmingCharacters(in: .whitespacesAndNewlines), synced: true)
                         onSave()
                         dismiss()
                     }
