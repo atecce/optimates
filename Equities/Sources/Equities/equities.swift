@@ -473,6 +473,38 @@ fileprivate struct FfiConverterInt32: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
+    typealias FfiType = UInt64
+    typealias SwiftType = UInt64
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt64 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterInt64: FfiConverterPrimitive {
+    typealias FfiType = Int64
+    typealias SwiftType = Int64
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Int64 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: Int64, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterDouble: FfiConverterPrimitive {
     typealias FfiType = Double
     typealias SwiftType = Double
@@ -483,6 +515,30 @@ fileprivate struct FfiConverterDouble: FfiConverterPrimitive {
 
     public static func write(_ value: Double, into buf: inout [UInt8]) {
         writeDouble(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterBool : FfiConverter {
+    typealias FfiType = Int8
+    typealias SwiftType = Bool
+
+    public static func lift(_ value: Int8) throws -> Bool {
+        return value != 0
+    }
+
+    public static func lower(_ value: Bool) -> Int8 {
+        return value ? 1 : 0
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Bool {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: Bool, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
     }
 }
 
@@ -823,6 +879,93 @@ public func FfiConverterTypeBreakpoints_lower(_ value: Breakpoints) -> RustBuffe
 
 
 /**
+ * An issuer kept on the device, as the rule sees it.
+ */
+public struct Cached: Equatable, Hashable {
+    public var issuerId: Int32
+    /**
+     * The last visit and the one before it (seconds since 1970), if any.
+     */
+    public var lastVisit: Int64?
+    public var visitBefore: Int64?
+    /**
+     * What it takes on disk.
+     */
+    public var bytes: UInt64
+    /**
+     * The user's mark: true, kept whatever its rank; false, dropped first.
+     */
+    public var mark: Bool?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(issuerId: Int32, 
+        /**
+         * The last visit and the one before it (seconds since 1970), if any.
+         */lastVisit: Int64?, visitBefore: Int64?, 
+        /**
+         * What it takes on disk.
+         */bytes: UInt64, 
+        /**
+         * The user's mark: true, kept whatever its rank; false, dropped first.
+         */mark: Bool?) {
+        self.issuerId = issuerId
+        self.lastVisit = lastVisit
+        self.visitBefore = visitBefore
+        self.bytes = bytes
+        self.mark = mark
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Cached: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCached: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Cached {
+        return
+            try Cached(
+                issuerId: FfiConverterInt32.read(from: &buf), 
+                lastVisit: FfiConverterOptionInt64.read(from: &buf), 
+                visitBefore: FfiConverterOptionInt64.read(from: &buf), 
+                bytes: FfiConverterUInt64.read(from: &buf), 
+                mark: FfiConverterOptionBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Cached, into buf: inout [UInt8]) {
+        FfiConverterInt32.write(value.issuerId, into: &buf)
+        FfiConverterOptionInt64.write(value.lastVisit, into: &buf)
+        FfiConverterOptionInt64.write(value.visitBefore, into: &buf)
+        FfiConverterUInt64.write(value.bytes, into: &buf)
+        FfiConverterOptionBool.write(value.mark, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCached_lift(_ buf: RustBuffer) throws -> Cached {
+    return try FfiConverterTypeCached.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCached_lower(_ value: Cached) -> RustBuffer {
+    return FfiConverterTypeCached.lower(value)
+}
+
+
+/**
  * A company's characteristics at a date; None where its reports don't
  * give one (no book value yet, or book value negative for a ratio).
  */
@@ -913,6 +1056,64 @@ public func FfiConverterTypeCharacteristics_lift(_ buf: RustBuffer) throws -> Ch
 #endif
 public func FfiConverterTypeCharacteristics_lower(_ value: Characteristics) -> RustBuffer {
     return FfiConverterTypeCharacteristics.lower(value)
+}
+
+
+/**
+ * What the rule says: whom to drop (first to go first), and whom the
+ * cache keeps (their pins highlighted).
+ */
+public struct Decision: Equatable, Hashable {
+    public var drop: [Int32]
+    public var kept: [Int32]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(drop: [Int32], kept: [Int32]) {
+        self.drop = drop
+        self.kept = kept
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Decision: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDecision: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Decision {
+        return
+            try Decision(
+                drop: FfiConverterSequenceInt32.read(from: &buf), 
+                kept: FfiConverterSequenceInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Decision, into buf: inout [UInt8]) {
+        FfiConverterSequenceInt32.write(value.drop, into: &buf)
+        FfiConverterSequenceInt32.write(value.kept, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDecision_lift(_ buf: RustBuffer) throws -> Decision {
+    return try FfiConverterTypeDecision.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDecision_lower(_ value: Decision) -> RustBuffer {
+    return FfiConverterTypeDecision.lower(value)
 }
 
 
@@ -3005,6 +3206,30 @@ public func FfiConverterTypePeriodError_lower(_ value: PeriodError) -> RustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionInt64: FfiConverterRustBuffer {
+    typealias SwiftType = Int64?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterInt64.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterInt64.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionDouble: FfiConverterRustBuffer {
     typealias SwiftType = Double?
 
@@ -3021,6 +3246,30 @@ fileprivate struct FfiConverterOptionDouble: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterDouble.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionBool: FfiConverterRustBuffer {
+    typealias SwiftType = Bool?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterBool.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterBool.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -3071,6 +3320,31 @@ fileprivate struct FfiConverterOptionTypeDistribution: FfiConverterRustBuffer {
         case 1: return try FfiConverterTypeDistribution.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceInt32: FfiConverterRustBuffer {
+    typealias SwiftType = [Int32]
+
+    public static func write(_ value: [Int32], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterInt32.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Int32] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Int32]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterInt32.read(from: &buf))
+        }
+        return seq
     }
 }
 
@@ -3144,6 +3418,31 @@ fileprivate struct FfiConverterSequenceTypeBreakpoints: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeBreakpoints.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeCached: FfiConverterRustBuffer {
+    typealias SwiftType = [Cached]
+
+    public static func write(_ value: [Cached], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeCached.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Cached] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Cached]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeCached.read(from: &buf))
         }
         return seq
     }
@@ -3459,6 +3758,19 @@ public func readBreakpoints(file: String) -> [Breakpoints]  {
 })
 }
 /**
+ * Under the budget (bytes), nothing goes; over it, issuers are dropped
+ * lowest rank first until it's under again. Kept: what's left with two
+ * visits or more, or marked to keep, and not marked for deletion.
+ */
+public func decide(issuers: [Cached], budget: UInt64) -> Decision  {
+    return try!  FfiConverterTypeDecision_lift(try! rustCall() {
+    uniffi_equities_fn_func_decide(
+        FfiConverterSequenceTypeCached.lower(issuers),
+        FfiConverterUInt64.lower(budget),$0
+    )
+})
+}
+/**
  * `a - b` at `a`'s times, `b` as of each: unemployment against its natural
  * rate, the 30-year mortgage over the 10-year Treasury.
  */
@@ -3725,6 +4037,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_read_breakpoints() != 6708) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_decide() != 42685) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_difference() != 64788) {

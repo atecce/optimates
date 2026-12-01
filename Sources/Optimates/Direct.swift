@@ -1,5 +1,6 @@
 import Foundation
 import Equities
+import SwiftUI
 
 // Reading the sources directly, when api.atec.pub can't be reached: the
 // sources' logic is Rust (atecce/lib's equities::sources, through uniffi),
@@ -129,4 +130,59 @@ func fredDirect(_ ids: [String]) async -> [String: [Point]] {
     return Dictionary(fetched.filter { $0.error == nil }.map { s in
         (s.id, s.points.map { Point(time: Date(timeIntervalSince1970: $0.time), value: $0.value) })
     }, uniquingKeysWith: { a, _ in a })
+}
+
+// The device's cache (LRU.md in atecce/lib's equities): which companies it
+// keeps, by lib's rule, the same on every device.
+extension LocalCompanies {
+    /// The store's budget on disk.
+    static var budget: UInt64 { defaultCacheBudget() }
+
+    /// A visit to the company's screen, and the store kept under budget
+    /// afterwards. Off the main thread.
+    static func visited(_ ticker: String) async {
+        guard let store else { return }
+        await Task.detached {
+            try? store.visit(ticker: ticker)
+            _ = try? store.evict(budget: budget)
+        }.value
+    }
+
+    /// The company's pin, if it's kept here.
+    static func pin(_ ticker: String) async -> Pin? {
+        guard let store else { return nil }
+        return await Task.detached { try? store.pin(ticker: ticker, budget: budget) }.value
+    }
+
+    static func setMark(_ ticker: String, _ mark: Bool?) async {
+        guard let store else { return }
+        await Task.detached { try? store.setMark(ticker: ticker, mark: mark) }.value
+    }
+}
+
+/// A company's pin in the device's cache: filled and yellow when the cache
+/// keeps it (two visits or more, within the budget; or marked to keep),
+/// plain otherwise. Tapping a filled pin marks the company to go first;
+/// tapping a plain one marks it to keep.
+struct LocalPinButton: View {
+    let ticker: String
+    /// Changes when the screen loads from the store, so the pin reads again.
+    let loads: Int
+    @State private var pin: Pin?
+
+    var body: some View {
+        let kept = pin?.kept == true
+        Button {
+            Task {
+                await LocalCompanies.setMark(ticker, !kept)
+                pin = await LocalCompanies.pin(ticker)
+            }
+        } label: {
+            Label(kept ? "Kept on this device: let it go first" : "Keep on this device",
+                  systemImage: kept ? "star.fill" : "star")
+        }
+        .foregroundStyle(kept ? Color.yellow : Color.primary)
+        .disabled(pin == nil)
+        .task(id: "\(ticker) \(loads)") { pin = await LocalCompanies.pin(ticker) }
+    }
 }

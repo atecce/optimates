@@ -17,6 +17,9 @@ use equities::{Issuer, Ticker};
 
 uniffi::setup_scaffolding!();
 
+/// Which companies the device keeps: visits, marks, eviction (LRU.md).
+pub mod cache;
+
 pub use equities;
 
 /// Why the local store couldn't do what was asked.
@@ -71,7 +74,9 @@ impl LocalStore {
     /// Open (or create) the store at `path`.
     #[uniffi::constructor]
     pub fn open(path: String) -> Result<Arc<LocalStore>, LocalError> {
-        Ok(Arc::new(LocalStore { store: Mutex::new(sqlite::Store::open(&path).map_err(store_error)?) }))
+        let store = sqlite::Store::open(&path).map_err(store_error)?;
+        cache::prepare(&store.db).map_err(store_error)?;
+        Ok(Arc::new(LocalStore { store: Mutex::new(store) }))
     }
 
     /// Whether `ticker`'s company is kept here.
