@@ -244,7 +244,7 @@ fn write_company(db: &mut load::Store, edgar: &edgar::Cache, edinet: &edinet::Ca
 /// What the caches know of a listing's issuer.
 fn company(edgar: &edgar::Cache, edinet: &edinet::Cache, t: equities::Ticker) -> Result<load::Company, Box<dyn Error>> {
     if is_mops(t) {
-        let code = mops::code(t.as_str());
+        let code = equities::sources::mops::code(t.as_str());
         // The same issuer on EDGAR, through its US depositary shares.
         let cik = load::SAME_ISSUER_MOPS.iter().find(|(m, _)| *m == code)
             .and_then(|(_, us)| edgar.cik(us).ok()).map(|c| c as i64);

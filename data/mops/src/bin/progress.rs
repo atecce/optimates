@@ -26,7 +26,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .map(|l| l.split('#').next().unwrap_or(""))
         .flat_map(|l| l.split([' ', '\t', ',']).map(str::to_string).collect::<Vec<_>>())
         .filter(|t| t.to_uppercase().ends_with(".TW"))
-        .map(|t| mops::code(&t))
+        .map(|t| equities::sources::mops::code(&t))
         .filter(|c| seen.insert(c.clone()))
         .collect();
     let cache = mops::Cache::new(mops::Cache::default_dir());
@@ -46,9 +46,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 /// The quarters that have ended, 2013 Q1 on.
 fn quarters() -> usize {
     let today = chrono::Local::now().date_naive();
-    (mops::FIRST_YEAR..=today.year())
+    (equities::sources::mops::FIRST_YEAR..=today.year())
         .flat_map(|y| (1..=4).map(move |q| (y, q)))
-        .filter(|&(y, q)| mops::quarter_end(y, q) < today)
+        .filter(|&(y, q)| equities::sources::mops::quarter_end(y, q) < today)
         .count()
 }
 
