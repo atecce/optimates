@@ -148,6 +148,7 @@ extension LocalCompanies {
     /// company EDGAR doesn't have (a Taipei or Tokyo listing) isn't kept yet.
     static func keep(_ ticker: String) async {
         guard let store else { return }
+        await Credentials.refresh()
         let key = TiingoKey.value
         await Task.detached {
             _ = try? store.syncEdgar(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: ProgressLines { _ in })

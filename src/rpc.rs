@@ -35,6 +35,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/equities.v1.Equities/Tickers", post(tickers))
         .route("/equities.v1.Equities/Dashboard", post(dashboard))
         .route("/equities.v1.Equities/Holdings", post(holdings))
+        .route("/equities.v1.Equities/Credentials", post(credentials))
         .route("/equities.v1.Equities/Macro", post(macro_series))
         .route("/equities.v1.Equities/Fund", post(fund))
         .route("/equities.v1.Equities/Valuation", post(valuation))
@@ -430,22 +431,54 @@ pub fn dividends_since(since: NaiveDate, paid: &[(NaiveDate, f64)]) -> f64 {
     paid.iter().filter(|(d, _)| *d >= since).map(|(_, amount)| -amount).sum()
 }
 
+/// The family may read the dashboards; the portfolio and the keys are the
+/// owner's (PORTFOLIO_OWNERS) and the Mac's (its service token).
+fn owner_only(app: &App, who: Option<&crate::access::Identity>, what: &str) -> Result<(), ConnectError> {
+    if app.access.is_none() { return Ok(()) }
+    let allowed = match who {
+        Some(crate::access::Identity::Person(email)) => app.portfolio_owners.contains(&email.to_lowercase()),
+        Some(crate::access::Identity::ServiceToken(_)) => true,
+        None => false,
+    };
+    if allowed { Ok(()) } else { Err(ConnectError::new("permission_denied", &format!("{} is its owner's", what))) }
+}
+
+/// The services whose keys Credentials serves: each a folder in the owner's
+/// Keybase, holding `key`.
+const CREDENTIAL_SERVICES: [&str; 2] = ["tiingo", "edinet"];
+
+async fn credentials(State(app): State<Arc<App>>, who: Option<Extension<crate::access::Identity>>, headers: HeaderMap, body: Bytes)
+    -> Result<Response, ConnectError>
+{
+    let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
+    let _: pb::CredentialsRequest = codec.decode(&body)?;
+    owner_only(&app, who.as_deref(), "a key")?;
+    // KEYBASE_ETC, else the owner's: /keybase/private/atec/etc. Read with
+    // Keybase's client, which needs no mounted filesystem. The keys are
+    // never logged.
+    let etc = std::env::var("KEYBASE_ETC").unwrap_or_else(|_| "/keybase/private/atec/etc".into());
+    let keybase = std::env::var("KEYBASE_BIN").unwrap_or_else(|_| "/usr/local/bin/keybase".into());
+    let mut credentials = Vec::new();
+    for service in CREDENTIAL_SERVICES {
+        let read = tokio::process::Command::new(&keybase).args(["fs", "read", &format!("{}/{}/key", etc, service)]).output().await;
+        match read {
+            Ok(out) if out.status.success() => {
+                let key = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if !key.is_empty() { credentials.push(pb::Credential { service: service.into(), key }) }
+            }
+            Ok(_) => eprintln!("credentials: no {} key in Keybase", service),
+            Err(e) => eprintln!("credentials: keybase: {}", e),
+        }
+    }
+    Ok(codec.encode(&pb::CredentialsResponse { credentials }))
+}
+
 async fn holdings(State(app): State<Arc<App>>, who: Option<Extension<crate::access::Identity>>, headers: HeaderMap, body: Bytes)
     -> Result<Response, ConnectError>
 {
     let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
     let req: pb::HoldingsRequest = codec.decode(&body)?;
-    // The family may read the dashboards; the portfolio is the owner's.
-    if app.access.is_some() {
-        let allowed = match who.as_deref() {
-            Some(crate::access::Identity::Person(email)) => app.portfolio_owners.contains(&email.to_lowercase()),
-            Some(crate::access::Identity::ServiceToken(_)) => true,
-            None => false,
-        };
-        if !allowed {
-            return Err(ConnectError::new("permission_denied", "the portfolio is its owner's"));
-        }
-    }
+    owner_only(&app, who.as_deref(), "the portfolio")?;
     let db = app.client().await?;
     let synced = |db: Arc<tokio_postgres::Client>| async move {
         db.query_one("SELECT extract(epoch FROM max(synced_at))::bigint FROM portfolio_sync", &[]).await
