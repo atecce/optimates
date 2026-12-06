@@ -83,13 +83,13 @@ pub fn edinet(cache: &edinet::Cache, ticker: Ticker) -> Result<Company, Box<dyn 
             period_end: d.period_end,
         };
         match cache.csv_files(d) {
-            // Who filed it: the report's own EDINET code. Its files are read
-            // from the cache when the report is.
+            // Who filed it: the report's own EDINET code. Its files are
+            // opened from the cache when the report is read, and streamed.
             Ok(paths) => match d.edinet_code.as_deref().and_then(equities::Issuer::edinet_code) {
                 Some(issuer) => company.filings.push(Box::new(EdinetReport::new(filed, ticker, issuer, kind, Box::new(move || {
                     paths.iter().map(|p| {
                         let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
-                        Ok((name, std::fs::read(p)?))
+                        Ok((name, Box::new(std::fs::File::open(p)?) as Box<dyn std::io::Read>))
                     }).collect()
                 })))),
                 None => company.failures.push(format!("{} {}: no EDINET code", ticker, d.doc_id)),
@@ -115,9 +115,11 @@ pub fn mops(cache: &mops::Cache, ticker: Ticker) -> Result<Company, Box<dyn Erro
             form: if report.quarter == 4 { "annual".into() } else { format!("Q{}", report.quarter) },
             period_end: Some(report.period_end()),
         };
-        // The page from the cache, read when the report is.
+        // The page from the cache, opened when the report is read.
         let path = report.path;
-        company.filings.push(Box::new(MopsReport::new(filed, ticker, Box::new(move || Ok(std::fs::read(&path)?)))));
+        company.filings.push(Box::new(MopsReport::new(filed, ticker, Box::new(move || {
+            Ok(Box::new(std::fs::File::open(&path)?) as Box<dyn std::io::Read>)
+        }))));
     }
     Ok(company)
 }
