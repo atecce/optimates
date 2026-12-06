@@ -195,7 +195,7 @@ impl LocalStore {
         };
         if prices.is_empty() { return Ok(Vec::new()) }
         let ids = market_series_ids(issuer).into_iter().map(String::from).collect();
-        let fred: Vec<(String, stats::Series)> = fred_series(http, ids).into_iter().filter(|s| s.error.is_none()).map(|s| {
+        let fred: Vec<(String, stats::Series)> = futures::executor::block_on(fred_series(http, ids)).into_iter().filter(|s| s.error.is_none()).map(|s| {
             let points = s.points.iter().filter_map(|p| Some((chrono::DateTime::from_timestamp(p.time as i64, 0)?.date_naive(), p.value)));
             (s.id, stats::Series::new(points))
         }).collect();

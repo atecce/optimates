@@ -605,17 +605,19 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 
 
 /**
- * GET, implemented by the caller: blocking (the apps call into Rust off
- * the main thread), following redirects.
+ * GET, implemented by the caller, following redirects: async, so an app
+ * answers with its own async networking (URLSession's), no thread of its
+ * waiting; a server or a tool may do its blocking I/O inside.
  */
 public protocol Http: AnyObject, Sendable {
     
-    func get(url: String, headers: [Header]) throws  -> HttpReply
+    func get(url: String, headers: [Header]) async throws  -> HttpReply
     
 }
 /**
- * GET, implemented by the caller: blocking (the apps call into Rust off
- * the main thread), following redirects.
+ * GET, implemented by the caller, following redirects: async, so an app
+ * answers with its own async networking (URLSession's), no thread of its
+ * waiting; a server or a tool may do its blocking I/O inside.
  */
 open class HttpImpl: Http, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -670,14 +672,21 @@ open class HttpImpl: Http, @unchecked Sendable {
     
 
     
-open func get(url: String, headers: [Header])throws  -> HttpReply  {
-    return try  FfiConverterTypeHttpReply_lift(try rustCallWithError(FfiConverterTypeHttpError_lift) {
-    uniffi_equities_fn_method_http_get(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(url),
-        FfiConverterSequenceTypeHeader.lower(headers),$0
-    )
-})
+open func get(url: String, headers: [Header])async throws  -> HttpReply  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_equities_fn_method_http_get(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(url),FfiConverterSequenceTypeHeader.lower(headers)
+                )
+            },
+            pollFunc: ffi_equities_rust_future_poll_rust_buffer,
+            completeFunc: ffi_equities_rust_future_complete_rust_buffer,
+            freeFunc: ffi_equities_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeHttpReply_lift,
+            errorHandler: FfiConverterTypeHttpError_lift
+        )
 }
     
 
@@ -713,27 +722,45 @@ fileprivate struct UniffiCallbackInterfaceHttp {
             uniffiHandle: UInt64,
             url: RustBuffer,
             headers: RustBuffer,
-            uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
-            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+            uniffiFutureCallback: @escaping UniffiForeignFutureCompleteRustBuffer,
+            uniffiCallbackData: UInt64,
+            uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
             let makeCall = {
-                () throws -> HttpReply in
+                () async throws -> HttpReply in
                 guard let uniffiObj = try? FfiConverterTypeHttp.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
                 }
-                return try uniffiObj.get(
+                return try await uniffiObj.get(
                      url: try FfiConverterString.lift(url),
                      headers: try FfiConverterSequenceTypeHeader.lift(headers)
                 )
             }
 
-            
-            let writeReturn = { uniffiOutReturn.pointee = FfiConverterTypeHttpReply_lower($0) }
-            uniffiTraitInterfaceCallWithError(
-                callStatus: uniffiCallStatus,
+            let uniffiHandleSuccess = { (returnValue: HttpReply) in
+                uniffiFutureCallback(
+                    uniffiCallbackData,
+                    UniffiForeignFutureResultRustBuffer(
+                        returnValue: FfiConverterTypeHttpReply_lower(returnValue),
+                        callStatus: RustCallStatus()
+                    )
+                )
+            }
+            let uniffiHandleError = { (statusCode, errorBuf) in
+                uniffiFutureCallback(
+                    uniffiCallbackData,
+                    UniffiForeignFutureResultRustBuffer(
+                        returnValue: RustBuffer.empty(),
+                        callStatus: RustCallStatus(code: statusCode, errorBuf: errorBuf)
+                    )
+                )
+            }
+            uniffiTraitInterfaceCallAsyncWithError(
                 makeCall: makeCall,
-                writeReturn: writeReturn,
-                lowerError: FfiConverterTypeHttpError_lower
+                handleSuccess: uniffiHandleSuccess,
+                handleError: uniffiHandleError,
+                lowerError: FfiConverterTypeHttpError_lower,
+                droppedCallback: uniffiOutDroppedCallback
             )
         }
     )]
@@ -4074,6 +4101,144 @@ public func FfiConverterTypeTicker_lower(_ value: Ticker) -> RustBuffer {
     return FfiConverterTypeTicker.lower(value)
 }
 
+private let UNIFFI_RUST_FUTURE_POLL_READY: Int8 = 0
+private let UNIFFI_RUST_FUTURE_POLL_WAKE: Int8 = 1
+
+fileprivate let uniffiContinuationHandleMap = UniffiHandleMap<UnsafeContinuation<Int8, Never>>()
+
+fileprivate func uniffiRustCallAsync<F, T>(
+    rustFutureFunc: () -> UInt64,
+    pollFunc: (UInt64, @escaping UniffiRustFutureContinuationCallback, UInt64) -> (),
+    completeFunc: (UInt64, UnsafeMutablePointer<RustCallStatus>) -> F,
+    freeFunc: (UInt64) -> (),
+    liftFunc: (F) throws -> T,
+    errorHandler: ((RustBuffer) throws -> Swift.Error)?
+) async throws -> T {
+    // Make sure to call the ensure init function since future creation doesn't have a
+    // RustCallStatus param, so doesn't use makeRustCall()
+    uniffiEnsureEquitiesInitialized()
+    let rustFuture = rustFutureFunc()
+    defer {
+        freeFunc(rustFuture)
+    }
+    var pollResult: Int8;
+    repeat {
+        pollResult = await withUnsafeContinuation {
+            pollFunc(
+                rustFuture,
+                { handle, pollResult in
+                    uniffiFutureContinuationCallback(handle: handle, pollResult: pollResult)
+                },
+                uniffiContinuationHandleMap.insert(obj: $0)
+            )
+        }
+    } while pollResult != UNIFFI_RUST_FUTURE_POLL_READY
+
+    return try liftFunc(makeRustCall(
+        { completeFunc(rustFuture, $0) },
+        errorHandler: errorHandler
+    ))
+}
+
+// Callback handlers for an async calls.  These are invoked by Rust when the future is ready.  They
+// lift the return value or error and resume the suspended function.
+fileprivate func uniffiFutureContinuationCallback(handle: UInt64, pollResult: Int8) {
+    if let continuation = try? uniffiContinuationHandleMap.remove(handle: handle) {
+        continuation.resume(returning: pollResult)
+    } else {
+        print("uniffiFutureContinuationCallback invalid handle")
+    }
+}
+private func uniffiTraitInterfaceCallAsync<T>(
+    makeCall: @escaping () async throws -> T,
+    handleSuccess: @escaping (T) -> (),
+    handleError: @escaping (Int8, RustBuffer) -> (),
+    droppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
+) {
+    let task = Task {
+        // Note: it's important we call either `handleSuccess` or `handleError` exactly once.  Each
+        // call consumes an Arc reference, which means there should be no possibility of a double
+        // call.  The following code is structured so that will will never call both `handleSuccess`
+        // and `handleError`, even in the face of weird errors.
+        //
+        // On platforms that need extra machinery to make C-ABI calls, like JNA or ctypes, it's
+        // possible that we fail to make either call.  However, it doesn't seem like this is
+        // possible on Swift since swift can just make the C call directly.
+        var callResult: T
+        do {
+            callResult = try await makeCall()
+        } catch {
+            handleError(CALL_UNEXPECTED_ERROR, FfiConverterString.lower(String(describing: error)))
+            return
+        }
+        handleSuccess(callResult)
+    }
+    let handle = UNIFFI_FOREIGN_FUTURE_HANDLE_MAP.insert(obj: task)
+    droppedCallback.pointee = UniffiForeignFutureDroppedCallbackStruct(
+        handle: handle,
+        free: uniffiForeignFutureDroppedCallback
+    )
+}
+
+private func uniffiTraitInterfaceCallAsyncWithError<T, E>(
+    makeCall: @escaping () async throws -> T,
+    handleSuccess: @escaping (T) -> (),
+    handleError: @escaping (Int8, RustBuffer) -> (),
+    lowerError: @escaping (E) -> RustBuffer,
+    droppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
+) {
+    let task = Task {
+        // See the note in uniffiTraitInterfaceCallAsync for details on `handleSuccess` and
+        // `handleError`.
+        var callResult: T
+        do {
+            callResult = try await makeCall()
+        } catch let error as E {
+            handleError(CALL_ERROR, lowerError(error))
+            return
+        } catch {
+            handleError(CALL_UNEXPECTED_ERROR, FfiConverterString.lower(String(describing: error)))
+            return
+        }
+        handleSuccess(callResult)
+    }
+    let handle = UNIFFI_FOREIGN_FUTURE_HANDLE_MAP.insert(obj: task)
+    droppedCallback.pointee = UniffiForeignFutureDroppedCallbackStruct(
+        handle: handle,
+        free: uniffiForeignFutureDroppedCallback
+    )
+}
+
+// Borrow the callback handle map implementation to store foreign future handles
+// TODO: consolidate the handle-map code (https://github.com/mozilla/uniffi-rs/pull/1823)
+fileprivate let UNIFFI_FOREIGN_FUTURE_HANDLE_MAP = UniffiHandleMap<UniffiForeignFutureTask>()
+
+// Protocol for tasks that handle foreign futures.
+//
+// Defining a protocol allows all tasks to be stored in the same handle map.  This can't be done
+// with the task object itself, since has generic parameters.
+fileprivate protocol UniffiForeignFutureTask {
+    func cancel()
+}
+
+extension Task: UniffiForeignFutureTask {}
+
+private func uniffiForeignFutureDroppedCallback(handle: UInt64) {
+    do {
+        let task = try UNIFFI_FOREIGN_FUTURE_HANDLE_MAP.remove(handle: handle)
+        // Set the cancellation flag on the task.  If it's still running, the code can check the
+        // cancellation flag or call `Task.checkCancellation()`.  If the task has completed, this is
+        // a no-op.
+        task.cancel()
+    } catch {
+        print("uniffiForeignFutureDroppedCallback: handle missing from handlemap")
+    }
+}
+
+// For testing
+public func uniffiForeignFutureHandleCountEquities() -> Int {
+    UNIFFI_FOREIGN_FUTURE_HANDLE_MAP.count
+}
 /**
  * A company's characteristics from the latest points of its series, as an
  * app has them (its market value, book equity, the year's operating income,
@@ -4349,15 +4514,23 @@ public func rates(positions: [Held], today: Int32) -> Rates  {
 /**
  * Each of `ids` from FRED, through `http`, one after another. A series
  * that fails (no such series, the network) carries its error; the rest
- * still come.
+ * still come. Async, for the apps; Rust's own threads wait with
+ * `futures::executor::block_on`.
  */
-public func fredSeries(http: Http, ids: [String]) -> [FredSeries]  {
-    return try!  FfiConverterSequenceTypeFredSeries.lift(try! rustCall() {
-    uniffi_equities_fn_func_fred_series(
-        FfiConverterTypeHttp_lower(http),
-        FfiConverterSequenceString.lower(ids),$0
-    )
-})
+public func fredSeries(http: Http, ids: [String])async  -> [FredSeries]  {
+    return
+        try!  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_equities_fn_func_fred_series(FfiConverterTypeHttp_lower(http),FfiConverterSequenceString.lower(ids)
+                )
+            },
+            pollFunc: ffi_equities_rust_future_poll_rust_buffer,
+            completeFunc: ffi_equities_rust_future_complete_rust_buffer,
+            freeFunc: ffi_equities_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeFredSeries.lift,
+            errorHandler: nil
+            
+        )
 }
 /**
  * The persistence the price implies (VALUATION.md 8): ω = R (m − 1) /
@@ -4483,7 +4656,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_equities_checksum_func_rates() != 31283) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_equities_checksum_func_fred_series() != 49654) {
+    if (uniffi_equities_checksum_func_fred_series() != 50613) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_implied_persistence() != 45458) {
@@ -4495,7 +4668,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_equities_checksum_func_ohlson_price_to_book() != 29937) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_equities_checksum_method_http_get() != 59480) {
+    if (uniffi_equities_checksum_method_http_get() != 37583) {
         return InitializationResult.apiChecksumMismatch
     }
 

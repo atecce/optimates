@@ -23,3 +23,5 @@ crate-type = ["lib", "staticlib"]
 
 [dev-dependencies]
 ureq = "2"
+async-trait = "0.1"
+futures = "0.3"

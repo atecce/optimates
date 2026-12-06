@@ -343,7 +343,7 @@ dependencies = [
 [[package]]
 name = "backtest"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=484348fdf696f724425c6196d6ba4a049001267d#484348fdf696f724425c6196d6ba4a049001267d"
+source = "git+https://github.com/atecce/lib?rev=613e4d27c687c3bb9d075fb2859a5b2c13629651#613e4d27c687c3bb9d075fb2859a5b2c13629651"
 dependencies = [
  "chrono",
  "equities",
@@ -908,11 +908,13 @@ dependencies = [
 [[package]]
 name = "equities"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=484348fdf696f724425c6196d6ba4a049001267d#484348fdf696f724425c6196d6ba4a049001267d"
+source = "git+https://github.com/atecce/lib?rev=613e4d27c687c3bb9d075fb2859a5b2c13629651#613e4d27c687c3bb9d075fb2859a5b2c13629651"
 dependencies = [
+ "async-trait",
  "calamine 0.35.0",
  "chrono",
  "encoding_rs",
+ "futures",
  "regex",
  "scraper",
  "serde",
@@ -927,6 +929,7 @@ dependencies = [
 name = "equities-apple"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "chrono",
  "equities",
  "futures",
@@ -3501,8 +3504,10 @@ dependencies = [
 name = "sqlite"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "chrono",
  "equities",
+ "futures",
  "rusqlite",
  "stats",
  "tiingo",
@@ -3524,7 +3529,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 [[package]]
 name = "stats"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=484348fdf696f724425c6196d6ba4a049001267d#484348fdf696f724425c6196d6ba4a049001267d"
+source = "git+https://github.com/atecce/lib?rev=613e4d27c687c3bb9d075fb2859a5b2c13629651#613e4d27c687c3bb9d075fb2859a5b2c13629651"
 dependencies = [
  "chrono",
 ]
@@ -4273,7 +4278,7 @@ checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
 [[package]]
 name = "valuation"
 version = "0.1.0"
-source = "git+https://github.com/atecce/lib?rev=484348fdf696f724425c6196d6ba4a049001267d#484348fdf696f724425c6196d6ba4a049001267d"
+source = "git+https://github.com/atecce/lib?rev=613e4d27c687c3bb9d075fb2859a5b2c13629651#613e4d27c687c3bb9d075fb2859a5b2c13629651"
 dependencies = [
  "chrono",
  "serde",
