@@ -6,7 +6,12 @@
 //! The lots are the taxable accounts' (an IRA's trades aren't taxed); the wash
 //! sales look at every account's purchases, the IRA's too.
 //!
-//!     cargo run --release -p load --example lots [-- YEAR] > ~/.plaid/reports/lots.txt
+//!     cargo run --release -p load --example lots [-- [YEAR] [--carry-short N] [--carry-long N] [--limit 3000]] > ~/.plaid/reports/lots.txt
+//!
+//! With the losses carried in from last year (the Capital Loss Carryover
+//! Worksheet's short- and long-term lines), it nets the year as Schedule D
+//! does (lib's capital_gains) and says how much more gain could be
+//! realized this year at no tax.
 //!
 //! The figures are the owner's: written to standard output for a private
 //! file, never to the repository. Wash sales, option premiums in stock cost
@@ -21,7 +26,14 @@ use postgres::{Client, NoTls};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let today = chrono::Local::now().date_naive();
-    let year: i32 = std::env::args().nth(1).map(|y| y.parse()).transpose()?.unwrap_or(today.year());
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let value = |flag: &str| -> Result<Option<f64>, Box<dyn Error>> {
+        let Some(i) = args.iter().position(|a| a == flag) else { return Ok(None) };
+        let v = args.get(i + 1).ok_or(format!("{} needs an amount", flag))?;
+        Ok(Some(v.replace(',', "").parse::<f64>().map_err(|_| format!("{} {}: not an amount", flag, v))?))
+    };
+    let (carry_short, carry_long, limit) = (value("--carry-short")?, value("--carry-long")?, value("--limit")?.unwrap_or(3000.0));
+    let year: i32 = args.iter().find(|a| a.len() == 4 && a.parse::<i32>().is_ok()).map(|y| y.parse()).transpose()?.unwrap_or(today.year());
     let mut db = Client::connect(&load::default_url(), NoTls)?;
 
     let (mut trades, mut everywhere) = (Vec::new(), Vec::new());
@@ -69,6 +81,16 @@ fn main() -> Result<(), Box<dyn Error>> {
         total[1] += lt;
     }
     println!("  {:32} short-term {:>14.2}              long-term {:>14.2}\n", "all", total[0], total[1]);
+    if carry_short.is_some() || carry_long.is_some() {
+        let y = equities::capital_gains::Year { short_term: total[0], long_term: total[1],
+            short_carryover: carry_short.unwrap_or(0.0), long_carryover: carry_long.unwrap_or(0.0), limit };
+        let n = equities::capital_gains::net(y);
+        let room = equities::capital_gains::room(y);
+        println!("Netted with the losses carried in (short {:.2}, long {:.2}), as realized so far:", y.short_carryover, y.long_carryover);
+        println!("  taxed: short-term {:.2}, long-term {:.2}; deducted from ordinary income {:.2}", n.short_term_taxed, n.long_term_taxed, n.deduction);
+        println!("  carried to next year: short-term {:.2}, long-term {:.2}", n.short_carryover, n.long_carryover);
+        println!("  more gain realizable this year at no tax: {:.2} keeping the deduction, {:.2} giving it up\n", room.keeping_the_deduction, room.giving_up_the_deduction);
+    }
 
     // Losses this year washed by a purchase within 30 days, in any account.
     let this_year: Vec<_> = b.realized.iter().filter(|r| r.closed.year() == year).cloned().collect();
