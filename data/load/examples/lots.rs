@@ -1,0 +1,143 @@
+//! The owner's tax lots, from the brokerage transactions in Postgres
+//! (Plaid's and Robinhood's reports, portfolio_transaction), through lib's
+//! equities::lots: the year's realized gains, short- and long-term, by
+//! account; the open lots against today's holdings, checked; the gains not
+//! yet realized, short- and long-term, and the lots turning long-term soon.
+//! Taxable accounts only (an IRA's trades aren't taxed).
+//!
+//!     cargo run --release -p load --example lots [-- YEAR] > ~/.plaid/reports/lots.txt
+//!
+//! The figures are the owner's: written to standard output for a private
+//! file, never to the repository. Wash sales, option premiums in stock cost
+//! and spin-offs aren't modelled (equities::lots): the 1099-B is the record.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::error::Error;
+
+use chrono::{Datelike, NaiveDate};
+use equities::lots::{book, long_term, Event, Trade};
+use postgres::{Client, NoTls};
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let today = chrono::Local::now().date_naive();
+    let year: i32 = std::env::args().nth(1).map(|y| y.parse()).transpose()?.unwrap_or(today.year());
+    let mut db = Client::connect(&load::default_url(), NoTls)?;
+
+    let mut trades = Vec::new();
+    let mut splits = BTreeSet::new();
+    let mut names: BTreeMap<String, String> = BTreeMap::new();
+    for r in db.query(
+        "SELECT a.name, t.security_id, coalesce(s.ticker, s.name, t.security_id), coalesce(s.type, ''), t.date, t.type,
+                coalesce(t.quantity, 0), coalesce(t.amount, 0)
+         FROM portfolio_transaction t JOIN portfolio_account a USING (account_id) LEFT JOIN portfolio_security s USING (security_id)
+         WHERE a.subtype IS DISTINCT FROM 'ira' AND t.security_id IS NOT NULL", &[])? {
+        let (account, security, label, kind, date, ty, q, amount): (String, String, String, String, NaiveDate, String, f64, f64) =
+            (r.get(0), r.get(1), r.get(2), r.get(3), r.get(4), r.get(5), r.get(6), r.get(7));
+        names.insert(security.clone(), label.clone());
+        // By ticker: Plaid gives one holding several ids over time.
+        let security = label;
+        let event = match ty.as_str() {
+            "buy" if q > 0.0 => Event::Buy { quantity: q, cost: amount },
+            "sell" if q < 0.0 => Event::Sell { quantity: -q, proceeds: -amount },
+            // Once per account, security and day (the reports repeat some).
+            "split" if q > 0.0 && splits.insert((account.clone(), security.clone(), date)) => Event::Split { ratio: q },
+            // An option expired, assigned or exercised: it closes at nothing,
+            // the stock's side a buy or sale of its own.
+            "transfer" if kind == "derivative" && q != 0.0 => Event::Expire,
+            _ => continue,
+        };
+        trades.push(Trade { account, security, date, event });
+    }
+    let b = book(&trades);
+    let name = |s: &str| names.get(s).cloned().unwrap_or_else(|| s.to_string());
+
+    println!("Tax lots, {} ({} trades, taxable accounts)\n", today, trades.len());
+    println!("Realized in {}, by account:", year);
+    let mut realized: BTreeMap<&str, [f64; 4]> = BTreeMap::new();
+    for r in b.realized.iter().filter(|r| r.closed.year() == year) {
+        let e = realized.entry(&r.account).or_default();
+        if r.long_term { e[1] += r.gain(); e[3] += 1.0 } else { e[0] += r.gain(); e[2] += 1.0 }
+    }
+    let mut total = [0.0; 2];
+    for (account, [st, lt, n_st, n_lt]) in &realized {
+        println!("  {:32} short-term {:>14.2} ({:.0} lots)   long-term {:>14.2} ({:.0} lots)", account, st, n_st, lt, n_lt);
+        total[0] += st;
+        total[1] += lt;
+    }
+    println!("  {:32} short-term {:>14.2}              long-term {:>14.2}\n", "all", total[0], total[1]);
+
+    // Today's holdings, as the broker reports them.
+    let mut held: BTreeMap<(String, String), (f64, f64, Option<f64>)> = BTreeMap::new();
+    for r in db.query(
+        "SELECT a.name, coalesce(s.ticker, s.name, h.security_id), sum(coalesce(h.quantity, 0)), max(coalesce(h.price, 0)), sum(h.cost_basis)
+         FROM portfolio_holding h JOIN portfolio_account a USING (account_id) LEFT JOIN portfolio_security s USING (security_id)
+         WHERE h.as_of = (SELECT max(as_of) FROM portfolio_holding) AND a.subtype IS DISTINCT FROM 'ira'
+         GROUP BY 1, 2", &[])? {
+        held.insert((r.get(0), r.get(1)), (r.get(2), r.get(3), r.get(4)));
+    }
+    let mut open: BTreeMap<(String, String), (f64, f64)> = BTreeMap::new();
+    for l in &b.open {
+        let e = open.entry((l.account.clone(), l.security.clone())).or_default();
+        e.0 += l.quantity;
+        e.1 += l.cost;
+    }
+    println!("Open lots against today's holdings:");
+    let (mut same, mut differ) = (0, Vec::new());
+    let keys: BTreeSet<_> = open.keys().chain(held.keys()).cloned().collect();
+    for k in &keys {
+        let ours = open.get(k).copied().unwrap_or_default();
+        let theirs = held.get(k).copied().unwrap_or_default();
+        if (ours.0 - theirs.0).abs() <= 1e-3 * theirs.0.abs().max(1.0) { same += 1 } else { differ.push((k, ours, theirs)) }
+    }
+    println!("  {} positions agree on quantity, {} don't:", same, differ.len());
+    for ((account, security), ours, theirs) in &differ {
+        println!("    {:28} {:14} lots {:>12.4}, held {:>12.4}", account, name(security), ours.0, theirs.0);
+    }
+    let (mut basis_ours, mut basis_theirs) = (0.0, 0.0);
+    for (k, (q, _, basis)) in &held {
+        if let (Some(basis), Some(ours)) = (basis, open.get(k)) {
+            if (ours.0 - q).abs() <= 1e-3 * q.abs().max(1.0) { basis_ours += ours.1; basis_theirs += basis }
+        }
+    }
+    println!("  cost basis where quantities agree: lots {:.2}, broker {:.2}\n", basis_ours, basis_theirs);
+
+    println!("Not yet realized, at today's prices:");
+    let (mut st, mut lt) = (0.0, 0.0);
+    let mut soon = Vec::new();
+    for l in &b.open {
+        // Only positions whose lots add up to what's held: elsewhere a lot
+        // may have left by transfer, or a merger made it something else.
+        let k = (l.account.clone(), l.security.clone());
+        let Some((q, price, _)) = held.get(&k) else { continue };
+        let ours = open.get(&k).map(|o| o.0).unwrap_or_default();
+        if (ours - q).abs() > 1e-3 * q.abs().max(1.0) { continue }
+        let gain = l.quantity * price - l.cost;
+        if long_term(l.acquired, today) { lt += gain } else {
+            st += gain;
+            let turns = l.acquired.checked_add_months(chrono::Months::new(12)).unwrap().succ_opt().unwrap();
+            if turns <= NaiveDate::from_ymd_opt(year + 1, 1, 31).unwrap() { soon.push((turns, l, gain)) }
+        }
+    }
+    println!("  by the lots, where they add up to what's held: short-term {:.2}, long-term {:.2}", st, lt);
+    // The broker's own: value less its cost basis, every position it gives
+    // a basis for (wash sales and corporate actions applied), by account.
+    for r in db.query(
+        "SELECT a.name, sum(h.quantity * h.price - h.cost_basis), sum(h.quantity * h.price), count(*) FILTER (WHERE h.cost_basis IS NULL)
+         FROM portfolio_holding h JOIN portfolio_account a USING (account_id) LEFT JOIN portfolio_security s USING (security_id)
+         WHERE h.as_of = (SELECT max(as_of) FROM portfolio_holding) AND a.subtype IS DISTINCT FROM 'ira'
+           AND coalesce(s.type, '') <> 'cash'
+         GROUP BY 1 ORDER BY 1", &[])? {
+        let (account, gain, value, without): (String, Option<f64>, Option<f64>, i64) = (r.get(0), r.get(1), r.get(2), r.get(3));
+        println!("  the broker's, {:28} {:>14.2} on a value of {:>14.2} ({} positions without a basis)", account, gain.unwrap_or(0.0), value.unwrap_or(0.0), without);
+    }
+    soon.sort_by_key(|s| s.0);
+    println!("  short-term lots turning long-term by the end of next January:");
+    for (turns, l, gain) in soon {
+        println!("    {} {:28} {:14} {:>10.4} gain {:>12.2}", turns, l.account, name(&l.security), l.quantity, gain);
+    }
+    println!("\n{} sales beyond the lots on record (shares transferred in?):", b.unmatched.len());
+    for u in &b.unmatched {
+        println!("    {} {:28} {:14} {:>10.4}", u.date, u.account, name(&u.security), u.quantity);
+    }
+    Ok(())
+}
