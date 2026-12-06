@@ -7,7 +7,8 @@
 use std::sync::{Arc, Mutex};
 
 use equities::item::Source;
-use equities::local::{latest, market, market_series_ids, reported, series, LocalMarket, LocalSeries};
+use equities::local::{latest, market, market_series_ids, reported, series, LocalSeries};
+use equities::valuation::Market;
 use equities::sources::edgar::sync::sync_issuer;
 use equities::sources::fred::fred_series;
 use equities::sources::tiingo::sync_prices;
@@ -129,7 +130,7 @@ impl LocalStore {
     /// FRED series that takes fetched through `http` (without them, no cost
     /// of equity or model price-to-book). Empty without prices. Blocks:
     /// call it off the main thread.
-    pub fn market(&self, http: Arc<dyn Http>, ticker: String) -> Result<Vec<LocalMarket>, LocalError> {
+    pub fn market(&self, http: Arc<dyn Http>, ticker: String) -> Result<Vec<Market>, LocalError> {
         let ticker = ticker.to_uppercase();
         let (issuer, prices, reports) = {
             let mut store = self.store.lock().unwrap();

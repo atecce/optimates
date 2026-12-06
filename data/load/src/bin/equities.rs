@@ -144,9 +144,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             .map(|(closes, splits)| equities::valuation::market(equity, &closes, &splits, &valued, &ten_year)).unwrap_or_default();
         if let Some(last) = market.last() {
             eprintln!("{}: market cap {:.1}B on {}{}{}{}", equity, last.market_cap / 1e9, last.date,
-                last.price_to_book.map(|pb| format!(", price-to-book {:.2}", pb)).unwrap_or_default(),
-                last.return_on_equity.map(|r| format!(", ROE {:.1}%", r * 100.0)).unwrap_or_default(),
-                last.earnings_yield.map(|e| format!(", earnings yield {:.1}%", e * 100.0)).unwrap_or_default());
+                last.price_to_book().map(|pb| format!(", price-to-book {:.2}", pb)).unwrap_or_default(),
+                last.return_on_equity().map(|r| format!(", ROE {:.1}%", r * 100.0)).unwrap_or_default(),
+                last.earnings_yield().map(|e| format!(", earnings yield {:.1}%", e * 100.0)).unwrap_or_default());
         }
 
         if collect {

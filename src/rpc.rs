@@ -18,7 +18,6 @@ use axum::{Json, Router};
 use chrono::NaiveDate;
 use prost::Message;
 
-use equities::returns::{self, Flow, Held};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
@@ -411,19 +410,6 @@ pub fn split_factor(day: NaiveDate, splits: &[(NaiveDate, f64)]) -> f64 {
     splits.iter().filter(|(d, _)| *d > day).map(|(_, r)| r).product()
 }
 
-/// What dollars bought on each lot's day (day, dollars) would be worth
-/// on `today` compounding at the 10-year yield of that day (`ten`: day,
-/// percent): r10, the rate a ten-year note bought then and held to maturity
-/// would have paid, with no price risk. None without a yield within ten
-/// days before a lot.
-pub fn locked_in(lots: &[(NaiveDate, f64)], ten: &[(NaiveDate, f64)], today: NaiveDate) -> Option<f64> {
-    lots.iter().map(|&(day, dollars)| {
-        let i = ten.partition_point(|(d, _)| *d <= day);
-        let (d, y) = *ten.get(i.checked_sub(1)?)?;
-        ((day - d).num_days() <= 10).then(|| dollars * (1.0 + y / 100.0).powf((today - day).num_days() as f64 / 365.0))
-    }).sum()
-}
-
 /// Dividends a position received from `since` on: cash in, positive (Plaid
 /// writes money in as a negative amount; a short pays dividends out, which
 /// count against it). `paid` is (day, amount as Plaid wrote it).
@@ -533,10 +519,6 @@ async fn holdings(State(app): State<Arc<App>>, who: Option<Extension<crate::acce
         paid.entry((r.get(0), r.get(1))).or_default().push((r.get(2), r.get(3)));
     }
     let index = total_return_index(BASELINE);
-    // The 10-year Treasury yield by day (FRED's DGS10, percent): r10, the
-    // rate a buy could have locked in for ten years on its day.
-    let ten: Vec<(NaiveDate, f64)> = db.query("SELECT date, value FROM fred_observation WHERE series_id = 'DGS10' AND value IS NOT NULL ORDER BY date", &[]).await?
-        .iter().map(|r| (r.get(0), r.get(1))).collect();
     let market = total_return_index(MARKET);
 
     let rows = db.query(
@@ -548,17 +530,12 @@ async fn holdings(State(app): State<Arc<App>>, who: Option<Extension<crate::acce
          ORDER BY a.balance DESC NULLS LAST, a.account_id, abs(coalesce(h.value, 0)) DESC", &[]).await?;
     let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
     let mut accounts: Vec<(String, pb::Account)> = Vec::new();
-    // Positions as their rates are solved from, pooled by account and in all.
-    let mut pooled: std::collections::HashMap<String, Vec<Held>> = Default::default();
-    let mut total: Vec<Held> = Vec::new();
-    let today = chrono::Local::now().date_naive();
     let day = |d: NaiveDate| (d - epoch).num_days() as i32;
     for r in rows {
         let account_id: String = r.get(0);
         if accounts.last().is_none_or(|(id, _)| *id != account_id) {
             accounts.push((account_id.clone(), pb::Account {
                 institution: r.get(1), name: r.get(2), subtype: r.get(3), balance: r.get(4), positions: vec![],
-                annual_return: None, baseline_annual: None, market_annual: None, r10_annual: None,
             }));
         }
         let (security_id, kind_name): (String, String) = (r.get(5), r.get(8));
@@ -595,31 +572,16 @@ async fn holdings(State(app): State<Arc<App>>, who: Option<Extension<crate::acce
         };
         let value: f64 = r.get(11);
 
-        // What its annual rates are solved from (lib's returns::rates, which
-        // the apps run too): the buys behind the shares held, the dividends
-        // since the oldest (cash in, positive: Plaid writes it negative), and
-        // what it and the same dollars elsewhere are worth now. Pooled by
-        // account and in all, for their rates too.
-        let r10_value = measured.as_ref().and_then(|m| locked_in(&m.lots, &ten, today));
-        let lots: Vec<Flow> = measured.iter().flat_map(|m| &m.lots).map(|&(d, x)| Flow { epoch_day: day(d), amount: x }).collect();
-        let dividend_payments: Vec<Flow> = match &measured {
+        // What its rates are computed from, where they're shown (lib's
+        // returns::rates and returns::r10_value): the buys behind the shares
+        // held, and the dividends since the oldest (cash in, positive:
+        // Plaid writes it negative).
+        let lots: Vec<pb::Flow> = measured.iter().flat_map(|m| &m.lots).map(|&(d, x)| pb::Flow { epoch_day: day(d), amount: x }).collect();
+        let dividend_payments: Vec<pb::Flow> = match &measured {
             Some(m) => paid.get(&key).into_iter().flatten().filter(|(d, _)| *d >= m.since)
-                .map(|&(d, a)| Flow { epoch_day: day(d), amount: -a }).collect(),
+                .map(|&(d, a)| pb::Flow { epoch_day: day(d), amount: -a }).collect(),
             None => Vec::new(),
         };
-        let held = match (measured.as_ref(), cost) {
-            (Some(m), Some(c)) => Some(Held {
-                lots: lots.clone(), dividends: dividend_payments.clone(), cost: c, lots_cost: m.cost,
-                value, baseline_value: m.value, market_value: in_market, r10_value,
-            }),
-            _ => None,
-        };
-        let rates = held.as_ref().map(|h| returns::rates(std::slice::from_ref(h), day(today))).unwrap_or_default();
-        if let Some(h) = held {
-            pooled.entry(account_id.clone()).or_default().push(h.clone());
-            total.push(h);
-        }
-        let flows = |f: Vec<Flow>| f.into_iter().map(|f| pb::Flow { epoch_day: f.epoch_day, amount: f.amount }).collect();
         accounts.last_mut().unwrap().1.positions.push(pb::Position {
             ticker: r.get(6), name: r.get(7), kind: kind as i32, quantity, price: r.get(10), value,
             cost, cost_source: source as i32,
@@ -628,21 +590,10 @@ async fn holdings(State(app): State<Arc<App>>, who: Option<Extension<crate::acce
             baseline_value: measured.as_ref().map(|m| m.value),
             dividends,
             market_value: in_market,
-            annual_return: rates.own,
-            baseline_annual: rates.baseline,
-            market_annual: rates.market,
-            r10_value,
-            r10_annual: rates.r10,
-            lots: flows(lots),
-            dividend_payments: flows(dividend_payments),
+            lots,
+            dividend_payments,
         });
     }
-    // Each account's rates, and the portfolio's, from their pooled positions.
-    for (id, account) in accounts.iter_mut() {
-        let r = pooled.get(id.as_str()).map(|p| returns::rates(p, day(today))).unwrap_or_default();
-        (account.annual_return, account.baseline_annual, account.market_annual, account.r10_annual) = (r.own, r.baseline, r.market, r.r10);
-    }
-    let all = returns::rates(&total, day(today));
     let synced_unix = synced(db).await?.unwrap_or(0);
     let last_day = |i: &[(NaiveDate, f64)]| i.last().map(|(d, _)| (*d - epoch).num_days() as i32).unwrap_or(0);
     Ok(codec.encode(&pb::HoldingsResponse {
@@ -652,10 +603,6 @@ async fn holdings(State(app): State<Arc<App>>, who: Option<Extension<crate::acce
         baseline_epoch_day: last_day(&index),
         market: MARKET.into(),
         market_epoch_day: last_day(&market),
-        annual_return: all.own,
-        baseline_annual: all.baseline,
-        market_annual: all.market,
-        r10_annual: all.r10,
     }))
 }
 
@@ -805,19 +752,6 @@ mod tests {
         assert_eq!(split_factor(d(2022, 8, 25), &splits), 1.0);
     }
 
-    #[test]
-    fn r10_compounds_each_lot_at_its_days_yield() {
-        let d = |y, m, day| NaiveDate::from_ymd_opt(y, m, day).unwrap();
-        let ten = [(d(2024, 1, 2), 4.0), (d(2025, 1, 2), 5.0)];
-        // $100 at 4% for a year (365 days), $100 at 5% for none.
-        let v = locked_in(&[(d(2024, 1, 2), 100.0), (d(2025, 1, 2), 100.0)], &ten, d(2025, 1, 1)).unwrap();
-        assert!((v - (104.0 + 100.0 * 1.05f64.powf(-1.0 / 365.0))).abs() < 1e-9);
-        // No yield near the day: none.
-        assert_eq!(locked_in(&[(d(2023, 1, 2), 100.0)], &ten, d(2025, 1, 1)), None);
-        // Its XIRR is the yield itself.
-        let r = returns::xirr(&[(d(2024, 1, 2), -100.0), (d(2025, 1, 1), locked_in(&[(d(2024, 1, 2), 100.0)], &ten, d(2025, 1, 1)).unwrap())]).unwrap();
-        assert!((r - 0.04).abs() < 1e-9);
-    }
 
 
     #[test]

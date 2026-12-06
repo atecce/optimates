@@ -60,6 +60,7 @@ struct PortfolioView: View {
         .navigationTitle("Portfolio")
         .refreshable { await load(refresh: true) }
         .task {
+            TenYear.keep()
             if reply == nil, let (kept, fetched) = ReplyCache.shared.get(Equities_V1_HoldingsResponse.self, "holdings") {
                 reply = kept
                 keptFrom = fetched
@@ -81,6 +82,9 @@ struct PortfolioView: View {
         var request = Equities_V1_HoldingsRequest()
         request.refresh = refresh
         do {
+            // The yields first, so the positions' r10 is computed with them
+            // when the reply is shown.
+            await TenYear.load()
             let fresh = try await ReplyCache.shared.fetch("holdings", .holdings, request)
             reply = fresh
             (keptFrom, notUpdated, error) = (nil, nil, nil)
@@ -122,10 +126,13 @@ func overBaseline(_ positions: [Equities_V1_Position]) -> (gain: Double, baselin
 /// The same, against r10: the same dollars compounding at the 10-year
 /// Treasury yield of each buy day, the long-run hurdle (no price risk).
 func overR10(_ positions: [Equities_V1_Position]) -> (gain: Double, r10: Double)? {
-    let measured = positions.filter { $0.kind == .long && $0.hasCost && $0.hasBaselineCost && $0.hasR10Value && $0.baselineCost > 0 }
+    let measured = positions.compactMap { p -> (Equities_V1_Position, Double)? in
+        guard p.kind == .long, p.hasCost, p.hasBaselineCost, p.baselineCost > 0, let r10 = p.r10Value else { return nil }
+        return (p, r10)
+    }
     guard !measured.isEmpty else { return nil }
-    return (measured.map { $0.value + $0.dividends - $0.cost }.reduce(0, +),
-            measured.map { $0.cost * ($0.r10Value / $0.baselineCost - 1) }.reduce(0, +))
+    return (measured.map { $0.0.value + $0.0.dividends - $0.0.cost }.reduce(0, +),
+            measured.map { $0.0.cost * ($0.1 / $0.0.baselineCost - 1) }.reduce(0, +))
 }
 
 /// "over r₁₀ +$12.00 · +3.3 pts/yr".
@@ -288,47 +295,72 @@ private struct PositionRow: View {
     }
 }
 
-// The annual rates (XIRR), set only when solvable over a year or more:
-// solved here, from the buys and dividends the server sends with each
-// position, by lib's equities::returns::rates (the server's own code), for
-// a position, an account, or the portfolio pooled. A server that sends no
-// flows (older than this) has its own solutions used.
+// The annual rates (XIRR) and r10's value are computed here, never sent:
+// from the buys and dividends the server sends with each position and the
+// 10-year yield, by lib's equities::returns (rates, r10_value), for a
+// position, an account, or the portfolio pooled. Rates are set only when
+// solvable over a year or more.
 
 /// Today as the protos count days: since 1970-01-01, here.
 private var today: Int32 {
     Int32(((Date().timeIntervalSince1970 + Double(TimeZone.current.secondsFromGMT())) / 86_400).rounded(.down))
 }
 
-/// The pooled rates of `positions`, or nil when the server sent no flows.
-private func solved(_ positions: [Equities_V1_Position]) -> Rates? {
-    guard positions.contains(where: { !$0.lots.isEmpty }) else { return nil }
-    return Equities.rates(positions: positions.compactMap(\.held), today: today)
+/// The 10-year Treasury yield by day (FRED's DGS10, percent), for r10:
+/// fetched beside the holdings through the API's Macro, kept like any
+/// reply. Empty until loaded: r10 is then unknown.
+enum TenYear {
+    private static let key = "macro/DGS10"
+    /// Written on the main actor only (keep, load); read by the views.
+    nonisolated(unsafe) private(set) static var flows: [Flow] = []
+
+    /// The kept copy, at once.
+    @MainActor static func keep() {
+        if flows.isEmpty, let (kept, _) = ReplyCache.shared.get(Equities_V1_MacroResponse.self, key) { use(kept) }
+    }
+
+    @MainActor static func load() async {
+        var request = Equities_V1_MacroRequest()
+        request.series = ["DGS10"]
+        if let fresh = try? await ReplyCache.shared.fetch(key, .macro, request) { use(fresh) }
+    }
+
+    @MainActor private static func use(_ reply: Equities_V1_MacroResponse) {
+        guard let s = reply.series.first(where: { $0.id == "DGS10" }) else { return }
+        flows = s.points.map { Flow(epochDay: $0.epochDay, amount: $0.value) }
+    }
+}
+
+/// The pooled rates of `positions`.
+private func solved(_ positions: [Equities_V1_Position]) -> Rates {
+    Equities.rates(positions: positions.compactMap(\.held), today: today)
+}
+
+private func flows(_ f: [Equities_V1_Flow]) -> [Flow] {
+    f.map { Flow(epochDay: $0.epochDay, amount: $0.amount) }
 }
 
 extension Equities_V1_Position {
+    /// What the dollars behind the shares held would be worth at each buy
+    /// day's 10-year yield: nil without the buys, or the yields.
+    var r10Value: Double? {
+        guard !lots.isEmpty, !TenYear.flows.isEmpty else { return nil }
+        return Equities.r10Value(lots: flows(lots), yields: TenYear.flows, today: today)
+    }
+
     /// What its rates are solved from: nil without the buys behind it, or
     /// the brokerage's cost they're scaled to.
     var held: Held? {
         guard !lots.isEmpty, hasCost, hasBaselineCost, hasBaselineValue else { return nil }
-        let flows = { (f: [Equities_V1_Flow]) in f.map { Flow(epochDay: $0.epochDay, amount: $0.amount) } }
         return Held(lots: flows(lots), dividends: flows(dividendPayments), cost: cost, lotsCost: baselineCost,
                     value: value, baselineValue: baselineValue,
-                    marketValue: hasMarketValue ? marketValue : nil, r10Value: hasR10Value ? r10Value : nil)
+                    marketValue: hasMarketValue ? marketValue : nil, r10Value: r10Value)
     }
-    var rates: Rates {
-        solved([self]) ?? Rates(own: hasAnnualReturn ? annualReturn : nil, baseline: hasBaselineAnnual ? baselineAnnual : nil,
-                                market: hasMarketAnnual ? marketAnnual : nil, r10: hasR10Annual ? r10Annual : nil)
-    }
+    var rates: Rates { solved([self]) }
 }
 extension Equities_V1_Account {
-    var rates: Rates {
-        solved(positions) ?? Rates(own: hasAnnualReturn ? annualReturn : nil, baseline: hasBaselineAnnual ? baselineAnnual : nil,
-                                   market: hasMarketAnnual ? marketAnnual : nil, r10: hasR10Annual ? r10Annual : nil)
-    }
+    var rates: Rates { solved(positions) }
 }
 extension Equities_V1_HoldingsResponse {
-    var rates: Rates {
-        solved(accounts.flatMap(\.positions)) ?? Rates(own: hasAnnualReturn ? annualReturn : nil, baseline: hasBaselineAnnual ? baselineAnnual : nil,
-                                                       market: hasMarketAnnual ? marketAnnual : nil, r10: hasR10Annual ? r10Annual : nil)
-    }
+    var rates: Rates { solved(accounts.flatMap(\.positions)) }
 }

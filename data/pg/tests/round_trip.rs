@@ -3,7 +3,7 @@
 //! Without a Postgres server to reach (CI), it says so and passes.
 
 use equities::listing::{choose_sorted, Vintage};
-use equities::store::{FactRow, FilingRow, ListingRow, PriceRow, Store as _};
+use equities::store::{FactRow, FilingRow, ListingRow, Price, Store as _};
 use postgres::{Client, NoTls};
 
 #[test]
@@ -39,7 +39,7 @@ fn store_round_trip() {
         let first: Vec<f64> = choose_sorted(reports.clone(), Vintage::First).map(|r| r.value).collect();
         let latest: Vec<f64> = choose_sorted(reports, Vintage::Latest).map(|r| r.value).collect();
         assert_eq!((first, latest), (vec![112.0, 416.0], vec![112.0, 417.0]));
-        let p = PriceRow { ticker: "AAPL".into(), date: d(2026, 11, 27), close: 278.0, adj_close: Some(278.0), split_factor: 1.0, dividend: 0.0 };
+        let p = Price { ticker: "AAPL".into(), date: d(2026, 11, 27), close: 278.0, adj_close: Some(278.0), split_factor: 1.0, dividend: 0.0 };
         assert_eq!(s.put_prices(&[p.clone()]).unwrap(), 1);
         assert_eq!(s.prices("AAPL").unwrap(), vec![p]);
     });

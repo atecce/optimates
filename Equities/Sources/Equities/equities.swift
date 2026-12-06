@@ -1508,100 +1508,6 @@ public func FfiConverterTypeHttpReply_lower(_ value: HttpReply) -> RustBuffer {
 
 
 /**
- * A day's market values, as the API's Dashboard serves them (its market
- * fields): at seconds since 1970 (UTC midnight), in a currency.
- */
-public struct LocalMarket: Equatable, Hashable {
-    public var time: Double
-    public var currency: String
-    public var close: Double
-    public var marketCap: Double
-    public var priceToBook: Double?
-    public var returnOnEquity: Double?
-    public var earningsYield: Double?
-    public var costOfEquity: Double?
-    public var persistence: Double?
-    public var fairPriceToBook: Double?
-    public var modelPremium: Double?
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(time: Double, currency: String, close: Double, marketCap: Double, priceToBook: Double?, returnOnEquity: Double?, earningsYield: Double?, costOfEquity: Double?, persistence: Double?, fairPriceToBook: Double?, modelPremium: Double?) {
-        self.time = time
-        self.currency = currency
-        self.close = close
-        self.marketCap = marketCap
-        self.priceToBook = priceToBook
-        self.returnOnEquity = returnOnEquity
-        self.earningsYield = earningsYield
-        self.costOfEquity = costOfEquity
-        self.persistence = persistence
-        self.fairPriceToBook = fairPriceToBook
-        self.modelPremium = modelPremium
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension LocalMarket: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeLocalMarket: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> LocalMarket {
-        return
-            try LocalMarket(
-                time: FfiConverterDouble.read(from: &buf), 
-                currency: FfiConverterString.read(from: &buf), 
-                close: FfiConverterDouble.read(from: &buf), 
-                marketCap: FfiConverterDouble.read(from: &buf), 
-                priceToBook: FfiConverterOptionDouble.read(from: &buf), 
-                returnOnEquity: FfiConverterOptionDouble.read(from: &buf), 
-                earningsYield: FfiConverterOptionDouble.read(from: &buf), 
-                costOfEquity: FfiConverterOptionDouble.read(from: &buf), 
-                persistence: FfiConverterOptionDouble.read(from: &buf), 
-                fairPriceToBook: FfiConverterOptionDouble.read(from: &buf), 
-                modelPremium: FfiConverterOptionDouble.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: LocalMarket, into buf: inout [UInt8]) {
-        FfiConverterDouble.write(value.time, into: &buf)
-        FfiConverterString.write(value.currency, into: &buf)
-        FfiConverterDouble.write(value.close, into: &buf)
-        FfiConverterDouble.write(value.marketCap, into: &buf)
-        FfiConverterOptionDouble.write(value.priceToBook, into: &buf)
-        FfiConverterOptionDouble.write(value.returnOnEquity, into: &buf)
-        FfiConverterOptionDouble.write(value.earningsYield, into: &buf)
-        FfiConverterOptionDouble.write(value.costOfEquity, into: &buf)
-        FfiConverterOptionDouble.write(value.persistence, into: &buf)
-        FfiConverterOptionDouble.write(value.fairPriceToBook, into: &buf)
-        FfiConverterOptionDouble.write(value.modelPremium, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeLocalMarket_lift(_ buf: RustBuffer) throws -> LocalMarket {
-    return try FfiConverterTypeLocalMarket.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeLocalMarket_lower(_ value: LocalMarket) -> RustBuffer {
-    return FfiConverterTypeLocalMarket.lower(value)
-}
-
-
-/**
  * An item over a period, in a currency: its values in date order, each at
  * its period's end (seconds since 1970, UTC midnight).
  */
@@ -1682,6 +1588,195 @@ public func FfiConverterTypeLocalSeries_lift(_ buf: RustBuffer) throws -> LocalS
 #endif
 public func FfiConverterTypeLocalSeries_lower(_ value: LocalSeries) -> RustBuffer {
     return FfiConverterTypeLocalSeries.lower(value)
+}
+
+
+/**
+ * One trading day of a listing: what was known that day, as the server
+ * stores it and the apps keep it (one record for both, across the FFI).
+ * The ratios are computed from these, never stored: `price_to_book`,
+ * `return_on_equity`, `earnings_yield`, `fair_price_to_book`,
+ * `model_premium`.
+ */
+public struct Market: Equatable, Hashable {
+    public var ticker: Ticker
+    public var date: NaiveDate
+    public var currency: Currency
+    /**
+     * As traded that day.
+     */
+    public var close: Double
+    public var marketCap: Double
+    /**
+     * Stockholders' equity, the latest known that day, in `currency`.
+     */
+    public var book: Double?
+    /**
+     * Net income over the last four quarters known that day.
+     */
+    public var income: Double?
+    /**
+     * Stockholders' equity averaged over those four quarters (at their end
+     * and a year before; or at their end alone, without the year before).
+     */
+    public var averageBook: Double?
+    /**
+     * The model's inputs (VALUATION.md 2): the cost of equity that day
+     * (the 10-year Treasury yield plus EQUITY_PREMIUM), and the persistence
+     * of the company's excess return as estimated from its annual reports
+     * filed by then.
+     */
+    public var costOfEquity: Double?
+    public var persistence: Double?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ticker: Ticker, date: NaiveDate, currency: Currency, 
+        /**
+         * As traded that day.
+         */close: Double, marketCap: Double, 
+        /**
+         * Stockholders' equity, the latest known that day, in `currency`.
+         */book: Double?, 
+        /**
+         * Net income over the last four quarters known that day.
+         */income: Double?, 
+        /**
+         * Stockholders' equity averaged over those four quarters (at their end
+         * and a year before; or at their end alone, without the year before).
+         */averageBook: Double?, 
+        /**
+         * The model's inputs (VALUATION.md 2): the cost of equity that day
+         * (the 10-year Treasury yield plus EQUITY_PREMIUM), and the persistence
+         * of the company's excess return as estimated from its annual reports
+         * filed by then.
+         */costOfEquity: Double?, persistence: Double?) {
+        self.ticker = ticker
+        self.date = date
+        self.currency = currency
+        self.close = close
+        self.marketCap = marketCap
+        self.book = book
+        self.income = income
+        self.averageBook = averageBook
+        self.costOfEquity = costOfEquity
+        self.persistence = persistence
+    }
+
+    
+    /**
+     * The four quarters' net income over market cap: the inverse of the
+     * price-to-earnings ratio.
+     */
+public func earningsYield() -> Double?  {
+    return try!  FfiConverterOptionDouble.lift(try! rustCall() {
+    uniffi_equities_fn_method_market_earnings_yield(
+            FfiConverterTypeMarket_lower(self),$0
+    )
+})
+}
+    
+    /**
+     * The price-to-book Ohlson's model gives from the return on equity,
+     * the cost of equity and the persistence, where it's positive.
+     */
+public func fairPriceToBook() -> Double?  {
+    return try!  FfiConverterOptionDouble.lift(try! rustCall() {
+    uniffi_equities_fn_method_market_fair_price_to_book(
+            FfiConverterTypeMarket_lower(self),$0
+    )
+})
+}
+    
+    /**
+     * The market's price-to-book over the model's, less 1.
+     */
+public func modelPremium() -> Double?  {
+    return try!  FfiConverterOptionDouble.lift(try! rustCall() {
+    uniffi_equities_fn_method_market_model_premium(
+            FfiConverterTypeMarket_lower(self),$0
+    )
+})
+}
+    
+    /**
+     * Market cap over book value, where book value is positive.
+     */
+public func priceToBook() -> Double?  {
+    return try!  FfiConverterOptionDouble.lift(try! rustCall() {
+    uniffi_equities_fn_method_market_price_to_book(
+            FfiConverterTypeMarket_lower(self),$0
+    )
+})
+}
+    
+    /**
+     * The four quarters' net income over average equity, where that's
+     * positive.
+     */
+public func returnOnEquity() -> Double?  {
+    return try!  FfiConverterOptionDouble.lift(try! rustCall() {
+    uniffi_equities_fn_method_market_return_on_equity(
+            FfiConverterTypeMarket_lower(self),$0
+    )
+})
+}
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Market: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeMarket: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Market {
+        return
+            try Market(
+                ticker: FfiConverterTypeTicker.read(from: &buf), 
+                date: FfiConverterTypeNaiveDate.read(from: &buf), 
+                currency: FfiConverterTypeCurrency.read(from: &buf), 
+                close: FfiConverterDouble.read(from: &buf), 
+                marketCap: FfiConverterDouble.read(from: &buf), 
+                book: FfiConverterOptionDouble.read(from: &buf), 
+                income: FfiConverterOptionDouble.read(from: &buf), 
+                averageBook: FfiConverterOptionDouble.read(from: &buf), 
+                costOfEquity: FfiConverterOptionDouble.read(from: &buf), 
+                persistence: FfiConverterOptionDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Market, into buf: inout [UInt8]) {
+        FfiConverterTypeTicker.write(value.ticker, into: &buf)
+        FfiConverterTypeNaiveDate.write(value.date, into: &buf)
+        FfiConverterTypeCurrency.write(value.currency, into: &buf)
+        FfiConverterDouble.write(value.close, into: &buf)
+        FfiConverterDouble.write(value.marketCap, into: &buf)
+        FfiConverterOptionDouble.write(value.book, into: &buf)
+        FfiConverterOptionDouble.write(value.income, into: &buf)
+        FfiConverterOptionDouble.write(value.averageBook, into: &buf)
+        FfiConverterOptionDouble.write(value.costOfEquity, into: &buf)
+        FfiConverterOptionDouble.write(value.persistence, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMarket_lift(_ buf: RustBuffer) throws -> Market {
+    return try FfiConverterTypeMarket.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMarket_lower(_ value: Market) -> RustBuffer {
+    return FfiConverterTypeMarket.lower(value)
 }
 
 
@@ -1930,6 +2025,100 @@ public func FfiConverterTypePlacement_lift(_ buf: RustBuffer) throws -> Placemen
 #endif
 public func FfiConverterTypePlacement_lower(_ value: Placement) -> RustBuffer {
     return FfiConverterTypePlacement.lower(value)
+}
+
+
+/**
+ * A day's price of a listing, as traded: one record for the source (read
+ * straight from Tiingo's reply, whose names the serde attributes carry),
+ * the stores (pg, sqlite) and the apps (uniffi). Adjusted series, splits
+ * and returns are computed from these.
+ */
+public struct Price: Equatable, Hashable {
+    /**
+     * Not in Tiingo's reply (it's per listing): set by whoever read it.
+     */
+    public var ticker: String
+    /**
+     * Tiingo writes "2021-10-01T00:00:00.000Z".
+     */
+    public var date: NaiveDate
+    public var close: Double
+    public var adjClose: Double?
+    /**
+     * Above 1 on the day a split takes effect: 3.0 for Tesla's 3-for-1.
+     */
+    public var splitFactor: Double
+    public var dividend: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Not in Tiingo's reply (it's per listing): set by whoever read it.
+         */ticker: String, 
+        /**
+         * Tiingo writes "2021-10-01T00:00:00.000Z".
+         */date: NaiveDate, close: Double, adjClose: Double?, 
+        /**
+         * Above 1 on the day a split takes effect: 3.0 for Tesla's 3-for-1.
+         */splitFactor: Double, dividend: Double) {
+        self.ticker = ticker
+        self.date = date
+        self.close = close
+        self.adjClose = adjClose
+        self.splitFactor = splitFactor
+        self.dividend = dividend
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Price: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePrice: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Price {
+        return
+            try Price(
+                ticker: FfiConverterString.read(from: &buf), 
+                date: FfiConverterTypeNaiveDate.read(from: &buf), 
+                close: FfiConverterDouble.read(from: &buf), 
+                adjClose: FfiConverterOptionDouble.read(from: &buf), 
+                splitFactor: FfiConverterDouble.read(from: &buf), 
+                dividend: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Price, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ticker, into: &buf)
+        FfiConverterTypeNaiveDate.write(value.date, into: &buf)
+        FfiConverterDouble.write(value.close, into: &buf)
+        FfiConverterOptionDouble.write(value.adjClose, into: &buf)
+        FfiConverterDouble.write(value.splitFactor, into: &buf)
+        FfiConverterDouble.write(value.dividend, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePrice_lift(_ buf: RustBuffer) throws -> Price {
+    return try FfiConverterTypePrice.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePrice_lower(_ value: Price) -> RustBuffer {
+    return FfiConverterTypePrice.lower(value)
 }
 
 
@@ -2225,6 +2414,106 @@ public func FfiConverterTypeValuationModel_lift(_ buf: RustBuffer) throws -> Val
 public func FfiConverterTypeValuationModel_lower(_ value: ValuationModel) -> RustBuffer {
     return FfiConverterTypeValuationModel.lower(value)
 }
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * The currency a value is reported in. Filers outside the US report in their
+ * own currency (TSMC in New Taiwan dollars), sometimes with a US dollar
+ * convenience translation of the latest year alongside.
+ */
+
+public enum Currency: Equatable, Hashable {
+    
+    case usd
+    case twd
+    case eur
+    case gbp
+    case jpy
+    case cny
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Currency: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCurrency: FfiConverterRustBuffer {
+    typealias SwiftType = Currency
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Currency {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .usd
+        
+        case 2: return .twd
+        
+        case 3: return .eur
+        
+        case 4: return .gbp
+        
+        case 5: return .jpy
+        
+        case 6: return .cny
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: Currency, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .usd:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .twd:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .eur:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .gbp:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .jpy:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .cny:
+            writeInt(&buf, Int32(6))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurrency_lift(_ buf: RustBuffer) throws -> Currency {
+    return try FfiConverterTypeCurrency.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurrency_lower(_ value: Currency) -> RustBuffer {
+    return FfiConverterTypeCurrency.lower(value)
+}
+
 
 
 /**
@@ -3697,6 +3986,94 @@ fileprivate struct FfiConverterSequenceOptionDouble: FfiConverterRustBuffer {
         return seq
     }
 }
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+public typealias NaiveDate = Int32
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeNaiveDate: FfiConverter {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> NaiveDate {
+        return try FfiConverterInt32.read(from: &buf)
+    }
+
+    public static func write(_ value: NaiveDate, into buf: inout [UInt8]) {
+        return FfiConverterInt32.write(value, into: &buf)
+    }
+
+    public static func lift(_ value: Int32) throws -> NaiveDate {
+        return try FfiConverterInt32.lift(value)
+    }
+
+    public static func lower(_ value: NaiveDate) -> Int32 {
+        return FfiConverterInt32.lower(value)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeNaiveDate_lift(_ value: Int32) throws -> NaiveDate {
+    return try FfiConverterTypeNaiveDate.lift(value)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeNaiveDate_lower(_ value: NaiveDate) -> Int32 {
+    return FfiConverterTypeNaiveDate.lower(value)
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+public typealias Ticker = String
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeTicker: FfiConverter {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Ticker {
+        return try FfiConverterString.read(from: &buf)
+    }
+
+    public static func write(_ value: Ticker, into buf: inout [UInt8]) {
+        return FfiConverterString.write(value, into: &buf)
+    }
+
+    public static func lift(_ value: RustBuffer) throws -> Ticker {
+        return try FfiConverterString.lift(value)
+    }
+
+    public static func lower(_ value: Ticker) -> RustBuffer {
+        return FfiConverterString.lower(value)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTicker_lift(_ value: RustBuffer) throws -> Ticker {
+    return try FfiConverterTypeTicker.lift(value)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTicker_lower(_ value: Ticker) -> RustBuffer {
+    return FfiConverterTypeTicker.lower(value)
+}
+
 /**
  * A company's characteristics from the latest points of its series, as an
  * app has them (its market value, book equity, the year's operating income,
@@ -3934,6 +4311,25 @@ public func premiumPerYear(rate: Double, base: Double) -> String  {
 })
 }
 /**
+ * What dollars bought on each lot's day (`lots`: day, dollars) would be
+ * worth on `today` compounding at the 10-year yield of that day (`yields`:
+ * day, percent; FRED's DGS10), each lot ℓ on day d at y percent being
+ * ℓ (1 + y/100)^((today − d)/365): r10, the rate a ten-year note bought
+ * then and held to maturity would have paid, with no price risk
+ * (CAPITAL.md, "The premium on r"). None without a yield within ten days
+ * before a lot. `yields` oldest first. Exported to the apps: computed
+ * where it's shown, not sent.
+ */
+public func r10Value(lots: [Flow], yields: [Flow], today: Int32) -> Double?  {
+    return try!  FfiConverterOptionDouble.lift(try! rustCall() {
+    uniffi_equities_fn_func_r10_value(
+        FfiConverterSequenceTypeFlow.lower(lots),
+        FfiConverterSequenceTypeFlow.lower(yields),
+        FfiConverterInt32.lower(today),$0
+    )
+})
+}
+/**
  * The rates of positions pooled: one position's, an account's, the whole
  * portfolio's. Positions whose oldest held buy is under a year old on
  * `today` (days since 1970) are left out, as are those without lots. Each
@@ -4079,6 +4475,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_premium_per_year() != 65505) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_r10_value() != 20549) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_rates() != 31283) {
