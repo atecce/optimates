@@ -396,6 +396,10 @@ struct Dashboard: View {
                     // From the device: the API hasn't answered yet, or couldn't.
                     Text("Saved \(keptFrom.formatted(.relative(presentation: .named)))" + (notUpdated.map { ": not updated, " + $0 } ?? ", updating…"))
                         .font(.caption).foregroundStyle(.secondary)
+                } else if let notUpdated {
+                    // From the device's own copy and the sources (the API
+                    // couldn't be reached): where its figures are from.
+                    Text(notUpdated).font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(side == .stocks ? stocks : flows, id: \.title) { spec in
                     Panel(title: "\(ticker.uppercased()) \(side.rawValue): \(spec.title) (\(currency))",
@@ -443,18 +447,22 @@ struct Dashboard: View {
                 models = kept.valuationModels
                 keptFrom = fetched
             } else if data == nil, await LocalCompanies.has(ticker),
-                      let (local, note) = try? await companyDirect(ticker, sources: allSources, periods: periods, progress: { _ in }) {
+                      let (local, note) = try? await companyDirect(ticker, sources: allSources, periods: periods, sync: false, progress: { _ in }) {
                 show(local)
                 notUpdated = note
             }
-            // The local store and EDGAR itself (Direct.swift): with
-            // OPTIMATES_DIRECT, or when the API can't be reached and nothing
-            // was shown.
+            // The local store and the sources themselves (Direct.swift): with
+            // OPTIMATES_DIRECT, or when the API can't be reached. The device's
+            // copy, brought up to date, replaces a kept reply line by line:
+            // what only the API serves (market lines without a Tiingo key,
+            // the valuation models) stays as it was kept.
             let direct = {
+                let saved = keptFrom
                 notUpdated = "reading from EDGAR…"
                 let (local, note) = try await companyDirect(ticker, sources: allSources, periods: periods) { notUpdated = $0 }
-                show(local)
-                (keptFrom, notUpdated) = (nil, note)
+                show((data ?? [:]).merging(local) { kept, fresh in kept.merging(fresh) { _, new in new } })
+                keptFrom = nil
+                notUpdated = saved.map { note + "; the rest saved \($0.formatted(.relative(presentation: .named)))" } ?? note
             }
             if directOnly {
                 do { try await direct() } catch { self.error = describe(error) }
@@ -469,10 +477,11 @@ struct Dashboard: View {
             } catch where isCancellation(error) {
                 // Shown again, the view loads again.
             } catch {
-                if data == nil {
-                    do { try await direct() } catch { self.error = describe(error) }
-                } else {
-                    notUpdated = describe(error)
+                // The API not reached: the device's own copy, brought up to
+                // date from the sources, over whatever was kept.
+                let unreached = describe(error)
+                do { try await direct() } catch {
+                    if data == nil { self.error = describe(error) } else { notUpdated = unreached }
                 }
             }
         }
