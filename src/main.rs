@@ -49,6 +49,9 @@ struct App {
     access: Option<Arc<Access>>,
     /// Who may see the portfolio (Holdings): their emails, PORTFOLIO_OWNERS.
     portfolio_owners: Vec<String>,
+    /// The service tokens that may have the owner's keys (Credentials), by
+    /// client ID: CREDENTIAL_TOKENS.
+    credential_tokens: Vec<String>,
     /// The sync (load-plaid), run when Holdings asks for fresh data.
     store_plaid: String,
 }
@@ -252,7 +255,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .or_else(|| std::fs::read_to_string(format!("{}/.plaid/owners", std::env::var("HOME").unwrap_or_default())).ok())
             .map(|v| v.split([',', '\n']).map(|e| e.trim().to_lowercase()).filter(|e| !e.is_empty() && !e.starts_with('#')).collect())
             .unwrap_or_default(),
-        store_plaid: env("STORE_PLAID").unwrap_or_else(|| "/Users/atec/optimates/target/release/load-plaid".into()),
+        // CREDENTIAL_TOKENS (comma-separated client IDs), else this Mac's
+        // own token's (CF_ACCESS_CLIENT_ID in ~/.cloudflared/equities-app.env);
+        // none, if neither: then only owners signed in as themselves.
+        credential_tokens: env("CREDENTIAL_TOKENS")
+            .or_else(|| {
+                let file = std::fs::read_to_string(format!("{}/.cloudflared/equities-app.env", std::env::var("HOME").unwrap_or_default())).ok()?;
+                file.lines().find_map(|l| l.trim().trim_start_matches("export ").strip_prefix("CF_ACCESS_CLIENT_ID=").map(|v| v.trim().trim_matches(['"', '\'']).to_string()))
+            })
+            .map(|v| v.split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect())
+            .unwrap_or_default(),
+        store_plaid:env("STORE_PLAID").unwrap_or_else(|| "/Users/atec/optimates/target/release/load-plaid".into()),
     });
 
     let checked = Router::new()
