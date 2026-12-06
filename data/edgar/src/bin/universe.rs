@@ -14,10 +14,10 @@
 //! pools). Prints one company a line, most recently
 //! active first:
 //!
-//!     CIK1018724<TAB>AMAZON COM INC<TAB>AMZN<TAB>5961<TAB>2009-01-30<TAB>2026-10-31
+//!     CIK1018724<TAB>AMAZON COM INC<TAB>AMZN<TAB>5961<TAB>2009-01-30<TAB>2026-10-31<TAB>
 //!
 //! (CIK, name, tickers today or empty, SIC industry code, first and last
-//! such filing; the first is within the latest 1,000 filings, which for a
+//! such filing, its former names joined by " | "; the first is within the latest 1,000 filings, which for a
 //! busy filer starts later than its first report), or just
 //! the CIK with `--cik-only`, as `fetch --list` reads it. Needs the zip in
 //! the cache: `fetch --bulk` downloads it (refreshed nightly by
@@ -92,19 +92,22 @@ fn main() -> Result<(), Box<dyn Error>> {
             .or_else(|| v["cik"].as_u64())
             .or_else(|| name[3..13].parse().ok())
             .ok_or_else(|| format!("{}: no CIK", name))?;
+        // Its former names, oldest first: a company renamed since it left
+        // an index is found by the name it had then.
+        let former: Vec<&str> = v["formerNames"].as_array().map(|f| f.iter().filter_map(|n| n["name"].as_str()).collect()).unwrap_or_default();
         companies.push((cik, v["name"].as_str().unwrap_or("").to_string(), tickers.join(","), sic,
-            filed[0].to_string(), filed[filed.len() - 1].to_string()));
+            filed[0].to_string(), filed[filed.len() - 1].to_string(), former.join(" | ")));
     }
 
     companies.sort_by(|a, b| b.5.cmp(&a.5).then(a.0.cmp(&b.0)));
     let with = companies.iter().filter(|c| !c.2.is_empty()).count();
     eprintln!("{} companies filed {} since {}: {} with a ticker today, {} without",
         companies.len(), FORMS.join("/"), from, with, companies.len() - with);
-    for (cik, name, tickers, sic, first, last) in companies {
+    for (cik, name, tickers, sic, first, last, former) in companies {
         if cik_only {
             println!("CIK{}", cik);
         } else {
-            println!("CIK{}\t{}\t{}\t{}\t{}\t{}", cik, name, tickers, sic, first, last);
+            println!("CIK{}\t{}\t{}\t{}\t{}\t{}\t{}", cik, name, tickers, sic, first, last, former);
         }
     }
     Ok(())
