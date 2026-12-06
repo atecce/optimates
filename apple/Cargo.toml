@@ -9,6 +9,7 @@ edition = "2024"
 
 [dependencies]
 equities.workspace = true
+valuation.workspace = true
 stats.workspace = true
 chrono = "0.4.44"
 rusqlite = { version = "0.37", features = ["chrono", "bundled"] }

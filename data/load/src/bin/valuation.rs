@@ -4,11 +4,16 @@
 //! (model_score), and the comparison printed.
 //!
 //!     load-valuation [PUBLISHED]
+//!     load-valuation --publish-only PUBLISHED
 //!
 //! With PUBLISHED (a path), the last month-end's fit is also written there
 //! as JSON (valuation::Published: every model fitted on that day's whole
 //! cross-section), for the apps to value the companies they keep
-//! (derived.sh uploads it beside the breakpoints).
+//! (derived.sh uploads it beside the breakpoints). --publish-only writes
+//! only that, reading the store and writing nothing to it.
+//!
+//! Each company's inputs are lib's valuation::inputs, the code the devices
+//! run for the companies they keep.
 //!
 //! The panel at a month-end, point in time: each listing's market cap,
 //! price-to-book (so book value), trailing earnings and return on equity,
@@ -23,6 +28,7 @@ use std::error::Error;
 
 use chrono::NaiveDate;
 use postgres::{Client, NoTls};
+use valuation::inputs::{company, Facts, Known, MarketDay};
 use valuation::{cross_validate, score, Company};
 
 /// Companies a model is fitted on are the other four fifths of the date's.
@@ -51,44 +57,27 @@ fn main() -> Result<(), Box<dyn Error>> {
          WHERE m.date = ANY($1) AND m.price_to_book > 0 AND m.market_cap > 0", &[&dates])?;
     eprintln!("{} listing-months", rows.len());
 
-    let facts = Facts::load(&mut db)?;
+    let facts = load_facts(&mut db)?;
+    let none = Facts::default();
     let mut panels: HashMap<NaiveDate, Vec<Company>> = HashMap::new();
     for r in &rows {
         let (ticker, date, issuer): (String, NaiveDate, i32) = (r.get(0), r.get(1), r.get(2));
-        let (market_value, pb): (f64, f64) = (r.get(4), r.get(5));
-        let earnings_yield: Option<f64> = r.get(6);
-        let (debt, equity, rnd) = (facts.at(issuer, "TotalDebt", date), facts.at(issuer, "StockholdersEquity", date),
-                                   facts.at(issuer, "ResearchAndDevelopment", date));
-        let leverage = match (debt, &equity) {
-            (Some((d, cd)), Some((e, ce))) if cd == *ce && d + e > 0.0 => Some(d / (d + e)),
-            _ => None,
-        };
-        // Three fiscal years' net income, in the statements' currency, put in the
-        // market's by the ratio of book value (market terms) to equity (the
-        // statements').
-        let earnings_3y = match (facts.average_annual(issuer, "NetIncome", date, 3), &equity) {
-            (Some((x, cx)), Some((e, ce))) if cx == *ce && *e > 0.0 => Some(x * (market_value / pb) / e),
-            _ => None,
-        };
-        let operating_cash_flow = match (facts.average_annual(issuer, "NetCashProvidedByOperatingActivities", date, 1), &equity) {
-            (Some((x, cx)), Some((e, ce))) if cx == *ce && *e > 0.0 => Some(x * (market_value / pb) / e),
-            _ => None,
-        };
-        let rnd_to_book = match (rnd, equity) {
-            (Some((x, cx)), Some((e, ce))) if cx == ce && e > 0.0 => Some(x / e),
-            _ => None,
-        };
-        panels.entry(date).or_default().push(Company {
-            ticker, industry: r.get(3), market_value, book: market_value / pb,
-            earnings: earnings_yield.map(|y| y * market_value),
-            earnings_3y,
-            operating_cash_flow,
-            leverage, rnd_to_book,
-            roe: r.get(7), cost_of_equity: r.get(8), persistence: r.get(9),
-        });
+        let day = MarketDay { market_value: r.get(4), price_to_book: r.get(5), earnings_yield: r.get(6),
+                              roe: r.get(7), cost_of_equity: r.get(8), persistence: r.get(9) };
+        panels.entry(date).or_default().push(company(&ticker, &r.get::<_, String>(3), date, day, facts.get(&issuer).unwrap_or(&none)));
     }
 
     let models = valuation::all();
+    let last = *dates.last().unwrap();
+    // The fit published: the last month-end with a full cross-section (the
+    // month in progress has only the few listings priced so far).
+    let most = panels.values().map(Vec::len).max().unwrap_or(0);
+    let full = *dates.iter().rev().find(|d| panels.get(d).is_some_and(|p| p.len() * 2 >= most)).unwrap_or(&last);
+    // Only the fit, read from the store and nothing written to it.
+    if std::env::args().nth(1).as_deref() == Some("--publish-only") {
+        let path = std::env::args().nth(2).ok_or("--publish-only PATH")?;
+        return publish(&models, panels.get(&full).ok_or("no companies at a month-end")?, full, &path);
+    }
     let mut tx = db.transaction()?;
     tx.execute("DELETE FROM model_score", &[])?;
     tx.execute("DELETE FROM model_value", &[])?;
@@ -100,7 +89,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Every (market, model, book) by model, over all month-ends.
     let mut pooled: Vec<Vec<(f64, f64, f64)>> = vec![Vec::new(); models.len()];
     let mut latest: Vec<Option<valuation::Score>> = vec![None; models.len()];
-    let last = *dates.last().unwrap();
     for date in &dates {
         let Some(companies) = panels.get(date) else { continue };
         let values = cross_validate(&models, companies, FOLDS);
@@ -132,12 +120,19 @@ fn main() -> Result<(), Box<dyn Error>> {
             l.map(|l| format!("{:.2}×", l.typical)).unwrap_or_default(), l.map(|l| format!("{:.2}", l.r2)).unwrap_or_default());
     }
     tx.commit()?;
-    if let (Some(path), Some(companies)) = (std::env::args().nth(1), panels.get(&last)) {
-        let published = valuation::publish(&models, companies, &last.to_string());
-        if let Some(dir) = std::path::Path::new(&path).parent() { std::fs::create_dir_all(dir)? }
-        std::fs::write(&path, serde_json::to_vec(&published)?)?;
-        eprintln!("published {} models fitted on {} companies at {} to {}", published.models.len(), companies.len(), last, path);
+    if let (Some(path), Some(companies)) = (std::env::args().nth(1), panels.get(&full)) {
+        publish(&models, companies, full, &path)?;
     }
+    Ok(())
+}
+
+/// Every model fitted on `companies` at `date`, written to `path` as
+/// valuation::Published.
+fn publish(models: &[Box<dyn valuation::Model>], companies: &[Company], date: NaiveDate, path: &str) -> Result<(), Box<dyn Error>> {
+    let published = valuation::publish(models, companies, &date.to_string());
+    if let Some(dir) = std::path::Path::new(path).parent() { std::fs::create_dir_all(dir)? }
+    std::fs::write(path, serde_json::to_vec(&published)?)?;
+    eprintln!("published {} models fitted on {} companies at {} to {}", published.models.len(), companies.len(), date, path);
     Ok(())
 }
 
@@ -147,48 +142,20 @@ fn write_score(tx: &mut postgres::Transaction, model: &str, date: Option<NaiveDa
     Ok(())
 }
 
-/// The reported values the models use, by issuer and item: (filed, period
-/// end, value, currency), so a date sees only what was filed by then.
-struct Facts(HashMap<(i32, String), Vec<(NaiveDate, NaiveDate, f64, String)>>);
-
-impl Facts {
-    fn load(db: &mut Client) -> Result<Facts, Box<dyn Error>> {
-        let rows = db.query(
-            "SELECT f.issuer_id, f.item, g.filed_at, f.period_end, f.value, f.currency::text
-             FROM fact f JOIN filing g USING (accession)
-             WHERE NOT f.derived AND ((f.item IN ('TotalDebt', 'StockholdersEquity') AND f.period = 'pit')
-                                      OR (f.item IN ('ResearchAndDevelopment', 'NetIncome', 'NetCashProvidedByOperatingActivities') AND f.period = '12m'))", &[])?;
-        let mut map: HashMap<(i32, String), Vec<(NaiveDate, NaiveDate, f64, String)>> = HashMap::new();
-        for r in rows {
-            map.entry((r.get(0), r.get(1))).or_default().push((r.get(2), r.get(3), r.get(4), r.get::<_, String>(5).trim().to_string()));
-        }
-        Ok(Facts(map))
+/// The reported values the models use (valuation::inputs::ITEMS), by issuer,
+/// each with the day it was filed, so a date sees only what was filed by
+/// then.
+fn load_facts(db: &mut Client) -> Result<HashMap<i32, Facts>, Box<dyn Error>> {
+    let rows = db.query(
+        "SELECT f.issuer_id, f.item, f.period::text, g.filed_at, f.period_end, f.value, f.currency::text
+         FROM fact f JOIN filing g USING (accession)
+         WHERE NOT f.derived AND ((f.item IN ('TotalDebt', 'StockholdersEquity') AND f.period = 'pit')
+                                  OR (f.item IN ('ResearchAndDevelopment', 'NetIncome', 'NetCashProvidedByOperatingActivities') AND f.period = '12m'))", &[])?;
+    let mut by: HashMap<i32, Vec<(String, String, Known)>> = HashMap::new();
+    for r in rows {
+        by.entry(r.get(0)).or_default().push((r.get(1), r.get(2), Known {
+            filed: r.get(3), period_end: r.get(4), value: r.get(5), currency: r.get::<_, String>(6).trim().to_string(),
+        }));
     }
-
-    /// The mean of the last `years` fiscal years' values reported by `date`
-    /// (period ends at least 300 days apart, each as first reported), in
-    /// their currency; None with fewer years.
-    fn average_annual(&self, issuer: i32, item: &str, date: NaiveDate, years: usize) -> Option<(f64, String)> {
-        let list = self.0.get(&(issuer, item.to_string()))?;
-        let mut known: Vec<&(NaiveDate, NaiveDate, f64, String)> = list.iter().filter(|(filed, ..)| *filed <= date).collect();
-        // Latest period first; within a period, the first filing of it.
-        known.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-        let mut picked: Vec<&(NaiveDate, NaiveDate, f64, String)> = Vec::new();
-        for k in known {
-            if picked.last().is_none_or(|p| (p.1 - k.1).num_days() >= 300 && p.3 == k.3) {
-                picked.push(k);
-                if picked.len() == years { break }
-            }
-        }
-        (picked.len() == years).then(|| (picked.iter().map(|p| p.2).sum::<f64>() / years as f64, picked[0].3.clone()))
-    }
-
-    /// The value for the latest period reported in a filing made by `date`
-    /// (the first filing of it), with its currency.
-    fn at(&self, issuer: i32, item: &str, date: NaiveDate) -> Option<(f64, String)> {
-        let list = self.0.get(&(issuer, item.to_string()))?;
-        list.iter().filter(|(filed, ..)| *filed <= date)
-            .max_by(|a, b| (a.1, std::cmp::Reverse(a.0)).cmp(&(b.1, std::cmp::Reverse(b.0))))
-            .map(|(_, _, v, c)| (*v, c.clone()))
-    }
+    Ok(by.into_iter().map(|(i, v)| (i, Facts::new(v.iter().map(|(item, p, k)| (item.as_str(), p.as_str(), k.clone()))))).collect())
 }
