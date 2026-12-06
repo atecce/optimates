@@ -81,6 +81,56 @@ fn main() -> Result<(), Box<dyn Error>> {
         total[1] += lt;
     }
     println!("  {:32} short-term {:>14.2}              long-term {:>14.2}\n", "all", total[0], total[1]);
+    // Every year the records cover: its gains realized by character, its
+    // carryover chained through the netting (none into the first year, or
+    // --carry-into-first ST,LT), its dividends, interest and margin
+    // interest. What the returns should show, to check against what they
+    // did.
+    let first_carry = args.iter().position(|a| a == "--carry-into-first").and_then(|i| args.get(i + 1))
+        .map(|v| v.split(',').map(|x| x.replace(['$', ' '], "").parse::<f64>().unwrap_or(0.0)).collect::<Vec<_>>()).unwrap_or_default();
+    let mut by_year: BTreeMap<i32, [f64; 2]> = BTreeMap::new();
+    for r in &b.realized {
+        by_year.entry(r.closed.year()).or_default()[r.long_term as usize] += r.gain();
+    }
+    let mut cash: BTreeMap<(i32, String), f64> = BTreeMap::new();
+    for r in db.query(
+        "SELECT extract(year FROM t.date)::int, t.subtype, -sum(t.amount)
+         FROM portfolio_transaction t JOIN portfolio_account a USING (account_id)
+         WHERE a.subtype IS DISTINCT FROM 'ira' AND t.subtype IN ('dividend', 'interest', 'margin expense')
+         GROUP BY 1, 2", &[])? {
+        cash.insert((r.get(0), r.get(1)), r.get(2));
+    }
+    println!("By year (taxable accounts; the carryover chained from {}):", if first_carry.is_empty() { "none before the first year".to_string() } else { format!("{:?} into the first", first_carry) });
+    println!("  {:4} {:>12} {:>12} | {:>10} {:>12} {:>12} | {:>12} {:>12} | {:>10} {:>9} {:>9} | {:>12}", "year", "short-term", "long-term",
+        "deducted", "carry ST", "carry LT", "taxed ST", "taxed LT", "dividends", "interest", "margin", "washed");
+    let all_washes = wash_sales(&b.realized, &everywhere);
+    let mut washed: BTreeMap<i32, f64> = BTreeMap::new();
+    for w in &all_washes { *washed.entry(w.sold.year()).or_default() += w.disallowed }
+    let (mut cs, mut cl) = (first_carry.first().copied().unwrap_or(0.0), first_carry.get(1).copied().unwrap_or(0.0));
+    for (y, [st, lt]) in &by_year {
+        let n = equities::capital_gains::net(equities::capital_gains::Year { short_term: *st, long_term: *lt, short_carryover: cs, long_carryover: cl, limit });
+        let c = |k: &str| cash.get(&(*y, k.to_string())).copied().unwrap_or(0.0);
+        println!("  {:4} {:>12.2} {:>12.2} | {:>10.2} {:>12.2} {:>12.2} | {:>12.2} {:>12.2} | {:>10.2} {:>9.2} {:>9.2} | {:>12.2}", y, st, lt,
+            n.deduction, n.short_carryover, n.long_carryover, n.short_term_taxed, n.long_term_taxed, c("dividend"), c("interest"), -c("margin expense"), washed.get(y).copied().unwrap_or(0.0));
+        cs = n.short_carryover;
+        cl = n.long_carryover;
+    }
+    println!("  (carryover into {}: short-term {:.2}, long-term {:.2}, by these records alone)\n", today.year() + 1, cs, cl);
+    if let Some(i) = args.iter().position(|a| a == "--year-detail") {
+        let y: i32 = args.get(i + 1).ok_or("--year-detail needs a year")?.parse()?;
+        let mut per: BTreeMap<String, [f64; 3]> = BTreeMap::new();
+        for r in b.realized.iter().filter(|r| r.closed.year() == y) {
+            let e = per.entry(name(&r.security)).or_default();
+            e[r.long_term as usize] += r.gain();
+            e[2] += r.proceeds;
+        }
+        let mut rows: Vec<_> = per.into_iter().collect();
+        rows.sort_by(|a, b| (b.1[0] + b.1[1]).abs().total_cmp(&(a.1[0] + a.1[1]).abs()));
+        println!("Largest gains and losses realized in {}:", y);
+        for (s, [st, lt, p]) in rows.iter().take(15) { println!("  {:22} short {:>12.2} long {:>12.2} proceeds {:>12.2}", s, st, lt, p) }
+        println!();
+    }
+
     if carry_short.is_some() || carry_long.is_some() {
         let y = equities::capital_gains::Year { short_term: total[0], long_term: total[1],
             short_carryover: carry_short.unwrap_or(0.0), long_carryover: carry_long.unwrap_or(0.0), limit };
