@@ -3,7 +3,8 @@
 //! equities::lots: the year's realized gains, short- and long-term, by
 //! account; the open lots against today's holdings, checked; the gains not
 //! yet realized, short- and long-term, and the lots turning long-term soon.
-//! Taxable accounts only (an IRA's trades aren't taxed).
+//! The lots are the taxable accounts' (an IRA's trades aren't taxed); the wash
+//! sales look at every account's purchases, the IRA's too.
 //!
 //!     cargo run --release -p load --example lots [-- YEAR] > ~/.plaid/reports/lots.txt
 //!
@@ -15,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
 use chrono::{Datelike, NaiveDate};
-use equities::lots::{book, long_term, Event, Trade};
+use equities::lots::{book, long_term, wash_sales, Event, Trade};
 use postgres::{Client, NoTls};
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -23,16 +24,17 @@ fn main() -> Result<(), Box<dyn Error>> {
     let year: i32 = std::env::args().nth(1).map(|y| y.parse()).transpose()?.unwrap_or(today.year());
     let mut db = Client::connect(&load::default_url(), NoTls)?;
 
-    let mut trades = Vec::new();
+    let (mut trades, mut everywhere) = (Vec::new(), Vec::new());
     let mut splits = BTreeSet::new();
     let mut names: BTreeMap<String, String> = BTreeMap::new();
     for r in db.query(
         "SELECT a.name, t.security_id, coalesce(s.ticker, s.name, t.security_id), coalesce(s.type, ''), t.date, t.type,
-                coalesce(t.quantity, 0), coalesce(t.amount, 0)
+                coalesce(t.quantity, 0), coalesce(t.amount, 0),
+                coalesce(a.subtype = 'ira', false)
          FROM portfolio_transaction t JOIN portfolio_account a USING (account_id) LEFT JOIN portfolio_security s USING (security_id)
-         WHERE a.subtype IS DISTINCT FROM 'ira' AND t.security_id IS NOT NULL", &[])? {
-        let (account, security, label, kind, date, ty, q, amount): (String, String, String, String, NaiveDate, String, f64, f64) =
-            (r.get(0), r.get(1), r.get(2), r.get(3), r.get(4), r.get(5), r.get(6), r.get(7));
+         WHERE t.security_id IS NOT NULL", &[])? {
+        let (account, security, label, kind, date, ty, q, amount, ira): (String, String, String, String, NaiveDate, String, f64, f64, bool) =
+            (r.get(0), r.get(1), r.get(2), r.get(3), r.get(4), r.get(5), r.get(6), r.get(7), r.get(8));
         names.insert(security.clone(), label.clone());
         // By ticker: Plaid gives one holding several ids over time.
         let security = label;
@@ -46,7 +48,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             "transfer" if kind == "derivative" && q != 0.0 => Event::Expire,
             _ => continue,
         };
-        trades.push(Trade { account, security, date, event });
+        let trade = Trade { account, security, date, event };
+        if !ira { trades.push(trade.clone()) }
+        everywhere.push(trade);
     }
     let b = book(&trades);
     let name = |s: &str| names.get(s).cloned().unwrap_or_else(|| s.to_string());
@@ -65,6 +69,16 @@ fn main() -> Result<(), Box<dyn Error>> {
         total[1] += lt;
     }
     println!("  {:32} short-term {:>14.2}              long-term {:>14.2}\n", "all", total[0], total[1]);
+
+    // Losses this year washed by a purchase within 30 days, in any account.
+    let this_year: Vec<_> = b.realized.iter().filter(|r| r.closed.year() == year).cloned().collect();
+    let washes = wash_sales(&this_year, &everywhere);
+    let mut by: BTreeMap<(String, String), f64> = BTreeMap::new();
+    for w in &washes { *by.entry((w.account.clone(), w.by_account.clone())).or_default() += w.disallowed }
+    println!("Losses in {} washed by a purchase within 30 days (deferred into the new lot; lost for good when the purchase was in an IRA):", year);
+    for ((sold_in, bought_in), d) in &by { println!("  sold in {:28} bought in {:28} {:>12.2}", sold_in, bought_in, d) }
+    if by.is_empty() { println!("  none") }
+    println!();
 
     // Today's holdings, as the broker reports them.
     let mut held: BTreeMap<(String, String), (f64, f64, Option<f64>)> = BTreeMap::new();
@@ -135,6 +149,20 @@ fn main() -> Result<(), Box<dyn Error>> {
     for (turns, l, gain) in soon {
         println!("    {} {:28} {:14} {:>10.4} gain {:>12.2}", turns, l.account, name(&l.security), l.quantity, gain);
     }
+    // Before harvesting a loss: a purchase of it in the last 30 days, in
+    // any account, washes a sale made now (and one in the next 30 would).
+    println!("\nPositions at a loss by the broker's basis, bought in the last 30 days in some account (a sale now would wash):");
+    let mut watch = 0;
+    for ((account, security), (q, price, basis)) in &held {
+        let Some(basis) = basis else { continue };
+        if q * price - basis >= 0.0 { continue }
+        let recent: Vec<String> = everywhere.iter().filter(|t| &t.security == security && (today - t.date).num_days() <= 30 && matches!(t.event, Event::Buy { .. }))
+            .map(|t| format!("{} {}", t.date, t.account)).collect();
+        if recent.is_empty() { continue }
+        watch += 1;
+        println!("    {:28} {:14} loss {:>10.2}; bought {}", account, name(security), q * price - basis, recent.join(", "));
+    }
+    if watch == 0 { println!("    none") }
     println!("\n{} sales beyond the lots on record (shares transferred in?):", b.unmatched.len());
     for u in &b.unmatched {
         println!("    {} {:28} {:14} {:>10.4}", u.date, u.account, name(&u.security), u.quantity);
