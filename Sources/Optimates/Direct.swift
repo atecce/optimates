@@ -88,11 +88,21 @@ func companyDirect(_ ticker: String, sources: [Source], periods: [Equities_V1_Pe
     let key = source == "EDGAR" ? TiingoKey.value : nil
     let lines = ProgressLines(progress)
     let (series, market, note) = try await Task.detached {
+        // EDINET lists by day: the index finds a Tokyo company's reports,
+        // the last 400 days the first time (its latest annual and half-year
+        // reports), the newest days since on later syncs.
+        let kept = try store.has(ticker: ticker)
+        if source == "EDINET", sync || !kept, let edinetKey = EdinetKey.value {
+            let first = !kept
+            if first { lines.line(text: "EDINET's day lists, the last year… (a few minutes, once)") }
+            do { _ = try store.indexEdinet(http: URLSessionHttp(), key: edinetKey, days: first ? 400 : 14) }
+            catch { lines.line(text: "EDINET not reached: \(error)") }
+        }
         if !(try store.has(ticker: ticker)) {
-            _ = try store.sync(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: lines)
+            _ = try store.sync(http: URLSessionHttp(), contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker, progress: lines)
         } else if sync {
             // Only the filings it lacks; offline, what's kept is read.
-            do { _ = try store.sync(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: lines) }
+            do { _ = try store.sync(http: URLSessionHttp(), contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker, progress: lines) }
             catch { lines.line(text: "\(source) not reached: \(error)") }
         }
         let series = try store.series(ticker: ticker, items: names, periods: wanted)
@@ -166,7 +176,12 @@ extension LocalCompanies {
         await Credentials.refresh()
         let key = TiingoKey.value
         await Task.detached {
-            _ = try? store.sync(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: ProgressLines { _ in })
+            // EDINET's index reaches back 60 more days a visit: the history
+            // fills in (and every Tokyo company gains from it).
+            if register(of: ticker) == "EDINET", let edinetKey = EdinetKey.value {
+                _ = try? store.indexEdinet(http: URLSessionHttp(), key: edinetKey, days: 60)
+            }
+            _ = try? store.sync(http: URLSessionHttp(), contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker, progress: ProgressLines { _ in })
             if let key, register(of: ticker) == "EDGAR" { _ = try? store.syncPrices(http: URLSessionHttp(), key: key, ticker: ticker) }
             try? store.visit(ticker: ticker)
             _ = try? store.evict(budget: budget)
@@ -216,5 +231,6 @@ struct LocalPinButton: View {
 /// Taipei listing ("2330.TW"), EDGAR for the rest (the store's `sync`
 /// picks the same way).
 func register(of ticker: String) -> String {
-    ticker.uppercased().hasSuffix(".TW") ? "MOPS" : "EDGAR"
+    let t = ticker.uppercased()
+    return t.hasSuffix(".TW") ? "MOPS" : t.hasSuffix(".T") ? "EDINET" : "EDGAR"
 }

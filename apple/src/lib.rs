@@ -11,6 +11,7 @@ use equities::local::{latest, market, market_series_ids, reported, series, Local
 use equities::valuation::Market;
 use equities::sources::edgar::sync::sync_issuer;
 use equities::sources::fred::fred_series;
+use equities::sources::edinet::sync::Edinet;
 use equities::sources::mops::sync::sync_listing;
 use equities::sources::tiingo::sync_prices;
 use equities::sources::Http;
@@ -21,6 +22,8 @@ uniffi::setup_scaffolding!();
 
 /// Which companies the device keeps: visits, marks, eviction (LRU.md).
 pub mod cache;
+/// The device's index of EDINET's day lists, to find Tokyo companies' reports.
+pub mod edinet;
 
 pub use equities;
 
@@ -51,13 +54,17 @@ fn store_error(e: impl std::fmt::Display) -> LocalError {
 
 /// A kept listing's issuer, the source its reports are from, and the
 /// issuer's id in the store: an SEC filer's (by CIK) from EDGAR, a Taiwan
-/// company's (by MOPS code) from MOPS.
+/// company's (by MOPS code) from MOPS, a Japanese company's (by EDINET
+/// code) from EDINET.
 fn kept_issuer(store: &mut sqlite::Store, ticker: &str) -> Result<(Issuer, Source, i32), LocalError> {
     let not_kept = || LocalError::NotKept { ticker: ticker.to_string() };
     let listing = store.listing(ticker).map_err(store_error)?.ok_or_else(not_kept)?;
     let issuer = store.issuer(listing.issuer_id).map_err(store_error)?.ok_or_else(not_kept)?;
     if let Some(cik) = issuer.cik {
         return Ok((Issuer::Sec(cik as u64), Source::Edgar, issuer.id));
+    }
+    if let Some(code) = issuer.edinet_code.as_deref().and_then(Issuer::edinet_code) {
+        return Ok((code, Source::Edinet, issuer.id));
     }
     let code = issuer.mops_code.as_deref().and_then(|c| c.parse().ok()).ok_or_else(not_kept)?;
     Ok((Issuer::Mops(code), Source::Mops, issuer.id))
@@ -92,6 +99,7 @@ impl LocalStore {
     pub fn open(path: String) -> Result<Arc<LocalStore>, LocalError> {
         let store = sqlite::Store::open(&path).map_err(store_error)?;
         cache::prepare(&store.db).map_err(store_error)?;
+        edinet::prepare(&store.db).map_err(store_error)?;
         Ok(Arc::new(LocalStore { store: Mutex::new(store) }))
     }
 
@@ -116,16 +124,23 @@ impl LocalStore {
     /// a Taipei listing ("2330.TW"), EDGAR for the rest (with `contact` as
     /// the SEC's User-Agent). Blocks while it fetches: call it off the main
     /// thread.
-    pub fn sync(&self, http: Arc<dyn Http>, contact: String, ticker: String,
+    pub fn sync(&self, http: Arc<dyn Http>, contact: String, edinet_key: Option<String>, ticker: String,
                 progress: Arc<dyn SyncProgress>) -> Result<SyncSummary, LocalError> {
         let ticker = ticker.to_uppercase();
-        if !ticker.ends_with(".TW") {
+        let mut line = |l: &str| progress.line(l.to_string());
+        let s = if ticker.ends_with(".TW") {
+            let mut store = self.store.lock().unwrap();
+            sync_listing(http, &mut *store, &ticker, chrono::Local::now().date_naive(), &mut line)
+        } else if ticker.ends_with(".T") {
+            // Its reports as the EDINET index has found them so far
+            // (index_edinet), with the user's key.
+            let key = edinet_key.ok_or(LocalError::Sync { message: "EDINET needs an API key".into() })?;
+            let mut store = self.store.lock().unwrap();
+            let reports = edinet::reports(&store.db, &ticker)?;
+            Edinet::new(http, &key).sync_reports(&mut *store, &ticker, &reports, &mut line)
+        } else {
             return self.sync_edgar(http, contact, ticker, progress);
-        }
-        let mut store = self.store.lock().unwrap();
-        let today = chrono::Local::now().date_naive();
-        let s = sync_listing(http, &mut *store, &ticker, today, &mut |line| progress.line(line.to_string()))
-            .map_err(|message| LocalError::Sync { message })?;
+        }.map_err(|message| LocalError::Sync { message })?;
         Ok(SyncSummary { name: s.name, filings: s.filings as u32, without_statements: s.without_statements as u32,
                          facts: s.facts as u32, failures: s.failures })
     }
