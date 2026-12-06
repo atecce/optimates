@@ -269,16 +269,11 @@ message HoldingsResponse {
   // return), and the day of its last price.
   string market = 5;
   int32 market_epoch_day = 6;
-  // The portfolio's annual rates (XIRR, money-weighted; CAPITAL.md "Rates
-  // of return"), over the positions held a year or more: yours, dividends
-  // in; MINT's and the market's on the same dollars and days. The premium
-  // on r is annual_return - baseline_annual. Unset when not solvable.
-  optional double annual_return = 7;
-  optional double baseline_annual = 8;
-  optional double market_annual = 9;
-  // The annual rate of r10, the 10-year Treasury yield locked in on each
-  // buy day (CAPITAL.md, "The premium on r"): the long-run hurdle.
-  optional double r10_annual = 10;
+  // The annual rates (yours, the baseline's, the market's, r10's) were sent
+  // here; they're computed where they're shown, from the positions' flows
+  // (lib's equities::returns::rates; CAPITAL.md, "Computed, not stored").
+  reserved 7 to 10;
+  reserved "annual_return", "baseline_annual", "market_annual", "r10_annual";
 }
 
 message Account {
@@ -289,11 +284,9 @@ message Account {
   // What the account is worth, as the institution reports it.
   double balance = 4;
   repeated Position positions = 5;
-  // The account's annual rates, as HoldingsResponse's.
-  optional double annual_return = 6;
-  optional double baseline_annual = 7;
-  optional double market_annual = 8;
-  optional double r10_annual = 9;
+  // The account's annual rates: computed, as HoldingsResponse's.
+  reserved 6 to 9;
+  reserved "annual_return", "baseline_annual", "market_annual", "r10_annual";
 }
 
 message Position {
@@ -332,20 +325,15 @@ message Position {
   // less the market's on the same money: with beta taken as 1, Jensen's
   // alpha in dollars. Set with the baseline.
   optional double market_value = 13;
-  // The position's annual rates, as HoldingsResponse's: set only when its
-  // oldest held buy is a year old or more (shorter rates aren't annualized).
-  optional double annual_return = 14;
-  optional double baseline_annual = 15;
-  optional double market_annual = 16;
-  // What the same dollars would be worth at the 10-year yield of each buy
-  // day (r10), as baseline_value is in MINT; and its annual rate.
-  optional double r10_value = 17;
-  optional double r10_annual = 18;
-  // What the rates are solved from, so an app can solve them itself, for
-  // any pooling (lib's equities::returns::rates): the buys behind the
+  // The position's annual rates and r10's value (what the same dollars
+  // would be worth at each buy day's 10-year yield): computed where they're
+  // shown, from the flows below and the yields (lib's returns::rates and
+  // returns::r10_value), not sent.
+  reserved 14 to 18;
+  reserved "annual_return", "baseline_annual", "market_annual", "r10_value", "r10_annual";
+  // What the rates are computed from, for any pooling: the buys behind the
   // shares held (dollars paid, positive), and the dividends since the
-  // oldest (cash in, positive). Set with the baseline. The annual fields
-  // above are the server's solutions, kept for the apps that don't yet.
+  // oldest (cash in, positive). Set with the baseline.
   repeated Flow lots = 19;
   repeated Flow dividend_payments = 20;
 }
