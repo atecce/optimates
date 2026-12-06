@@ -9,17 +9,18 @@
 
 use std::error::Error;
 
+use equities::item::Source;
+
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
     let (Some(source), Some(ticker)) = (args.next(), args.next()) else {
         return Err("usage: read edgar|edinet|mops TICKER".into());
     };
     let ticker = equities::Ticker::new(&ticker);
-    let company = match source.as_str() {
-        "edgar" => load::sources::edgar(&edgar::Cache::new(edgar::Cache::default_dir()), ticker)?,
-        "edinet" => load::sources::edinet(&edinet::Cache::new(edinet::Cache::default_dir()), ticker)?,
-        "mops" => load::sources::mops(&mops::Cache::new(mops::Cache::default_dir()), ticker)?,
-        _ => return Err(format!("no source {}", source).into()),
+    let company = match source.parse::<Source>()? {
+        Source::Edgar => load::sources::edgar(&edgar::Cache::new(edgar::Cache::default_dir()), ticker)?,
+        Source::Edinet => load::sources::edinet(&edinet::Cache::new(edinet::Cache::default_dir()), ticker)?,
+        Source::Mops => load::sources::mops(&mops::Cache::new(mops::Cache::default_dir()), ticker)?,
     };
     for mut filing in company.filings {
         let accession = filing.filed().accession.clone();
