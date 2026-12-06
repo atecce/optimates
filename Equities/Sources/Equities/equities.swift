@@ -1792,6 +1792,74 @@ public func FfiConverterTypeFredSeries_lower(_ value: FredSeries) -> RustBuffer 
 
 
 /**
+ * A company's habits as the devices share them, by ticker (issuer ids are
+ * each device's own): the visits (seconds since 1970, the latest
+ * HABIT_VISITS, oldest first) and the user's mark, with when it was set
+ * (or cleared: then None, at that time; 0 if never).
+ */
+public struct Habit: Equatable, Hashable {
+    public var ticker: String
+    public var visits: [Int64]
+    public var mark: Bool?
+    public var markedAt: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ticker: String, visits: [Int64], mark: Bool?, markedAt: Int64) {
+        self.ticker = ticker
+        self.visits = visits
+        self.mark = mark
+        self.markedAt = markedAt
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Habit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHabit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Habit {
+        return
+            try Habit(
+                ticker: FfiConverterString.read(from: &buf), 
+                visits: FfiConverterSequenceInt64.read(from: &buf), 
+                mark: FfiConverterOptionBool.read(from: &buf), 
+                markedAt: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Habit, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ticker, into: &buf)
+        FfiConverterSequenceInt64.write(value.visits, into: &buf)
+        FfiConverterOptionBool.write(value.mark, into: &buf)
+        FfiConverterInt64.write(value.markedAt, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHabit_lift(_ buf: RustBuffer) throws -> Habit {
+    return try FfiConverterTypeHabit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHabit_lower(_ value: Habit) -> RustBuffer {
+    return FfiConverterTypeHabit.lower(value)
+}
+
+
+/**
  * One HTTP header.
  */
 public struct Header: Equatable, Hashable {
@@ -4235,6 +4303,31 @@ fileprivate struct FfiConverterSequenceInt32: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceInt64: FfiConverterRustBuffer {
+    typealias SwiftType = [Int64]
+
+    public static func write(_ value: [Int64], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterInt64.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Int64] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Int64]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterInt64.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceDouble: FfiConverterRustBuffer {
     typealias SwiftType = [Double]
 
@@ -4881,6 +4974,20 @@ public func decide(issuers: [Cached], budget: UInt64) -> Decision  {
 })
 }
 /**
+ * Two devices' habits for a company as one, the same whichever way round
+ * and however often: every visit (each once, the latest HABIT_VISITS), and
+ * the mark set last; at the same moment, keeping wins over leaving it to
+ * the rank, and that over dropping.
+ */
+public func mergeHabits(a: Habit, b: Habit) -> Habit  {
+    return try!  FfiConverterTypeHabit_lift(try! rustCall() {
+    uniffi_equities_fn_func_merge_habits(
+        FfiConverterTypeHabit_lower(a),
+        FfiConverterTypeHabit_lower(b),$0
+    )
+})
+}
+/**
  * `a - b` at `a`'s times, `b` as of each: unemployment against its natural
  * rate, the 30-year mortgage over the 10-year Treasury.
  */
@@ -5177,6 +5284,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_decide() != 42685) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_merge_habits() != 24543) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_difference() != 64788) {

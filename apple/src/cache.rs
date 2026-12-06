@@ -75,6 +75,7 @@ impl LocalStore {
             "DELETE FROM issuer WHERE id = ?1",
             "DELETE FROM visit WHERE issuer_id = ?1",
             "DELETE FROM mark WHERE issuer_id = ?1",
+            "DELETE FROM mark_cleared WHERE issuer_id = ?1",
         ] {
             tx.execute(sql, params![id]).map_err(store_error)?;
         }
@@ -107,10 +108,15 @@ impl LocalStore {
     pub fn set_mark(&self, ticker: String, mark: Option<bool>) -> Result<(), LocalError> {
         let mut store = self.store.lock().unwrap();
         let id = self.issuer_id(&mut store, &ticker)?;
+        // When, so the devices agree on the last (habits.rs).
+        let now = chrono::Utc::now().timestamp();
         match mark {
-            Some(keep) => store.db.execute("INSERT INTO mark (issuer_id, keep) VALUES (?1, ?2)
-                                            ON CONFLICT (issuer_id) DO UPDATE SET keep = excluded.keep", params![id, keep as i64]),
-            None => store.db.execute("DELETE FROM mark WHERE issuer_id = ?1", params![id]),
+            Some(keep) => store.db.execute("INSERT INTO mark (issuer_id, keep, at) VALUES (?1, ?2, ?3)
+                                            ON CONFLICT (issuer_id) DO UPDATE SET keep = excluded.keep, at = excluded.at", params![id, keep as i64, now])
+                .and_then(|_| store.db.execute("DELETE FROM mark_cleared WHERE issuer_id = ?1", params![id])),
+            None => store.db.execute("DELETE FROM mark WHERE issuer_id = ?1", params![id])
+                .and_then(|_| store.db.execute("INSERT INTO mark_cleared (issuer_id, at) VALUES (?1, ?2)
+                                                ON CONFLICT (issuer_id) DO UPDATE SET at = excluded.at", params![id, now])),
         }.map_err(store_error)?;
         Ok(())
     }

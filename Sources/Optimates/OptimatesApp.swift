@@ -15,6 +15,8 @@ struct OptimatesApp: App {
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.activate(ignoringOtherApps: true)
         #endif
+        // The habits' iCloud mirror: what other devices did, here.
+        Habits.start()
     }
 
     var body: some Scene {
