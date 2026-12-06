@@ -12,8 +12,9 @@ use equities::sources::{Header, Http, HttpError, HttpReply};
 
 struct Ureq;
 
+#[async_trait::async_trait]
 impl Http for Ureq {
-    fn get(&self, url: String, headers: Vec<Header>) -> Result<HttpReply, HttpError> {
+    async fn get(&self, url: String, headers: Vec<Header>) -> Result<HttpReply, HttpError> {
         let mut req = ureq::get(&url);
         for h in headers { req = req.set(&h.name, &h.value) }
         match req.call() {

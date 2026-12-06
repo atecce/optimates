@@ -17,8 +17,9 @@ use equities::{Issuer, Ticker};
 
 struct Ureq;
 
+#[async_trait::async_trait]
 impl Http for Ureq {
-    fn get(&self, url: String, headers: Vec<Header>) -> Result<HttpReply, HttpError> {
+    async fn get(&self, url: String, headers: Vec<Header>) -> Result<HttpReply, HttpError> {
         let mut req = ureq::get(&url);
         for h in headers { req = req.set(&h.name, &h.value) }
         match req.call() {
@@ -50,7 +51,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let prices = store.prices(&ticker)?;
     let ids = market_series_ids(issuer).into_iter().map(String::from).collect();
-    let fred: Vec<(String, stats::Series)> = equities::sources::fred::fred_series(Arc::new(Ureq), ids).into_iter()
+    let fred: Vec<(String, stats::Series)> = futures::executor::block_on(equities::sources::fred::fred_series(Arc::new(Ureq), ids)).into_iter()
         .filter(|s| s.error.is_none())
         .map(|s| (s.id, stats::Series::new(s.points.iter().filter_map(|p| Some((chrono::DateTime::from_timestamp(p.time as i64, 0)?.date_naive(), p.value))))))
         .collect();
