@@ -74,6 +74,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let cache = edgar::Cache::new(edgar::Cache::default_dir());
     let japan = edinet::Cache::new(edinet::Cache::default_dir());
     let taiwan = mops::Cache::new(mops::Cache::default_dir());
+    // Taipei companies' names, from the exchange's open data cached beside
+    // the reports (mops/cache/twse-listed.json, equities::sources::mops::names):
+    // without it they're named by their tickers, as before.
+    let taipei: std::collections::BTreeMap<String, String> = std::fs::read_to_string(taiwan.dir().join("twse-listed.json")).ok()
+        .and_then(|j| equities::sources::mops::names::parse(&j).map_err(|e| eprintln!("twse-listed.json: {}", e)).ok())
+        .map(|n| n.into_iter().map(|(code, names)| (code, names.display())).collect()).unwrap_or_default();
     let prices = tiingo::Cache::new(tiingo::Cache::default_dir());
 
     // One company at a time: read, derive, write, then the next, so what's
@@ -167,7 +173,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             continue;
         }
         if let Some(db) = db.as_mut() {
-            match write_company(db, &cache, &japan, equity, former.get(&equity).copied(), &items, company_prices.as_deref(), &market) {
+            match write_company(db, &cache, &japan, &taipei, equity, former.get(&equity).copied(), &items, company_prices.as_deref(), &market) {
                 Ok(t) => totals.add(t),
                 Err(e) => eprintln!("postgres: {}: {}", equity, e),
             }
@@ -233,7 +239,7 @@ fn open_store() -> Result<load::Store, Box<dyn Error>> {
 /// One company to Postgres: issuer and listing, its filings and every
 /// version of every value, its prices and market values, each in its own
 /// transaction.
-fn write_company(db: &mut load::Store, edgar: &edgar::Cache, edinet: &edinet::Cache, ticker: equities::Ticker, former: Option<u64>,
+fn write_company(db: &mut load::Store, edgar: &edgar::Cache, edinet: &edinet::Cache, taipei: &std::collections::BTreeMap<String, String>, ticker: equities::Ticker, former: Option<u64>,
                  items: &[equities::item::Reported], prices: Option<&[tiingo::Price]>,
                  market: &[equities::valuation::Market]) -> Result<Totals, Box<dyn Error>> {
     if let Some(cik) = unlisted_cik(ticker.as_str()) {
@@ -254,7 +260,7 @@ fn write_company(db: &mut load::Store, edgar: &edgar::Cache, edinet: &edinet::Ca
             load::Company { ticker: ticker.as_str().to_string(), name: edgar.company(cik).ok().map(|i| i.name), cik: Some(cik as i64),
                 edinet_code: None, mops_code: None, exchange: None, currency: "USD".to_string() }
         }
-        None => company(edgar, edinet, ticker)?,
+        None => company(edgar, edinet, taipei, ticker)?,
     };
     let issuer = db.write_company(&company)?;
     let (filings, facts) = db.write_facts(issuer, items)?;
@@ -265,13 +271,14 @@ fn write_company(db: &mut load::Store, edgar: &edgar::Cache, edinet: &edinet::Ca
 }
 
 /// What the caches know of a listing's issuer.
-fn company(edgar: &edgar::Cache, edinet: &edinet::Cache, t: equities::Ticker) -> Result<load::Company, Box<dyn Error>> {
+fn company(edgar: &edgar::Cache, edinet: &edinet::Cache, taipei: &std::collections::BTreeMap<String, String>, t: equities::Ticker) -> Result<load::Company, Box<dyn Error>> {
     if is_mops(t) {
         let code = equities::sources::mops::code(t.as_str());
         // The same issuer on EDGAR, through its US depositary shares.
         let cik = load::SAME_ISSUER_MOPS.iter().find(|(m, _)| *m == code)
             .and_then(|(_, us)| edgar.cik(us).ok()).map(|c| c as i64);
-        return Ok(load::Company { ticker: t.as_str().to_string(), name: None, cik, edinet_code: None,
+        return Ok(load::Company { ticker: t.as_str().to_string(), // An issuer EDGAR names too (TSMC, through TSM) keeps EDGAR's name.
+            name: if cik.is_some() { None } else { taipei.get(&code).cloned() }, cik, edinet_code: None,
             mops_code: Some(code), exchange: Some("TWSE".to_string()), currency: "TWD".to_string() });
     }
     if is_edinet(t) {
