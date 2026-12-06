@@ -447,8 +447,10 @@ fn owner_only(app: &App, who: Option<&crate::access::Identity>, what: &str) -> R
 }
 
 /// The services whose keys Credentials serves: each a folder in the owner's
-/// Keybase, holding `key`.
-const CREDENTIAL_SERVICES: [&str; 2] = ["tiingo", "edinet"];
+/// Keybase, holding `key`. "keybase" is the paper key of the apps' service
+/// account (atec_secretary): once a device has it (in iCloud Keychain), it
+/// reads the others from Keybase itself.
+const CREDENTIAL_SERVICES: [&str; 3] = ["tiingo", "edinet", "keybase"];
 
 async fn credentials(State(app): State<Arc<App>>, who: Option<Extension<crate::access::Identity>>, headers: HeaderMap, body: Bytes)
     -> Result<Response, ConnectError>

@@ -36,6 +36,8 @@ let package = Package(
         // instead (./local-library.sh), to try a change to the Rust before it
         // is released; unset, as committed.
         .package(path: ProcessInfo.processInfo.environment["OPTIMATES_EQUITIES_LOCAL"] ?? "Equities"),
+        // Keybase's client library, released on GitHub (KeybaseLibrary/).
+        .package(path: "KeybaseLibrary"),
     ],
     targets: [
         .executableTarget(
@@ -43,7 +45,11 @@ let package = Package(
             dependencies: [
                 .product(name: "Equities", package: "Equities"),
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
-            ]
+                .product(name: "Keybase", package: "KeybaseLibrary"),
+            ],
+            // What Keybase's library uses of the system: Go's resolver, and
+            // AVFoundation and CoreMedia (its chat's audio and video).
+            linkerSettings: [.linkedLibrary("resolv"), .linkedFramework("AVFoundation"), .linkedFramework("CoreMedia")]
         ),
         .testTarget(
             name: "OptimatesTests",

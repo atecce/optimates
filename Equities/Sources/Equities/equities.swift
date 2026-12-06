@@ -828,6 +828,464 @@ public func FfiConverterTypeHttp_lower(_ value: Http) -> UInt64 {
 
 
 
+
+
+/**
+ * A session with a Keybase service: one call at a time.
+ */
+public protocol KeybaseProtocol: AnyObject, Sendable {
+    
+    /**
+     * Logs in as `username` with one of its paper keys, for this session
+     * of the service only: no device is provisioned, nothing is kept. A
+     * service already logged in as `username` (it stays so while it runs)
+     * is left as it is.
+     */
+    func loginOneshot(username: String, paperKey: String) async throws 
+    
+    /**
+     * A file's bytes from KBFS: `/keybase/private/a,b/name/key`, or the
+     * same without `/keybase`.
+     */
+    func readFile(path: String) async throws  -> Data
+    
+}
+/**
+ * A session with a Keybase service: one call at a time.
+ */
+open class Keybase: KeybaseProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_equities_fn_clone_keybase(self.handle, $0) }
+    }
+public convenience init(transport: KeybaseTransport) {
+    let handle =
+        try! rustCall() {
+    uniffi_equities_fn_constructor_keybase_new(
+        FfiConverterTypeKeybaseTransport_lower(transport),$0
+    )
+}
+    self.init(unsafeFromHandle: handle)
+}
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_equities_fn_free_keybase(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * Logs in as `username` with one of its paper keys, for this session
+     * of the service only: no device is provisioned, nothing is kept. A
+     * service already logged in as `username` (it stays so while it runs)
+     * is left as it is.
+     */
+open func loginOneshot(username: String, paperKey: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_equities_fn_method_keybase_login_oneshot(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(username),FfiConverterString.lower(paperKey)
+                )
+            },
+            pollFunc: ffi_equities_rust_future_poll_void,
+            completeFunc: ffi_equities_rust_future_complete_void,
+            freeFunc: ffi_equities_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeKeybaseError_lift
+        )
+}
+    
+    /**
+     * A file's bytes from KBFS: `/keybase/private/a,b/name/key`, or the
+     * same without `/keybase`.
+     */
+open func readFile(path: String)async throws  -> Data  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_equities_fn_method_keybase_read_file(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(path)
+                )
+            },
+            pollFunc: ffi_equities_rust_future_poll_rust_buffer,
+            completeFunc: ffi_equities_rust_future_complete_rust_buffer,
+            freeFunc: ffi_equities_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterData.lift,
+            errorHandler: FfiConverterTypeKeybaseError_lift
+        )
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeKeybase: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = Keybase
+
+    public static func lift(_ handle: UInt64) throws -> Keybase {
+        return Keybase(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: Keybase) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Keybase {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: Keybase, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeKeybase_lift(_ handle: UInt64) throws -> Keybase {
+    return try FfiConverterTypeKeybase.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeKeybase_lower(_ value: Keybase) -> UInt64 {
+    return FfiConverterTypeKeybase.lower(value)
+}
+
+
+
+
+
+
+/**
+ * The service's byte stream. Frames may arrive split or joined; a read
+ * returns whatever came (empty if nothing yet).
+ */
+public protocol KeybaseTransport: AnyObject, Sendable {
+    
+    func write(bytes: Data) async throws 
+    
+    func read() async throws  -> Data
+    
+}
+/**
+ * The service's byte stream. Frames may arrive split or joined; a read
+ * returns whatever came (empty if nothing yet).
+ */
+open class KeybaseTransportImpl: KeybaseTransport, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_equities_fn_clone_keybasetransport(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_equities_fn_free_keybasetransport(handle, $0) }
+    }
+
+    
+
+    
+open func write(bytes: Data)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_equities_fn_method_keybasetransport_write(
+                    self.uniffiCloneHandle(),
+                    FfiConverterData.lower(bytes)
+                )
+            },
+            pollFunc: ffi_equities_rust_future_poll_void,
+            completeFunc: ffi_equities_rust_future_complete_void,
+            freeFunc: ffi_equities_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeKeybaseError_lift
+        )
+}
+    
+open func read()async throws  -> Data  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_equities_fn_method_keybasetransport_read(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_equities_rust_future_poll_rust_buffer,
+            completeFunc: ffi_equities_rust_future_complete_rust_buffer,
+            freeFunc: ffi_equities_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterData.lift,
+            errorHandler: FfiConverterTypeKeybaseError_lift
+        )
+}
+    
+
+    
+}
+
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfaceKeybaseTransport {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // This creates 1-element array, since this seems to be the only way to construct a const
+    // pointer that we can pass to the Rust code.
+    static let vtable: [UniffiVTableCallbackInterfaceKeybaseTransport] = [UniffiVTableCallbackInterfaceKeybaseTransport(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypeKeybaseTransport.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface KeybaseTransport: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypeKeybaseTransport.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface KeybaseTransport: handle missing in uniffiClone")
+            }
+        },
+        write: { (
+            uniffiHandle: UInt64,
+            bytes: RustBuffer,
+            uniffiFutureCallback: @escaping UniffiForeignFutureCompleteVoid,
+            uniffiCallbackData: UInt64,
+            uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
+        ) in
+            let makeCall = {
+                () async throws -> () in
+                guard let uniffiObj = try? FfiConverterTypeKeybaseTransport.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try await uniffiObj.write(
+                     bytes: try FfiConverterData.lift(bytes)
+                )
+            }
+
+            let uniffiHandleSuccess = { (returnValue: ()) in
+                uniffiFutureCallback(
+                    uniffiCallbackData,
+                    UniffiForeignFutureResultVoid(
+                        callStatus: RustCallStatus()
+                    )
+                )
+            }
+            let uniffiHandleError = { (statusCode, errorBuf) in
+                uniffiFutureCallback(
+                    uniffiCallbackData,
+                    UniffiForeignFutureResultVoid(
+                        callStatus: RustCallStatus(code: statusCode, errorBuf: errorBuf)
+                    )
+                )
+            }
+            uniffiTraitInterfaceCallAsyncWithError(
+                makeCall: makeCall,
+                handleSuccess: uniffiHandleSuccess,
+                handleError: uniffiHandleError,
+                lowerError: FfiConverterTypeKeybaseError_lower,
+                droppedCallback: uniffiOutDroppedCallback
+            )
+        },
+        read: { (
+            uniffiHandle: UInt64,
+            uniffiFutureCallback: @escaping UniffiForeignFutureCompleteRustBuffer,
+            uniffiCallbackData: UInt64,
+            uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
+        ) in
+            let makeCall = {
+                () async throws -> Data in
+                guard let uniffiObj = try? FfiConverterTypeKeybaseTransport.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try await uniffiObj.read(
+                )
+            }
+
+            let uniffiHandleSuccess = { (returnValue: Data) in
+                uniffiFutureCallback(
+                    uniffiCallbackData,
+                    UniffiForeignFutureResultRustBuffer(
+                        returnValue: FfiConverterData.lower(returnValue),
+                        callStatus: RustCallStatus()
+                    )
+                )
+            }
+            let uniffiHandleError = { (statusCode, errorBuf) in
+                uniffiFutureCallback(
+                    uniffiCallbackData,
+                    UniffiForeignFutureResultRustBuffer(
+                        returnValue: RustBuffer.empty(),
+                        callStatus: RustCallStatus(code: statusCode, errorBuf: errorBuf)
+                    )
+                )
+            }
+            uniffiTraitInterfaceCallAsyncWithError(
+                makeCall: makeCall,
+                handleSuccess: uniffiHandleSuccess,
+                handleError: uniffiHandleError,
+                lowerError: FfiConverterTypeKeybaseError_lower,
+                droppedCallback: uniffiOutDroppedCallback
+            )
+        }
+    )]
+}
+
+private func uniffiCallbackInitKeybaseTransport() {
+    uniffi_equities_fn_init_callback_vtable_keybasetransport(UniffiCallbackInterfaceKeybaseTransport.vtable)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeKeybaseTransport: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<KeybaseTransport>()
+
+    typealias FfiType = UInt64
+    typealias SwiftType = KeybaseTransport
+
+    public static func lift(_ handle: UInt64) throws -> KeybaseTransport {
+        if ((handle & 1) == 0) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return KeybaseTransportImpl(unsafeFromHandle: handle)
+        } else {
+            // Swift-generated handle, get the object from the handle map
+            return try handleMap.remove(handle: handle)
+        }
+    }
+
+    public static func lower(_ value: KeybaseTransport) -> UInt64 {
+         if let rustImpl = value as? KeybaseTransportImpl {
+             // Rust-implemented object.  Clone the handle and return it
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            // Swift object, generate a new vtable handle and return that.
+            return handleMap.insert(obj: value)
+         }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> KeybaseTransport {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: KeybaseTransport, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeKeybaseTransport_lift(_ handle: UInt64) throws -> KeybaseTransport {
+    return try FfiConverterTypeKeybaseTransport.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeKeybaseTransport_lower(_ value: KeybaseTransport) -> UInt64 {
+    return FfiConverterTypeKeybaseTransport.lower(value)
+}
+
+
+
+
 /**
  * One date's cross-section: each characteristic's distribution across the
  * companies with it (size in dollars only, across currencies otherwise
@@ -3361,6 +3819,116 @@ public func FfiConverterTypeItem_lower(_ value: Item) -> RustBuffer {
 }
 
 
+
+/**
+ * Why Keybase didn't answer.
+ */
+public enum KeybaseError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
+
+    
+    
+    /**
+     * The bytes couldn't go or come: the service is gone, the connection
+     * reset.
+     */
+    case Transport(message: String
+    )
+    /**
+     * The service answered with an error: a wrong paper key, no such file,
+     * no access.
+     */
+    case Service(code: Int64, message: String
+    )
+    /**
+     * Bytes that aren't Keybase's RPC.
+     */
+    case Protocol(message: String
+    )
+
+    
+
+    
+
+    
+    public var errorDescription: String? {
+        String(reflecting: self)
+    }
+    
+}
+
+#if compiler(>=6)
+extension KeybaseError: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeKeybaseError: FfiConverterRustBuffer {
+    typealias SwiftType = KeybaseError
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> KeybaseError {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        
+
+        
+        case 1: return .Transport(
+            message: try FfiConverterString.read(from: &buf)
+            )
+        case 2: return .Service(
+            code: try FfiConverterInt64.read(from: &buf), 
+            message: try FfiConverterString.read(from: &buf)
+            )
+        case 3: return .Protocol(
+            message: try FfiConverterString.read(from: &buf)
+            )
+
+         default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: KeybaseError, into buf: inout [UInt8]) {
+        switch value {
+
+        
+
+        
+        
+        case let .Transport(message):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(message, into: &buf)
+            
+        
+        case let .Service(code,message):
+            writeInt(&buf, Int32(2))
+            FfiConverterInt64.write(code, into: &buf)
+            FfiConverterString.write(message, into: &buf)
+            
+        
+        case let .Protocol(message):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(message, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeKeybaseError_lift(_ buf: RustBuffer) throws -> KeybaseError {
+    return try FfiConverterTypeKeybaseError.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeKeybaseError_lower(_ value: KeybaseError) -> RustBuffer {
+    return FfiConverterTypeKeybaseError.lower(value)
+}
+
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
@@ -4668,11 +5236,27 @@ private let initializationResult: InitializationResult = {
     if (uniffi_equities_checksum_func_ohlson_price_to_book() != 29937) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_equities_checksum_method_keybase_login_oneshot() != 30198) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_method_keybase_read_file() != 58741) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_method_keybasetransport_write() != 59512) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_method_keybasetransport_read() != 23732) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_equities_checksum_method_http_get() != 37583) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_constructor_keybase_new() != 26105) {
         return InitializationResult.apiChecksumMismatch
     }
 
     uniffiCallbackInitHttp()
+    uniffiCallbackInitKeybaseTransport()
     return InitializationResult.ok
 }()
 
