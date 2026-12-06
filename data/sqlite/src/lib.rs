@@ -84,6 +84,14 @@ impl equities::store::Store for Store {
         self.db.query_row(&q(sql::ADD_MOPS_ISSUER), params![name, code], issuer)
     }
 
+    fn issuer_by_edinet_code(&mut self, code: &str) -> rusqlite::Result<Option<IssuerRow>> {
+        self.db.query_row(&q(sql::ISSUER_BY_EDINET_CODE), [code], issuer).optional()
+    }
+
+    fn add_edinet_issuer(&mut self, name: &str, code: &str) -> rusqlite::Result<IssuerRow> {
+        self.db.query_row(&q(sql::ADD_EDINET_ISSUER), params![name, code], issuer)
+    }
+
     fn put_listing(&mut self, l: &ListingRow) -> rusqlite::Result<()> {
         self.db.execute(&q(sql::PUT_LISTING), params![l.ticker, l.issuer_id, l.exchange, l.currency]).map(|_| ())
     }

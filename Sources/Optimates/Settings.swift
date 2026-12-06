@@ -215,3 +215,13 @@ struct SettingsView: View {
         #endif
     }
 }
+
+/// The owner's EDINET key, for Tokyo listings read on the device: from the
+/// Keychain (Credentials), else EDINET_API_KEY.
+enum EdinetKey {
+    static var value: String? {
+        let key = Keychain.get("edinetKey") ?? ProcessInfo.processInfo.environment["EDINET_API_KEY"] ?? ""
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}

@@ -63,6 +63,14 @@ impl equities::store::Store for Store {
         Ok(issuer(&self.db.query_one(sql::ADD_MOPS_ISSUER, &[&name, &code])?))
     }
 
+    fn issuer_by_edinet_code(&mut self, code: &str) -> Result<Option<IssuerRow>, postgres::Error> {
+        Ok(self.db.query_opt(sql::ISSUER_BY_EDINET_CODE, &[&code])?.as_ref().map(issuer))
+    }
+
+    fn add_edinet_issuer(&mut self, name: &str, code: &str) -> Result<IssuerRow, postgres::Error> {
+        Ok(issuer(&self.db.query_one(sql::ADD_EDINET_ISSUER, &[&name, &code])?))
+    }
+
     fn put_listing(&mut self, l: &ListingRow) -> Result<(), postgres::Error> {
         self.db.execute(sql::PUT_LISTING, &[&l.ticker, &l.issuer_id, &l.exchange, &l.currency]).map(|_| ())
     }
