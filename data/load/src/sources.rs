@@ -116,7 +116,7 @@ pub fn mops(cache: &mops::Cache, ticker: Ticker) -> Result<Company, Box<dyn Erro
             period_end: Some(report.period_end()),
         };
         // The page from the cache, read when the report is.
-        let path = report.path.clone();
+        let path = report.path;
         company.filings.push(Box::new(MopsReport::new(filed, ticker, Box::new(move || Ok(std::fs::read(&path)?)))));
     }
     Ok(company)
