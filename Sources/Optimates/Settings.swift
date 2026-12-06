@@ -180,14 +180,17 @@ enum ServiceKeys {
     #endif
 }
 
-/// The owner's keys from atec.pub (its Credentials call: read from the
-/// owner's Keybase there, served only to them), into ServiceKeys; asked for
-/// at most once a day, and not at all once every key is there.
+/// The owner's keys, into ServiceKeys: from Keybase (KeybaseKeys) once a
+/// paper key is there, else from atec.pub (its Credentials call: read from
+/// the owner's Keybase there, served only to them, the paper key among
+/// them); atec.pub asked at most once a day, and not at all once every key
+/// is there.
 enum Credentials {
     private static let fetchedKey = "credentialsFetched"
 
     static func refresh() async {
-        if ServiceKeys.get("tiingo") != nil, ServiceKeys.get("edinet") != nil { return }
+        if await KeybaseKeys.refresh() { return }
+        if ["tiingo", "edinet", "keybase"].allSatisfy({ ServiceKeys.get($0) != nil }) { return }
         let last = UserDefaults.standard.double(forKey: fetchedKey)
         guard Date().timeIntervalSince1970 - last > 86_400 else { return }
         guard let reply = try? await API.current().call(.credentials, Equities_V1_CredentialsRequest()) else { return }
