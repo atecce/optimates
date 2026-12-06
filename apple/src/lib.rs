@@ -29,6 +29,8 @@ pub mod cache;
 pub mod edinet;
 /// A kept company valued by the published models.
 pub mod models;
+/// What fetches, as `async` methods on threads of Rust's own; and `keep`.
+pub mod background;
 
 pub use equities;
 
@@ -113,11 +115,27 @@ impl LocalStore {
         Ok(self.store.lock().unwrap().listing(&ticker.to_uppercase()).map_err(store_error)?.is_some())
     }
 
+    /// `ticker`'s series kept here: each item of `items` ("Revenue") in each
+    /// of `periods` ("3m", "12m", "pit") that has data, as the API serves
+    /// them (equities::local).
+    pub fn series(&self, ticker: String, items: Vec<String>, periods: Vec<String>) -> Result<Vec<LocalSeries>, LocalError> {
+        let ticker = ticker.to_uppercase();
+        let mut store = self.store.lock().unwrap();
+        let (issuer, source, id) = kept_issuer(&mut store, &ticker)?;
+        let reports = store.reports(id, source.as_str()).map_err(store_error)?;
+        let read = latest(reported(Ticker::new(&ticker), issuer, source, reports));
+        Ok(series(&read, &items, &periods))
+    }
+}
+
+/// What fetches, blocking: the apps call these as `async` methods, each run
+/// on a thread of Rust's own (background.rs); Rust's own callers (the
+/// examples) call them directly.
+impl LocalStore {
     /// Bring `ticker`'s company up to date from EDGAR through `http`, with
-    /// `contact` as the User-Agent the SEC asks for. Blocks while it
-    /// fetches (a first sync, a minute or two): call it off the main thread.
-    pub fn sync_edgar(&self, http: Arc<dyn Http>, contact: String, ticker: String,
-                      progress: Arc<dyn SyncProgress>) -> Result<SyncSummary, LocalError> {
+    /// `contact` as the User-Agent the SEC asks for.
+    pub fn sync_edgar_now(&self, http: Arc<dyn Http>, contact: String, ticker: String,
+                          progress: Arc<dyn SyncProgress>) -> Result<SyncSummary, LocalError> {
         let mut store = self.store.lock().unwrap();
         let s = sync_issuer(http, &mut *store, &contact, &ticker.to_uppercase(), &mut |line| progress.line(line.to_string()))
             .map_err(|message| LocalError::Sync { message })?;
@@ -126,11 +144,11 @@ impl LocalStore {
     }
 
     /// Bring `ticker`'s company up to date from its own register: MOPS for
-    /// a Taipei listing ("2330.TW"), EDGAR for the rest (with `contact` as
-    /// the SEC's User-Agent). Blocks while it fetches: call it off the main
-    /// thread.
-    pub fn sync(&self, http: Arc<dyn Http>, contact: String, edinet_key: Option<String>, ticker: String,
-                progress: Arc<dyn SyncProgress>) -> Result<SyncSummary, LocalError> {
+    /// a Taipei listing ("2330.TW"), EDINET for a Tokyo one (from the index,
+    /// with `edinet_key`), EDGAR for the rest (with `contact` as the SEC's
+    /// User-Agent).
+    pub fn sync_now(&self, http: Arc<dyn Http>, contact: String, edinet_key: Option<String>, ticker: String,
+                    progress: Arc<dyn SyncProgress>) -> Result<SyncSummary, LocalError> {
         let ticker = ticker.to_uppercase();
         let mut line = |l: &str| progress.line(l.to_string());
         let s = if ticker.ends_with(".TW") {
@@ -144,29 +162,17 @@ impl LocalStore {
             let reports = edinet::reports(&store.db, &ticker)?;
             Edinet::new(http, &key).sync_reports(&mut *store, &ticker, &reports, &mut line)
         } else {
-            return self.sync_edgar(http, contact, ticker, progress);
+            return self.sync_edgar_now(http, contact, ticker, progress);
         }.map_err(|message| LocalError::Sync { message })?;
         Ok(SyncSummary { name: s.name, filings: s.filings as u32, without_statements: s.without_statements as u32,
                          facts: s.facts as u32, failures: s.failures })
     }
 
-    /// `ticker`'s series kept here: each item of `items` ("Revenue") in each
-    /// of `periods` ("3m", "12m", "pit") that has data, as the API serves
-    /// them (equities::local).
-    pub fn series(&self, ticker: String, items: Vec<String>, periods: Vec<String>) -> Result<Vec<LocalSeries>, LocalError> {
-        let ticker = ticker.to_uppercase();
-        let mut store = self.store.lock().unwrap();
-        let (issuer, source, id) = kept_issuer(&mut store, &ticker)?;
-        let reports = store.reports(id, source.as_str()).map_err(store_error)?;
-        let read = latest(reported(Ticker::new(&ticker), issuer, source, reports));
-        Ok(series(&read, &items, &periods))
-    }
-
     /// Bring `ticker`'s prices up to date from Tiingo through `http`, with
     /// the user's own `key`: the whole history the first time, then the
-    /// days since. The company must be kept (sync it from EDGAR first).
-    /// Returns the days added. Blocks: call it off the main thread.
-    pub fn sync_prices(&self, http: Arc<dyn Http>, key: String, ticker: String) -> Result<u32, LocalError> {
+    /// days since. The company must be kept (synced first). Returns the
+    /// days added.
+    pub fn sync_prices_now(&self, http: Arc<dyn Http>, key: String, ticker: String) -> Result<u32, LocalError> {
         let ticker = ticker.to_uppercase();
         let mut store = self.store.lock().unwrap();
         if store.listing(&ticker).map_err(store_error)?.is_none() {
@@ -179,9 +185,8 @@ impl LocalStore {
     /// `ticker`'s daily market values from the prices and reports kept here,
     /// valued as the server values them (equities::local::market), with the
     /// FRED series that takes fetched through `http` (without them, no cost
-    /// of equity or model price-to-book). Empty without prices. Blocks:
-    /// call it off the main thread.
-    pub fn market(&self, http: Arc<dyn Http>, ticker: String) -> Result<Vec<Market>, LocalError> {
+    /// of equity or model price-to-book). Empty without prices.
+    pub fn market_now(&self, http: Arc<dyn Http>, ticker: String) -> Result<Vec<Market>, LocalError> {
         let ticker = ticker.to_uppercase();
         let (issuer, source, prices, reports) = {
             let mut store = self.store.lock().unwrap();

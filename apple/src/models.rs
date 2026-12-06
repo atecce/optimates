@@ -26,17 +26,16 @@ pub struct ModelValue {
     pub fitted_on: String,
 }
 
-#[uniffi::export]
 impl LocalStore {
     /// `ticker` valued by each model of `published` (the JSON the batch job
     /// publishes), at its latest market day kept here (its market values,
     /// with the FRED series fetched through `http`). Empty without market
     /// values (no prices kept), or without a positive book value. Blocks:
     /// call it off the main thread.
-    pub fn model_values(&self, http: Arc<dyn Http>, published: String, ticker: String) -> Result<Vec<ModelValue>, LocalError> {
+    pub fn model_values_now(&self, http: Arc<dyn Http>, published: String, ticker: String) -> Result<Vec<ModelValue>, LocalError> {
         let published: Published = serde_json::from_str(&published).map_err(|e| LocalError::Store { message: format!("the published models: {}", e) })?;
         let ticker = ticker.to_uppercase();
-        let Some(day) = self.market(http, ticker.clone())?.pop() else { return Ok(Vec::new()) };
+        let Some(day) = self.market_now(http, ticker.clone())?.pop() else { return Ok(Vec::new()) };
         let Some(price_to_book) = day.price_to_book() else { return Ok(Vec::new()) };
         if day.market_cap <= 0.0 { return Ok(Vec::new()) }
         let (industry, facts) = {

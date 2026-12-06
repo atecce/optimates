@@ -32,7 +32,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let store = LocalStore::open(args[0].clone()).unwrap();
     let published = std::fs::read_to_string(&args[1]).unwrap();
-    for v in store.model_values(Arc::new(Ureq), published, args[2].clone()).unwrap() {
+    for v in store.model_values_now(Arc::new(Ureq), published, args[2].clone()).unwrap() {
         println!("{:<12} {:>12} market {:.3e} on {} (fit of {}): {}", v.name,
                  v.value.map(|x| format!("{:.3e}", x)).unwrap_or("-".into()), v.market_value, v.date, v.fitted_on,
                  v.value.map(|x| format!("x{:.2}", v.market_value / x)).unwrap_or_default());

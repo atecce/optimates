@@ -87,36 +87,39 @@ func companyDirect(_ ticker: String, sources: [Source], periods: [Equities_V1_Pe
     let source = register(of: ticker)
     let key = source == "EDGAR" ? TiingoKey.value : nil
     let lines = ProgressLines(progress)
-    let (series, market, note) = try await Task.detached {
-        // EDINET lists by day: the index finds a Tokyo company's reports,
-        // the last 400 days the first time (its latest annual and half-year
-        // reports), the newest days since on later syncs.
-        let kept = try store.has(ticker: ticker)
-        if source == "EDINET", sync || !kept, let edinetKey = EdinetKey.value {
-            let first = !kept
-            if first { lines.line(text: "EDINET's day lists, the last year… (a few minutes, once)") }
-            do { _ = try store.indexEdinet(http: URLSessionHttp(), key: edinetKey, days: first ? 400 : 14) }
-            catch { lines.line(text: "EDINET not reached: \(error)") }
-        }
-        if !(try store.has(ticker: ticker)) {
-            _ = try store.sync(http: URLSessionHttp(), contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker, progress: lines)
-        } else if sync {
-            // Only the filings it lacks; offline, what's kept is read.
-            do { _ = try store.sync(http: URLSessionHttp(), contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker, progress: lines) }
-            catch { lines.line(text: "\(source) not reached: \(error)") }
-        }
-        let series = try store.series(ticker: ticker, items: names, periods: wanted)
-        guard let key else { return (series, [Market](), source == "EDGAR" ? "from EDGAR, kept on this device; prices need a Tiingo key" : "from \(source), kept on this device") }
+    // The store's fetching methods are async: their work runs on threads of
+    // Rust's own, so nothing here waits on a Swift thread.
+    let http = URLSessionHttp()
+    let kept = try store.has(ticker: ticker)
+    // EDINET lists by day: the index finds a Tokyo company's reports, the
+    // last 400 days the first time (its latest annual and half-year
+    // reports), the newest days since on later syncs.
+    if source == "EDINET", sync || !kept, let edinetKey = EdinetKey.value {
+        if !kept { lines.line(text: "EDINET's day lists, the last year… (a few minutes, once)") }
+        do { _ = try await store.indexEdinet(http: http, key: edinetKey, days: kept ? 14 : 400) }
+        catch { lines.line(text: "EDINET not reached: \(error)") }
+    }
+    if !kept {
+        _ = try await store.sync(http: http, contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker, progress: lines)
+    } else if sync {
+        // Only the filings it lacks; offline, what's kept is read.
+        do { _ = try await store.sync(http: http, contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker, progress: lines) }
+        catch { lines.line(text: "\(source) not reached: \(error)") }
+    }
+    let series = try store.series(ticker: ticker, items: names, periods: wanted)
+    var market: [Market] = []
+    var note = source == "EDGAR" ? "from EDGAR, kept on this device; prices need a Tiingo key" : "from \(source), kept on this device"
+    if let key {
         // Prices are worth having without being current: a failed sync
         // (offline, a limit reached) still values what's kept.
-        var note = "from EDGAR and Tiingo, kept on this device"
+        note = "from EDGAR and Tiingo, kept on this device"
         if sync {
             lines.line(text: "prices from Tiingo…")
-            do { _ = try store.syncPrices(http: URLSessionHttp(), key: key, ticker: ticker) }
+            do { _ = try await store.syncPrices(http: http, key: key, ticker: ticker) }
             catch { note = "from EDGAR, kept on this device; prices not updated: \(error)" }
         }
-        return (series, try store.market(http: URLSessionHttp(), ticker: ticker), note)
-    }.value
+        market = try await store.market(http: http, ticker: ticker)
+    }
     var data = CompanyData()
     for s in series {
         guard let item = items[s.item], let period = periodOf[s.period] else { continue }
@@ -167,25 +170,15 @@ extension LocalCompanies {
     }
 
     /// After a visit to the company's screen, however it was shown: the
-    /// company kept on the device, brought up to date from EDGAR (only the
-    /// filings it hasn't), and its prices with a Tiingo key; the visit
-    /// counted; and the store kept under budget. Off the main thread; a
-    /// company EDGAR doesn't have (a Taipei or Tokyo listing) isn't kept yet.
+    /// store's `keep`, in Rust, in the background (the EDINET index a little
+    /// further back, the company brought up to date from its register, its
+    /// prices, the visit counted, the store kept under budget), with the
+    /// keys the device has.
     static func keep(_ ticker: String) async {
         guard let store else { return }
         await Credentials.refresh()
-        let key = TiingoKey.value
-        await Task.detached {
-            // EDINET's index reaches back 60 more days a visit: the history
-            // fills in (and every Tokyo company gains from it).
-            if register(of: ticker) == "EDINET", let edinetKey = EdinetKey.value {
-                _ = try? store.indexEdinet(http: URLSessionHttp(), key: edinetKey, days: 60)
-            }
-            _ = try? store.sync(http: URLSessionHttp(), contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker, progress: ProgressLines { _ in })
-            if let key, register(of: ticker) == "EDGAR" { _ = try? store.syncPrices(http: URLSessionHttp(), key: key, ticker: ticker) }
-            try? store.visit(ticker: ticker)
-            _ = try? store.evict(budget: budget)
-        }.value
+        _ = await store.keep(http: URLSessionHttp(), contact: edgarContact, edinetKey: EdinetKey.value,
+                             tiingoKey: TiingoKey.value, ticker: ticker, budget: budget)
     }
 
     /// The company's pin, if it's kept here.
@@ -241,7 +234,7 @@ extension LocalCompanies {
     /// need a Tiingo key). Off the main thread.
     static func modelValues(_ ticker: String) async -> [ModelValue] {
         guard let store, let published = await PublishedModels.latest() else { return [] }
-        return await Task.detached { (try? store.modelValues(http: URLSessionHttp(), published: published, ticker: ticker)) ?? [] }.value
+        return (try? await store.modelValues(http: URLSessionHttp(), published: published, ticker: ticker)) ?? []
     }
 }
 

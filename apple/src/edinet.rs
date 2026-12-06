@@ -40,12 +40,11 @@ pub fn reports(db: &rusqlite::Connection, ticker: &str) -> Result<Vec<Document>,
     Ok(docs)
 }
 
-#[uniffi::export]
 impl LocalStore {
     /// Read up to `days` of EDINET's day lists not yet indexed, newest
     /// first (the last week always again), with the user's `key`. Returns
-    /// how many were read. Blocks: call it off the main thread.
-    pub fn index_edinet(&self, http: Arc<dyn Http>, key: String, days: u32) -> Result<u32, LocalError> {
+    /// how many were read.
+    pub fn index_edinet_now(&self, http: Arc<dyn Http>, key: String, days: u32) -> Result<u32, LocalError> {
         let today = chrono::Local::now().date_naive();
         let mut edinet = Edinet::new(http, &key);
         let mut read = 0;
@@ -71,7 +70,10 @@ impl LocalStore {
         }
         Ok(read)
     }
+}
 
+#[uniffi::export]
+impl LocalStore {
     /// The oldest day the EDINET index reaches back to, if any.
     pub fn edinet_indexed_from(&self) -> Result<Option<i32>, LocalError> {
         let store = self.store.lock().unwrap();
