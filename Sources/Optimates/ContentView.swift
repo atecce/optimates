@@ -458,7 +458,7 @@ struct Dashboard: View {
             // the valuation models) stays as it was kept.
             let direct = {
                 let saved = keptFrom
-                notUpdated = "reading from EDGAR…"
+                notUpdated = "reading from \(register(of: ticker))…"
                 let (local, note) = try await companyDirect(ticker, sources: allSources, periods: periods) { notUpdated = $0 }
                 show((data ?? [:]).merging(local) { kept, fresh in kept.merging(fresh) { _, new in new } })
                 keptFrom = nil
