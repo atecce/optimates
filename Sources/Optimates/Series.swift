@@ -19,7 +19,7 @@ struct Series: Identifiable {
 /// from Proto/equities/v1/equities.proto), so the compiler checks every line against it.
 enum Source: Hashable {
     /// A reported item for a period.
-    case reported(Equities_V1_Item, Equities_V1_Period)
+    case reported(Equities_Records_V1_Item, Equities_V1_Period)
     /// A market line: a stored value of a market day, or a ratio of it.
     case market(MarketField)
     /// A valuation model's market value, by the model's name.
@@ -76,7 +76,7 @@ func dashboardRequest(_ ticker: String, sources: [Source], periods: [Equities_V1
     var request = Equities_V1_DashboardRequest()
     request.ticker = ticker
     request.periods = periods
-    var items = Set<Equities_V1_Item>()
+    var items = Set<Equities_Records_V1_Item>()
     for source in sources {
         switch source {
         case let .reported(item, _): items.insert(item)

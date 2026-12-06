@@ -51,7 +51,7 @@ final class ProgressLines: SyncProgress, @unchecked Sendable {
 
 /// equities' name for an item ("TotalAssets"), from the .proto's case
 /// (`totalAssets`): the same name, its first letter capitalized.
-func itemName(_ item: Equities_V1_Item) -> String {
+func itemName(_ item: Equities_Records_V1_Item) -> String {
     let s = String(describing: item)
     return s.prefix(1).uppercased() + s.dropFirst()
 }
@@ -73,7 +73,7 @@ let periodNames: [(Equities_V1_Period, String)] = [
 func companyDirect(_ ticker: String, sources: [Source], periods: [Equities_V1_Period], sync: Bool = true,
                    progress: @escaping @MainActor (String) -> Void) async throws -> (CompanyData, String) {
     guard let store = LocalCompanies.store else { throw APIError.server("the local store couldn't be opened") }
-    var items: [String: Equities_V1_Item] = [:]
+    var items: [String: Equities_Records_V1_Item] = [:]
     for case let .reported(item, _) in sources { items[itemName(item)] = item }
     let periodOf = Dictionary(uniqueKeysWithValues: periodNames.map { ($0.1, $0.0) })
     let wanted = periodNames.filter { periods.contains($0.0) }.map(\.1)
