@@ -45,8 +45,8 @@ fn main() {
     let store = LocalStore::open(args[0].clone()).unwrap();
     let days: u32 = args[2].parse().unwrap();
     let t = std::time::Instant::now();
-    let read = store.index_edinet(Arc::new(Ureq), key.clone(), days);
+    let read = store.index_edinet_now(Arc::new(Ureq), key.clone(), days);
     println!("indexed {:?} days in {:.0?}", read.map_err(|e| e.to_string()), t.elapsed());
-    let synced = store.sync(Arc::new(Ureq), String::new(), Some(key), args[1].clone(), Arc::new(Print));
+    let synced = store.sync_now(Arc::new(Ureq), String::new(), Some(key), args[1].clone(), Arc::new(Print));
     println!("{:?} in {:.0?}", synced.map_err(|e| e.to_string()), t.elapsed());
 }
