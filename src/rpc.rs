@@ -452,12 +452,25 @@ fn owner_only(app: &App, who: Option<&crate::access::Identity>, what: &str) -> R
 /// reads the others from Keybase itself.
 const CREDENTIAL_SERVICES: [&str; 3] = ["tiingo", "edinet", "keybase"];
 
+/// Who may have the keys: an owner (PORTFOLIO_OWNERS) signed in as
+/// themselves, or one of the service tokens named for it (CREDENTIAL_TOKENS,
+/// by client ID), not any token Cloudflare's policy lets through.
+fn may_have_keys(owners: &[String], tokens: &[String], who: Option<&crate::access::Identity>) -> bool {
+    match who {
+        Some(crate::access::Identity::Person(email)) => owners.contains(&email.to_lowercase()),
+        Some(crate::access::Identity::ServiceToken(id)) => tokens.iter().any(|t| t == id),
+        None => false,
+    }
+}
+
 async fn credentials(State(app): State<Arc<App>>, who: Option<Extension<crate::access::Identity>>, headers: HeaderMap, body: Bytes)
     -> Result<Response, ConnectError>
 {
     let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
     let _: pb::CredentialsRequest = codec.decode(&body)?;
-    owner_only(&app, who.as_deref(), "a key")?;
+    if app.access.is_some() && !may_have_keys(&app.portfolio_owners, &app.credential_tokens, who.as_deref()) {
+        return Err(ConnectError::new("permission_denied", "the keys are their owner's"));
+    }
     // KEYBASE_ETC, else the owner's: /keybase/private/atec/etc. Read with
     // Keybase's client, which needs no mounted filesystem. The keys are
     // never logged.
@@ -652,6 +665,19 @@ fn period_of(name: &str) -> Option<pb::Period> { PERIODS.iter().find(|x| x.1 == 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keys_go_to_owners_and_named_tokens_only() {
+        use crate::access::Identity;
+        let owners = vec!["owner@example.com".to_string()];
+        let tokens = vec!["named.access".to_string()];
+        assert!(may_have_keys(&owners, &tokens, Some(&Identity::Person("Owner@Example.com".into()))));
+        assert!(!may_have_keys(&owners, &tokens, Some(&Identity::Person("someone@example.com".into()))));
+        assert!(may_have_keys(&owners, &tokens, Some(&Identity::ServiceToken("named.access".into()))));
+        assert!(!may_have_keys(&owners, &tokens, Some(&Identity::ServiceToken("other.access".into()))));
+        assert!(!may_have_keys(&owners, &[], Some(&Identity::ServiceToken("named.access".into()))));
+        assert!(!may_have_keys(&owners, &tokens, None));
+    }
 
     /// The .proto's Item and equities::Item name the same items, and each
     /// converts to the other by name.
