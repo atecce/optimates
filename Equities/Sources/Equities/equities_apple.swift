@@ -565,15 +565,6 @@ public protocol LocalStoreProtocol: AnyObject, Sendable {
     func has(ticker: String) throws  -> Bool
     
     /**
-     * `ticker`'s daily market values from the prices and reports kept here,
-     * valued as the server values them (equities::local::market), with the
-     * FRED series that takes fetched through `http` (without them, no cost
-     * of equity or model price-to-book). Empty without prices. Blocks:
-     * call it off the main thread.
-     */
-    func market(http: Http, ticker: String) throws  -> [Market]
-    
-    /**
      * `ticker`'s series kept here: each item of `items` ("Revenue") in each
      * of `periods` ("3m", "12m", "pit") that has data, as the API serves
      * them (equities::local).
@@ -581,27 +572,42 @@ public protocol LocalStoreProtocol: AnyObject, Sendable {
     func series(ticker: String, items: [String], periods: [String]) throws  -> [LocalSeries]
     
     /**
-     * Bring `ticker`'s company up to date from its own register: MOPS for
-     * a Taipei listing ("2330.TW"), EDGAR for the rest (with `contact` as
-     * the SEC's User-Agent). Blocks while it fetches: call it off the main
-     * thread.
+     * Read up to `days` of EDINET's day lists not yet indexed, newest first.
      */
-    func sync(http: Http, contact: String, edinetKey: String?, ticker: String, progress: SyncProgress) throws  -> SyncSummary
+    func indexEdinet(http: Http, key: String, days: UInt32) async throws  -> UInt32
     
     /**
-     * Bring `ticker`'s company up to date from EDGAR through `http`, with
-     * `contact` as the User-Agent the SEC asks for. Blocks while it
-     * fetches (a first sync, a minute or two): call it off the main thread.
+     * After a visit to `ticker`'s screen, in the background: the EDINET
+     * index reaching back a little (a Tokyo listing, with `edinet_key`),
+     * the company brought up to date from its register (only what it
+     * lacks), its prices with `tiingo_key` (a US listing; Tiingo has no
+     * others), the visit counted, and the store kept under `budget` bytes.
+     * Each step's failure (offline, a limit reached) leaves the rest to go
+     * on. Returns the names of companies the budget dropped.
      */
-    func syncEdgar(http: Http, contact: String, ticker: String, progress: SyncProgress) throws  -> SyncSummary
+    func keep(http: Http, contact: String, edinetKey: String?, tiingoKey: String?, ticker: String, budget: UInt64) async  -> [String]
     
     /**
-     * Bring `ticker`'s prices up to date from Tiingo through `http`, with
-     * the user's own `key`: the whole history the first time, then the
-     * days since. The company must be kept (sync it from EDGAR first).
-     * Returns the days added. Blocks: call it off the main thread.
+     * `ticker`'s daily market values from what's kept (FRED's series
+     * fetched through `http`).
      */
-    func syncPrices(http: Http, key: String, ticker: String) throws  -> UInt32
+    func market(http: Http, ticker: String) async throws  -> [Market]
+    
+    /**
+     * `ticker` valued by each model of `published`.
+     */
+    func modelValues(http: Http, published: String, ticker: String) async throws  -> [ModelValue]
+    
+    /**
+     * Bring `ticker`'s company up to date from its register (EDGAR, MOPS,
+     * or EDINET from the index with `edinet_key`).
+     */
+    func sync(http: Http, contact: String, edinetKey: String?, ticker: String, progress: SyncProgress) async throws  -> SyncSummary
+    
+    /**
+     * Bring `ticker`'s prices up to date from Tiingo with `key`.
+     */
+    func syncPrices(http: Http, key: String, ticker: String) async throws  -> UInt32
     
     /**
      * Keep the store under `budget` bytes: drop what the rule says, lowest
@@ -629,22 +635,6 @@ public protocol LocalStoreProtocol: AnyObject, Sendable {
      * The oldest day the EDINET index reaches back to, if any.
      */
     func edinetIndexedFrom() throws  -> Int32?
-    
-    /**
-     * Read up to `days` of EDINET's day lists not yet indexed, newest
-     * first (the last week always again), with the user's `key`. Returns
-     * how many were read. Blocks: call it off the main thread.
-     */
-    func indexEdinet(http: Http, key: String, days: UInt32) throws  -> UInt32
-    
-    /**
-     * `ticker` valued by each model of `published` (the JSON the batch job
-     * publishes), at its latest market day kept here (its market values,
-     * with the FRED series fetched through `http`). Empty without market
-     * values (no prices kept), or without a positive book value. Blocks:
-     * call it off the main thread.
-     */
-    func modelValues(http: Http, published: String, ticker: String) throws  -> [ModelValue]
     
 }
 /**
@@ -727,23 +717,6 @@ open func has(ticker: String)throws  -> Bool  {
 }
     
     /**
-     * `ticker`'s daily market values from the prices and reports kept here,
-     * valued as the server values them (equities::local::market), with the
-     * FRED series that takes fetched through `http` (without them, no cost
-     * of equity or model price-to-book). Empty without prices. Blocks:
-     * call it off the main thread.
-     */
-open func market(http: Http, ticker: String)throws  -> [Market]  {
-    return try  FfiConverterSequenceTypeMarket.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
-    uniffi_equities_apple_fn_method_localstore_market(
-            self.uniffiCloneHandle(),
-        FfiConverterTypeHttp_lower(http),
-        FfiConverterString.lower(ticker),$0
-    )
-})
-}
-    
-    /**
      * `ticker`'s series kept here: each item of `items` ("Revenue") in each
      * of `periods` ("3m", "12m", "pit") that has data, as the API serves
      * them (equities::local).
@@ -760,56 +733,132 @@ open func series(ticker: String, items: [String], periods: [String])throws  -> [
 }
     
     /**
-     * Bring `ticker`'s company up to date from its own register: MOPS for
-     * a Taipei listing ("2330.TW"), EDGAR for the rest (with `contact` as
-     * the SEC's User-Agent). Blocks while it fetches: call it off the main
-     * thread.
+     * Read up to `days` of EDINET's day lists not yet indexed, newest first.
      */
-open func sync(http: Http, contact: String, edinetKey: String?, ticker: String, progress: SyncProgress)throws  -> SyncSummary  {
-    return try  FfiConverterTypeSyncSummary_lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
-    uniffi_equities_apple_fn_method_localstore_sync(
-            self.uniffiCloneHandle(),
-        FfiConverterTypeHttp_lower(http),
-        FfiConverterString.lower(contact),
-        FfiConverterOptionString.lower(edinetKey),
-        FfiConverterString.lower(ticker),
-        FfiConverterTypeSyncProgress_lower(progress),$0
-    )
-})
+open func indexEdinet(http: Http, key: String, days: UInt32)async throws  -> UInt32  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_equities_apple_fn_method_localstore_index_edinet(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeHttp_lower(http),FfiConverterString.lower(key),FfiConverterUInt32.lower(days)
+                )
+            },
+            pollFunc: ffi_equities_apple_rust_future_poll_u32,
+            completeFunc: ffi_equities_apple_rust_future_complete_u32,
+            freeFunc: ffi_equities_apple_rust_future_free_u32,
+            liftFunc: FfiConverterUInt32.lift,
+            errorHandler: FfiConverterTypeLocalError_lift
+        )
 }
     
     /**
-     * Bring `ticker`'s company up to date from EDGAR through `http`, with
-     * `contact` as the User-Agent the SEC asks for. Blocks while it
-     * fetches (a first sync, a minute or two): call it off the main thread.
+     * After a visit to `ticker`'s screen, in the background: the EDINET
+     * index reaching back a little (a Tokyo listing, with `edinet_key`),
+     * the company brought up to date from its register (only what it
+     * lacks), its prices with `tiingo_key` (a US listing; Tiingo has no
+     * others), the visit counted, and the store kept under `budget` bytes.
+     * Each step's failure (offline, a limit reached) leaves the rest to go
+     * on. Returns the names of companies the budget dropped.
      */
-open func syncEdgar(http: Http, contact: String, ticker: String, progress: SyncProgress)throws  -> SyncSummary  {
-    return try  FfiConverterTypeSyncSummary_lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
-    uniffi_equities_apple_fn_method_localstore_sync_edgar(
-            self.uniffiCloneHandle(),
-        FfiConverterTypeHttp_lower(http),
-        FfiConverterString.lower(contact),
-        FfiConverterString.lower(ticker),
-        FfiConverterTypeSyncProgress_lower(progress),$0
-    )
-})
+open func keep(http: Http, contact: String, edinetKey: String?, tiingoKey: String?, ticker: String, budget: UInt64)async  -> [String]  {
+    return
+        try!  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_equities_apple_fn_method_localstore_keep(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeHttp_lower(http),FfiConverterString.lower(contact),FfiConverterOptionString.lower(edinetKey),FfiConverterOptionString.lower(tiingoKey),FfiConverterString.lower(ticker),FfiConverterUInt64.lower(budget)
+                )
+            },
+            pollFunc: ffi_equities_apple_rust_future_poll_rust_buffer,
+            completeFunc: ffi_equities_apple_rust_future_complete_rust_buffer,
+            freeFunc: ffi_equities_apple_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceString.lift,
+            errorHandler: nil
+            
+        )
 }
     
     /**
-     * Bring `ticker`'s prices up to date from Tiingo through `http`, with
-     * the user's own `key`: the whole history the first time, then the
-     * days since. The company must be kept (sync it from EDGAR first).
-     * Returns the days added. Blocks: call it off the main thread.
+     * `ticker`'s daily market values from what's kept (FRED's series
+     * fetched through `http`).
      */
-open func syncPrices(http: Http, key: String, ticker: String)throws  -> UInt32  {
-    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
-    uniffi_equities_apple_fn_method_localstore_sync_prices(
-            self.uniffiCloneHandle(),
-        FfiConverterTypeHttp_lower(http),
-        FfiConverterString.lower(key),
-        FfiConverterString.lower(ticker),$0
-    )
-})
+open func market(http: Http, ticker: String)async throws  -> [Market]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_equities_apple_fn_method_localstore_market(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeHttp_lower(http),FfiConverterString.lower(ticker)
+                )
+            },
+            pollFunc: ffi_equities_apple_rust_future_poll_rust_buffer,
+            completeFunc: ffi_equities_apple_rust_future_complete_rust_buffer,
+            freeFunc: ffi_equities_apple_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeMarket.lift,
+            errorHandler: FfiConverterTypeLocalError_lift
+        )
+}
+    
+    /**
+     * `ticker` valued by each model of `published`.
+     */
+open func modelValues(http: Http, published: String, ticker: String)async throws  -> [ModelValue]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_equities_apple_fn_method_localstore_model_values(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeHttp_lower(http),FfiConverterString.lower(published),FfiConverterString.lower(ticker)
+                )
+            },
+            pollFunc: ffi_equities_apple_rust_future_poll_rust_buffer,
+            completeFunc: ffi_equities_apple_rust_future_complete_rust_buffer,
+            freeFunc: ffi_equities_apple_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeModelValue.lift,
+            errorHandler: FfiConverterTypeLocalError_lift
+        )
+}
+    
+    /**
+     * Bring `ticker`'s company up to date from its register (EDGAR, MOPS,
+     * or EDINET from the index with `edinet_key`).
+     */
+open func sync(http: Http, contact: String, edinetKey: String?, ticker: String, progress: SyncProgress)async throws  -> SyncSummary  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_equities_apple_fn_method_localstore_sync(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeHttp_lower(http),FfiConverterString.lower(contact),FfiConverterOptionString.lower(edinetKey),FfiConverterString.lower(ticker),FfiConverterTypeSyncProgress_lower(progress)
+                )
+            },
+            pollFunc: ffi_equities_apple_rust_future_poll_rust_buffer,
+            completeFunc: ffi_equities_apple_rust_future_complete_rust_buffer,
+            freeFunc: ffi_equities_apple_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeSyncSummary_lift,
+            errorHandler: FfiConverterTypeLocalError_lift
+        )
+}
+    
+    /**
+     * Bring `ticker`'s prices up to date from Tiingo with `key`.
+     */
+open func syncPrices(http: Http, key: String, ticker: String)async throws  -> UInt32  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_equities_apple_fn_method_localstore_sync_prices(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeHttp_lower(http),FfiConverterString.lower(key),FfiConverterString.lower(ticker)
+                )
+            },
+            pollFunc: ffi_equities_apple_rust_future_poll_u32,
+            completeFunc: ffi_equities_apple_rust_future_complete_u32,
+            freeFunc: ffi_equities_apple_rust_future_free_u32,
+            liftFunc: FfiConverterUInt32.lift,
+            errorHandler: FfiConverterTypeLocalError_lift
+        )
 }
     
     /**
@@ -869,40 +918,6 @@ open func edinetIndexedFrom()throws  -> Int32?  {
     return try  FfiConverterOptionInt32.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
     uniffi_equities_apple_fn_method_localstore_edinet_indexed_from(
             self.uniffiCloneHandle(),$0
-    )
-})
-}
-    
-    /**
-     * Read up to `days` of EDINET's day lists not yet indexed, newest
-     * first (the last week always again), with the user's `key`. Returns
-     * how many were read. Blocks: call it off the main thread.
-     */
-open func indexEdinet(http: Http, key: String, days: UInt32)throws  -> UInt32  {
-    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
-    uniffi_equities_apple_fn_method_localstore_index_edinet(
-            self.uniffiCloneHandle(),
-        FfiConverterTypeHttp_lower(http),
-        FfiConverterString.lower(key),
-        FfiConverterUInt32.lower(days),$0
-    )
-})
-}
-    
-    /**
-     * `ticker` valued by each model of `published` (the JSON the batch job
-     * publishes), at its latest market day kept here (its market values,
-     * with the FRED series fetched through `http`). Empty without market
-     * values (no prices kept), or without a positive book value. Blocks:
-     * call it off the main thread.
-     */
-open func modelValues(http: Http, published: String, ticker: String)throws  -> [ModelValue]  {
-    return try  FfiConverterSequenceTypeModelValue.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
-    uniffi_equities_apple_fn_method_localstore_model_values(
-            self.uniffiCloneHandle(),
-        FfiConverterTypeHttp_lower(http),
-        FfiConverterString.lower(published),
-        FfiConverterString.lower(ticker),$0
     )
 })
 }
@@ -1643,6 +1658,54 @@ fileprivate struct FfiConverterSequenceTypeModelValue: FfiConverterRustBuffer {
         return seq
     }
 }
+private let UNIFFI_RUST_FUTURE_POLL_READY: Int8 = 0
+private let UNIFFI_RUST_FUTURE_POLL_WAKE: Int8 = 1
+
+fileprivate let uniffiContinuationHandleMap = UniffiHandleMap<UnsafeContinuation<Int8, Never>>()
+
+fileprivate func uniffiRustCallAsync<F, T>(
+    rustFutureFunc: () -> UInt64,
+    pollFunc: (UInt64, @escaping UniffiRustFutureContinuationCallback, UInt64) -> (),
+    completeFunc: (UInt64, UnsafeMutablePointer<RustCallStatus>) -> F,
+    freeFunc: (UInt64) -> (),
+    liftFunc: (F) throws -> T,
+    errorHandler: ((RustBuffer) throws -> Swift.Error)?
+) async throws -> T {
+    // Make sure to call the ensure init function since future creation doesn't have a
+    // RustCallStatus param, so doesn't use makeRustCall()
+    uniffiEnsureEquitiesAppleInitialized()
+    let rustFuture = rustFutureFunc()
+    defer {
+        freeFunc(rustFuture)
+    }
+    var pollResult: Int8;
+    repeat {
+        pollResult = await withUnsafeContinuation {
+            pollFunc(
+                rustFuture,
+                { handle, pollResult in
+                    uniffiFutureContinuationCallback(handle: handle, pollResult: pollResult)
+                },
+                uniffiContinuationHandleMap.insert(obj: $0)
+            )
+        }
+    } while pollResult != UNIFFI_RUST_FUTURE_POLL_READY
+
+    return try liftFunc(makeRustCall(
+        { completeFunc(rustFuture, $0) },
+        errorHandler: errorHandler
+    ))
+}
+
+// Callback handlers for an async calls.  These are invoked by Rust when the future is ready.  They
+// lift the return value or error and resume the suspended function.
+fileprivate func uniffiFutureContinuationCallback(handle: UInt64, pollResult: Int8) {
+    if let continuation = try? uniffiContinuationHandleMap.remove(handle: handle) {
+        continuation.resume(returning: pollResult)
+    } else {
+        print("uniffiFutureContinuationCallback invalid handle")
+    }
+}
 /**
  * The budget when the app sets none (exported, so the app and the store
  * agree).
@@ -1675,19 +1738,25 @@ private let initializationResult: InitializationResult = {
     if (uniffi_equities_apple_checksum_method_localstore_has() != 63720) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_equities_apple_checksum_method_localstore_market() != 6384) {
-        return InitializationResult.apiChecksumMismatch
-    }
     if (uniffi_equities_apple_checksum_method_localstore_series() != 56314) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_equities_apple_checksum_method_localstore_sync() != 25120) {
+    if (uniffi_equities_apple_checksum_method_localstore_index_edinet() != 56077) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_equities_apple_checksum_method_localstore_sync_edgar() != 53865) {
+    if (uniffi_equities_apple_checksum_method_localstore_keep() != 40156) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_equities_apple_checksum_method_localstore_sync_prices() != 48048) {
+    if (uniffi_equities_apple_checksum_method_localstore_market() != 40557) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_model_values() != 10071) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_sync() != 4641) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_sync_prices() != 17527) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_method_localstore_evict() != 58409) {
@@ -1703,12 +1772,6 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_method_localstore_edinet_indexed_from() != 36709) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_equities_apple_checksum_method_localstore_index_edinet() != 47881) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_equities_apple_checksum_method_localstore_model_values() != 22072) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_method_syncprogress_line() != 30203) {
