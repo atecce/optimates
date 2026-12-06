@@ -66,14 +66,16 @@ let periodNames: [(Equities_V1_Period, String)] = [
     (.quarter, "3m"), (.halfYear, "6m"), (.nineMonths, "9m"), (.year, "12m"), (.pointInTime, "pit"),
 ]
 
-/// A company's dashboard from the local store, syncing it from EDGAR first
-/// if it isn't kept: the reported lines of `sources`, and, with a Tiingo key
-/// (Settings), its market lines from its prices, brought up to date and
+/// A company's dashboard from the local store: the reported lines of
+/// `sources`, and, with a Tiingo key, its market lines from its prices,
 /// valued here as the server values them (equities::local::market), as the
-/// charts read them, and what to say of the prices: where they're from, or
-/// why they aren't current. Off the main thread; `progress` hears each
-/// filing a sync reads, and the prices.
-func companyDirect(_ ticker: String, sources: [Source], periods: [Equities_V1_Period],
+/// charts read them, and what to say of where they're from. With `sync`
+/// (the default), brought up to date from the sources first: EDGAR's
+/// filings the device lacks, and the days of prices since; without it,
+/// only what's kept is read (no network for the filings and prices; a
+/// company not kept is still synced, there being nothing to read). Off the
+/// main thread; `progress` hears each filing a sync reads, and the prices.
+func companyDirect(_ ticker: String, sources: [Source], periods: [Equities_V1_Period], sync: Bool = true,
                    progress: @escaping @MainActor (String) -> Void) async throws -> (CompanyData, String) {
     guard let store = LocalCompanies.store else { throw APIError.server("the local store couldn't be opened") }
     var items: [String: Equities_V1_Item] = [:]
@@ -86,15 +88,21 @@ func companyDirect(_ ticker: String, sources: [Source], periods: [Equities_V1_Pe
     let (series, market, note) = try await Task.detached {
         if !(try store.has(ticker: ticker)) {
             _ = try store.syncEdgar(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: lines)
+        } else if sync {
+            // Only the filings it lacks; offline, what's kept is read.
+            do { _ = try store.syncEdgar(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: lines) }
+            catch { lines.line(text: "EDGAR not reached: \(error)") }
         }
         let series = try store.series(ticker: ticker, items: names, periods: wanted)
         guard let key else { return (series, [Market](), "from EDGAR, kept on this device; prices need a Tiingo key") }
         // Prices are worth having without being current: a failed sync
         // (offline, a limit reached) still values what's kept.
-        lines.line(text: "prices from Tiingo…")
         var note = "from EDGAR and Tiingo, kept on this device"
-        do { _ = try store.syncPrices(http: URLSessionHttp(), key: key, ticker: ticker) }
-        catch { note = "from EDGAR, kept on this device; prices not updated: \(error)" }
+        if sync {
+            lines.line(text: "prices from Tiingo…")
+            do { _ = try store.syncPrices(http: URLSessionHttp(), key: key, ticker: ticker) }
+            catch { note = "from EDGAR, kept on this device; prices not updated: \(error)" }
+        }
         return (series, try store.market(http: URLSessionHttp(), ticker: ticker), note)
     }.value
     var data = CompanyData()
