@@ -7,6 +7,8 @@ import AppKit
 struct OptimatesApp: App {
     init() {
         #if os(macOS)
+        // `--set-key`, `--check-key`: done before any window.
+        if let status = ServiceKeys.commandLine(CommandLine.arguments) { exit(status) }
         // Run from `swift run` there is no app bundle: make it a regular app
         // with a Dock icon and a window that takes focus.
         NSApplication.shared.setActivationPolicy(.regular)

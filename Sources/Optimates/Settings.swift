@@ -100,27 +100,107 @@ enum Keychain {
     }
 }
 
-/// The owner's keys to the sources, from atec.pub (its Credentials call:
-/// read from the owner's Keybase there, served only to them), kept in this
-/// device's Keychain as "<service>Key"; asked for at most once a day. A
-/// stand-in until the app is a Keybase device itself.
+/// The owner's keys to the sources ("tiingo", "edinet"), in iCloud
+/// Keychain: synced to every device on the owner's Apple account, in the
+/// group the phone and Mac apps share (the phone app's own). Apple holds
+/// them, whatever wrote them: atec.pub (Credentials), Keybase, the Mac app
+/// (`--set-key`). An app without the group's entitlement (the Mac app
+/// before its profile) keeps them in this device's Keychain instead.
+enum ServiceKeys {
+    static let group = "Y82E2K77P5.pub.atec.optimates"
+    private static let service = "pub.atec.optimates.keys"
+
+    private static func query(_ name: String, group: String?) -> [String: Any] {
+        var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                kSecAttrService as String: service,
+                                kSecAttrAccount as String: name,
+                                kSecAttrSynchronizable as String: true,
+                                kSecUseDataProtectionKeychain as String: true]
+        if let group { q[kSecAttrAccessGroup as String] = group }
+        return q
+    }
+
+    /// The key, synced, else as kept on this device before.
+    static func get(_ name: String) -> String? {
+        var q = query(name, group: nil)
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        if SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess, let data = item as? Data,
+           let key = String(data: data, encoding: .utf8), !key.isEmpty {
+            return key
+        }
+        return Keychain.get("\(name)Key")
+    }
+
+    /// Keeps the key, synced if this app may; whether it is synced.
+    @discardableResult
+    static func set(_ name: String, _ value: String) -> Bool {
+        let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return false }
+        SecItemDelete(query(name, group: group) as CFDictionary)
+        var q = query(name, group: group)
+        q[kSecValueData as String] = Data(value.utf8)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        if SecItemAdd(q as CFDictionary, nil) == errSecSuccess {
+            // The copy kept on this device before, now superseded.
+            Keychain.set("\(name)Key", "")
+            return true
+        }
+        Keychain.set("\(name)Key", value)
+        return false
+    }
+
+    #if os(macOS)
+    /// `Optimates --set-key NAME < key` keeps a key (into iCloud Keychain,
+    /// to every device); `--check-key NAME < key` says whether the kept one
+    /// is the same, showing neither. The exit status, if either was asked.
+    static func commandLine(_ arguments: [String]) -> Int32? {
+        for (flag, check) in [("--set-key", false), ("--check-key", true)] {
+            guard let i = arguments.firstIndex(of: flag) else { continue }
+            guard i + 1 < arguments.count else {
+                FileHandle.standardError.write(Data("usage: Optimates \(flag) NAME < key\n".utf8))
+                return 2
+            }
+            let name = arguments[i + 1]
+            let given = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let say = { (s: String) in FileHandle.standardError.write(Data("\(name): \(s)\n".utf8)) }
+            if check {
+                let same = get(name) == given && !given.isEmpty
+                say(same ? "the same" : "not the same")
+                return same ? 0 : 1
+            }
+            guard !given.isEmpty else { say("nothing on standard input"); return 2 }
+            say(set(name, given) ? "kept in iCloud Keychain, for every device" : "kept on this Mac only (no keychain group yet)")
+            return 0
+        }
+        return nil
+    }
+    #endif
+}
+
+/// The owner's keys from atec.pub (its Credentials call: read from the
+/// owner's Keybase there, served only to them), into ServiceKeys; asked for
+/// at most once a day, and not at all once every key is there.
 enum Credentials {
     private static let fetchedKey = "credentialsFetched"
 
     static func refresh() async {
+        if ServiceKeys.get("tiingo") != nil, ServiceKeys.get("edinet") != nil { return }
         let last = UserDefaults.standard.double(forKey: fetchedKey)
         guard Date().timeIntervalSince1970 - last > 86_400 else { return }
         guard let reply = try? await API.current().call(.credentials, Equities_V1_CredentialsRequest()) else { return }
-        for c in reply.credentials where !c.key.isEmpty { Keychain.set("\(c.service)Key", c.key) }
+        for c in reply.credentials where !c.key.isEmpty { ServiceKeys.set(c.service, c.key) }
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: fetchedKey)
     }
 }
 
-/// The owner's Tiingo key, for prices read on the device: from the Keychain
-/// (Credentials), else TIINGO_API_KEY.
+/// The owner's Tiingo key, for prices read on the device: ServiceKeys',
+/// else TIINGO_API_KEY.
 enum TiingoKey {
     static var value: String? {
-        let key = Keychain.get("tiingoKey") ?? ProcessInfo.processInfo.environment["TIINGO_API_KEY"] ?? ""
+        let key = ServiceKeys.get("tiingo") ?? ProcessInfo.processInfo.environment["TIINGO_API_KEY"] ?? ""
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
@@ -216,11 +296,11 @@ struct SettingsView: View {
     }
 }
 
-/// The owner's EDINET key, for Tokyo listings read on the device: from the
-/// Keychain (Credentials), else EDINET_API_KEY.
+/// The owner's EDINET key, for Tokyo listings read on the device:
+/// ServiceKeys', else EDINET_API_KEY.
 enum EdinetKey {
     static var value: String? {
-        let key = Keychain.get("edinetKey") ?? ProcessInfo.processInfo.environment["EDINET_API_KEY"] ?? ""
+        let key = ServiceKeys.get("edinet") ?? ProcessInfo.processInfo.environment["EDINET_API_KEY"] ?? ""
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
