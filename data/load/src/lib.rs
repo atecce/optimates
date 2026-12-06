@@ -41,6 +41,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("016_security_isin", include_str!("../migrations/016_security_isin.sql")),
     ("017_model_value", include_str!("../migrations/017_model_value.sql")),
     ("018_stooq", include_str!("../migrations/018_stooq.sql")),
+    ("019_market_inputs", include_str!("../migrations/019_market_inputs.sql")),
 ];
 
 /// `host=localhost dbname=financials` unless `STORE_URL` says otherwise.
@@ -300,9 +301,10 @@ impl Store {
         Ok(written as usize)
     }
 
-    /// Daily market values, as `equities::valuation::market` computed them,
-    /// with their ratios (the record's methods): the table keeps them
-    /// computed for the API's and SQL's readers, for now.
+    /// Daily market values, as `equities::valuation::market` computed them:
+    /// what was known each day (market_day), the record's stored values.
+    /// The ratios are the `market` view's, computed as the record's methods
+    /// compute them (migration 019).
     pub fn write_market(&mut self, days: &[Market]) -> Result<usize, Box<dyn Error>> {
         let opt = |v: Option<f64>| v.filter(|x| x.is_finite()).map_or("\\N".to_string(), |x| format!("{:e}", x));
         let mut rows = BTreeMap::new();
@@ -312,19 +314,19 @@ impl Store {
         }
         let mut buf = Vec::new();
         for ((t, d, c), m) in &rows {
-            writeln!(buf, "{}\t{}\t{}\t{:e}\t{:e}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", t, d, c, m.close, m.market_cap,
-                opt(m.price_to_book()), opt(m.return_on_equity()), opt(m.earnings_yield()),
-                opt(m.cost_of_equity), opt(m.persistence), opt(m.fair_price_to_book()), opt(m.model_premium()))?;
+            writeln!(buf, "{}\t{}\t{}\t{:e}\t{:e}\t{}\t{}\t{}\t{}\t{}", t, d, c, m.close, m.market_cap,
+                opt(m.book), opt(m.income), opt(m.average_book), opt(m.cost_of_equity), opt(m.persistence))?;
         }
         let mut tx = self.db.transaction()?;
-        copy(&mut tx, "CREATE TEMP TABLE tmp_market (LIKE market) ON COMMIT DROP",
-            "COPY tmp_market (ticker, date, currency, close, market_cap, price_to_book, return_on_equity, earnings_yield,
-                              cost_of_equity, persistence, fair_price_to_book, model_premium) FROM STDIN", &buf)?;
-        tx.execute("INSERT INTO market SELECT * FROM tmp_market ON CONFLICT (ticker, date, currency) DO UPDATE SET
-                    close = EXCLUDED.close, market_cap = EXCLUDED.market_cap, price_to_book = EXCLUDED.price_to_book,
-                    return_on_equity = EXCLUDED.return_on_equity, earnings_yield = EXCLUDED.earnings_yield,
-                    cost_of_equity = EXCLUDED.cost_of_equity, persistence = EXCLUDED.persistence,
-                    fair_price_to_book = EXCLUDED.fair_price_to_book, model_premium = EXCLUDED.model_premium", &[])?;
+        copy(&mut tx, "CREATE TEMP TABLE tmp_market (LIKE market_day) ON COMMIT DROP",
+            "COPY tmp_market (ticker, date, currency, close, market_cap, book, income, average_book,
+                              cost_of_equity, persistence) FROM STDIN", &buf)?;
+        tx.execute("INSERT INTO market_day (ticker, date, currency, close, market_cap, cost_of_equity, persistence, book, income, average_book)
+                    SELECT ticker, date, currency, close, market_cap, cost_of_equity, persistence, book, income, average_book FROM tmp_market
+                    ON CONFLICT (ticker, date, currency) DO UPDATE SET
+                    close = EXCLUDED.close, market_cap = EXCLUDED.market_cap, book = EXCLUDED.book,
+                    income = EXCLUDED.income, average_book = EXCLUDED.average_book,
+                    cost_of_equity = EXCLUDED.cost_of_equity, persistence = EXCLUDED.persistence", &[])?;
         tx.execute("SELECT refresh_listing(ticker) FROM (SELECT DISTINCT ticker FROM tmp_market) t", &[])?;
         tx.commit()?;
         Ok(rows.len())
