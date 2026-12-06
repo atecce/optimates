@@ -196,6 +196,9 @@ struct Dashboard: View {
     /// models the API has (load-valuation in data/load; MODELS.md in atecce/lib's equities).
     @AppStorage("valuationModelName") private var chosenModel = "fitted"
     @State private var models: [Equities_V1_ValuationModel] = []
+    /// Without the API's models: the company valued on this device by the
+    /// published fit (LocalCompanies.modelValues).
+    @State private var deviceModels: [ModelValue] = []
     /// The latest month-end's breakpoints of the characteristics across the
     /// listings (PublishedBreakpoints), to place this company among them.
     @State private var breakpoints: Equities.Breakpoints?
@@ -382,6 +385,18 @@ struct Dashboard: View {
                     .font(.callout)
                 }
                 if side == .stocks { characteristicsLine }
+                if side == .stocks, models.isEmpty, let first = deviceModels.first {
+                    // Valued here: each published model's value today, and
+                    // the market's over it.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Valued on this device, \(first.date.formattedDay), by the models fitted to every listing on \(first.fittedOn)")
+                            .font(.caption).foregroundStyle(.secondary)
+                        ForEach(deviceModels.filter { $0.value != nil }, id: \.name) { m in
+                            Text(deviceLine(m))
+                                .font(.callout)
+                        }
+                    }
+                }
                 if range == .custom {
                     HStack {
                         DatePicker("From", selection: date($rangeFrom), displayedComponents: .date)
@@ -439,6 +454,7 @@ struct Dashboard: View {
             defer {
                 Task {
                     await LocalCompanies.keep(ticker)
+                    if models.isEmpty { deviceModels = await LocalCompanies.modelValues(ticker) }
                     localLoads += 1
                 }
             }

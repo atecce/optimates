@@ -39,3 +39,25 @@ func ordinal(_ n: Int) -> String {
     }
     return "\(n)\(suffix)"
 }
+
+/// The published valuation models (load-valuation's fit of the last full
+/// month-end: models.json beside the breakpoints): fetched at most once a
+/// day into Caches, kept when the fetch fails; the JSON as published, for
+/// the local store (lib's valuation::Published).
+enum PublishedModels {
+    static let url = URL(string: "https://github.com/atecce/optimates/releases/download/breakpoints/models.json")!
+
+    static var file: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("models.json")
+    }
+
+    static func latest() async -> String? {
+        let modified = (try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate]) as? Date
+        if modified.map({ -$0.timeIntervalSinceNow > 86_400 }) ?? true,
+           let (data, response) = try? await URLSession.shared.data(from: url),
+           (response as? HTTPURLResponse)?.statusCode == 200 {
+            try? data.write(to: file)
+        }
+        return try? String(contentsOf: file, encoding: .utf8)
+    }
+}

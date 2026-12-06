@@ -20,10 +20,15 @@ use equities::{Issuer, Ticker};
 
 uniffi::setup_scaffolding!();
 
+// Dates cross the FFI as equities declares them (days since 1970).
+uniffi::use_remote_type!(equities::chrono::NaiveDate);
+
 /// Which companies the device keeps: visits, marks, eviction (LRU.md).
 pub mod cache;
 /// The device's index of EDINET's day lists, to find Tokyo companies' reports.
 pub mod edinet;
+/// A kept company valued by the published models.
+pub mod models;
 
 pub use equities;
 

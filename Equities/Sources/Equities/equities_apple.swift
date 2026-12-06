@@ -441,6 +441,22 @@ fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterInt32: FfiConverterPrimitive {
+    typealias FfiType = Int32
+    typealias SwiftType = Int32
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Int32 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: Int32, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
     typealias FfiType = UInt64
     typealias SwiftType = UInt64
@@ -451,6 +467,22 @@ fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
 
     public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
         writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterDouble: FfiConverterPrimitive {
+    typealias FfiType = Double
+    typealias SwiftType = Double
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Double {
+        return try lift(readDouble(&buf))
+    }
+
+    public static func write(_ value: Double, into buf: inout [UInt8]) {
+        writeDouble(&buf, lower(value))
     }
 }
 
@@ -549,6 +581,14 @@ public protocol LocalStoreProtocol: AnyObject, Sendable {
     func series(ticker: String, items: [String], periods: [String]) throws  -> [LocalSeries]
     
     /**
+     * Bring `ticker`'s company up to date from its own register: MOPS for
+     * a Taipei listing ("2330.TW"), EDGAR for the rest (with `contact` as
+     * the SEC's User-Agent). Blocks while it fetches: call it off the main
+     * thread.
+     */
+    func sync(http: Http, contact: String, edinetKey: String?, ticker: String, progress: SyncProgress) throws  -> SyncSummary
+    
+    /**
      * Bring `ticker`'s company up to date from EDGAR through `http`, with
      * `contact` as the User-Agent the SEC asks for. Blocks while it
      * fetches (a first sync, a minute or two): call it off the main thread.
@@ -584,6 +624,27 @@ public protocol LocalStoreProtocol: AnyObject, Sendable {
      * A visit to `ticker`'s company: its screen opened, now.
      */
     func visit(ticker: String) throws 
+    
+    /**
+     * The oldest day the EDINET index reaches back to, if any.
+     */
+    func edinetIndexedFrom() throws  -> Int32?
+    
+    /**
+     * Read up to `days` of EDINET's day lists not yet indexed, newest
+     * first (the last week always again), with the user's `key`. Returns
+     * how many were read. Blocks: call it off the main thread.
+     */
+    func indexEdinet(http: Http, key: String, days: UInt32) throws  -> UInt32
+    
+    /**
+     * `ticker` valued by each model of `published` (the JSON the batch job
+     * publishes), at its latest market day kept here (its market values,
+     * with the FRED series fetched through `http`). Empty without market
+     * values (no prices kept), or without a positive book value. Blocks:
+     * call it off the main thread.
+     */
+    func modelValues(http: Http, published: String, ticker: String) throws  -> [ModelValue]
     
 }
 /**
@@ -699,6 +760,25 @@ open func series(ticker: String, items: [String], periods: [String])throws  -> [
 }
     
     /**
+     * Bring `ticker`'s company up to date from its own register: MOPS for
+     * a Taipei listing ("2330.TW"), EDGAR for the rest (with `contact` as
+     * the SEC's User-Agent). Blocks while it fetches: call it off the main
+     * thread.
+     */
+open func sync(http: Http, contact: String, edinetKey: String?, ticker: String, progress: SyncProgress)throws  -> SyncSummary  {
+    return try  FfiConverterTypeSyncSummary_lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_sync(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeHttp_lower(http),
+        FfiConverterString.lower(contact),
+        FfiConverterOptionString.lower(edinetKey),
+        FfiConverterString.lower(ticker),
+        FfiConverterTypeSyncProgress_lower(progress),$0
+    )
+})
+}
+    
+    /**
      * Bring `ticker`'s company up to date from EDGAR through `http`, with
      * `contact` as the User-Agent the SEC asks for. Blocks while it
      * fetches (a first sync, a minute or two): call it off the main thread.
@@ -780,6 +860,51 @@ open func visit(ticker: String)throws   {try rustCallWithError(FfiConverterTypeL
         FfiConverterString.lower(ticker),$0
     )
 }
+}
+    
+    /**
+     * The oldest day the EDINET index reaches back to, if any.
+     */
+open func edinetIndexedFrom()throws  -> Int32?  {
+    return try  FfiConverterOptionInt32.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_edinet_indexed_from(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * Read up to `days` of EDINET's day lists not yet indexed, newest
+     * first (the last week always again), with the user's `key`. Returns
+     * how many were read. Blocks: call it off the main thread.
+     */
+open func indexEdinet(http: Http, key: String, days: UInt32)throws  -> UInt32  {
+    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_index_edinet(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeHttp_lower(http),
+        FfiConverterString.lower(key),
+        FfiConverterUInt32.lower(days),$0
+    )
+})
+}
+    
+    /**
+     * `ticker` valued by each model of `published` (the JSON the batch job
+     * publishes), at its latest market day kept here (its market values,
+     * with the FRED series fetched through `http`). Empty without market
+     * values (no prices kept), or without a positive book value. Blocks:
+     * call it off the main thread.
+     */
+open func modelValues(http: Http, published: String, ticker: String)throws  -> [ModelValue]  {
+    return try  FfiConverterSequenceTypeModelValue.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_model_values(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeHttp_lower(http),
+        FfiConverterString.lower(published),
+        FfiConverterString.lower(ticker),$0
+    )
+})
 }
     
 
@@ -1023,6 +1148,81 @@ public func FfiConverterTypeSyncProgress_lower(_ value: SyncProgress) -> UInt64 
 
 
 /**
+ * One model's value of a company: its name and description, as the menus
+ * show them, its value (None where it can't value the company), and the
+ * market's, on `date`; `fitted_on` is the date the published fit is of.
+ */
+public struct ModelValue: Equatable, Hashable {
+    public var name: String
+    public var description: String
+    public var value: Double?
+    public var marketValue: Double
+    public var date: NaiveDate
+    public var fittedOn: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: String, description: String, value: Double?, marketValue: Double, date: NaiveDate, fittedOn: String) {
+        self.name = name
+        self.description = description
+        self.value = value
+        self.marketValue = marketValue
+        self.date = date
+        self.fittedOn = fittedOn
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ModelValue: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeModelValue: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ModelValue {
+        return
+            try ModelValue(
+                name: FfiConverterString.read(from: &buf), 
+                description: FfiConverterString.read(from: &buf), 
+                value: FfiConverterOptionDouble.read(from: &buf), 
+                marketValue: FfiConverterDouble.read(from: &buf), 
+                date: FfiConverterTypeNaiveDate.read(from: &buf), 
+                fittedOn: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ModelValue, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterString.write(value.description, into: &buf)
+        FfiConverterOptionDouble.write(value.value, into: &buf)
+        FfiConverterDouble.write(value.marketValue, into: &buf)
+        FfiConverterTypeNaiveDate.write(value.date, into: &buf)
+        FfiConverterString.write(value.fittedOn, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeModelValue_lift(_ buf: RustBuffer) throws -> ModelValue {
+    return try FfiConverterTypeModelValue.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeModelValue_lower(_ value: ModelValue) -> RustBuffer {
+    return FfiConverterTypeModelValue.lower(value)
+}
+
+
+/**
  * A company's pin: whether the cache keeps it (highlighted), and the
  * user's mark, if any (true: kept whatever its rank; false: dropped first).
  */
@@ -1251,6 +1451,54 @@ public func FfiConverterTypeLocalError_lower(_ value: LocalError) -> RustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionInt32: FfiConverterRustBuffer {
+    typealias SwiftType = Int32?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterInt32.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterInt32.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionDouble: FfiConverterRustBuffer {
+    typealias SwiftType = Double?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterDouble.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterDouble.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionBool: FfiConverterRustBuffer {
     typealias SwiftType = Bool?
 
@@ -1267,6 +1515,30 @@ fileprivate struct FfiConverterOptionBool: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterBool.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
+    typealias SwiftType = String?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterString.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterString.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -1346,6 +1618,31 @@ fileprivate struct FfiConverterSequenceTypeMarket: FfiConverterRustBuffer {
         return seq
     }
 }
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeModelValue: FfiConverterRustBuffer {
+    typealias SwiftType = [ModelValue]
+
+    public static func write(_ value: [ModelValue], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeModelValue.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ModelValue] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ModelValue]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeModelValue.read(from: &buf))
+        }
+        return seq
+    }
+}
 /**
  * The budget when the app sets none (exported, so the app and the store
  * agree).
@@ -1384,6 +1681,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_equities_apple_checksum_method_localstore_series() != 56314) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_equities_apple_checksum_method_localstore_sync() != 25120) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_equities_apple_checksum_method_localstore_sync_edgar() != 53865) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -1400,6 +1700,15 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_method_localstore_visit() != 56245) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_edinet_indexed_from() != 36709) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_index_edinet() != 47881) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_model_values() != 22072) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_method_syncprogress_line() != 30203) {

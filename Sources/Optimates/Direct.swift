@@ -234,3 +234,29 @@ func register(of ticker: String) -> String {
     let t = ticker.uppercased()
     return t.hasSuffix(".TW") ? "MOPS" : t.hasSuffix(".T") ? "EDINET" : "EDGAR"
 }
+
+extension LocalCompanies {
+    /// The company valued by each published model, on this device: empty
+    /// without the published models, or without market values kept (prices
+    /// need a Tiingo key). Off the main thread.
+    static func modelValues(_ ticker: String) async -> [ModelValue] {
+        guard let store, let published = await PublishedModels.latest() else { return [] }
+        return await Task.detached { (try? store.modelValues(http: URLSessionHttp(), published: published, ticker: ticker)) ?? [] }.value
+    }
+}
+
+extension NaiveDate {
+    /// Days since 1970 as a calendar day: "Dec 3, 2026".
+    var formattedDay: String {
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).day().year()
+        style.timeZone = TimeZone(identifier: "UTC")!
+        return Date(timeIntervalSince1970: TimeInterval(self) * 86_400).formatted(style)
+    }
+}
+
+/// "Fitted to prices (…): $1.5tn · the market ×3.47".
+func deviceLine(_ m: ModelValue) -> String {
+    guard let value = m.value else { return m.description }
+    let ratio = (m.marketValue / value).formatted(.number.precision(.fractionLength(2)))
+    return "\(m.description): \(compactDollars(value)) · the market ×\(ratio)"
+}
