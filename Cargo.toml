@@ -35,6 +35,8 @@ protox = "0.10.0"
 [workspace]
 resolver = "3"
 members = [
+    # The uniffi records written as protobuf messages (records.proto).
+    "protogen",
     ".",
     # The sources: each fetches, caches, and reads its own format into
     # equities' items (edgar, edinet, mops), or serves a series (fred, tiingo).

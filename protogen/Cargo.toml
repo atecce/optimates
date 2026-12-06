@@ -1,0 +1,18 @@
+[package]
+name = "protogen"
+version = "0.1.0"
+edition = "2024"
+
+# The records the apps and the server share (uniffi's, in lib's equities and
+# the apple crate) written as protobuf messages: the wire conforms to the
+# Rust types, which are the contract.
+
+[dependencies]
+uniffi_bindgen = "0.31.1"
+uniffi_meta = "0.31.1"
+camino = "1"
+anyhow = "1"
+
+[[bin]]
+name = "records-proto"
+path = "src/main.rs"

@@ -2594,6 +2594,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "protogen"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "camino",
+ "uniffi_bindgen",
+ "uniffi_meta",
+]
+
+[[package]]
 name = "protox"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
