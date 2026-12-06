@@ -151,7 +151,7 @@ mod tests {
             for (name, ticker) in [("Apple Inc.", "AAPL"), ("NVIDIA CORP", "NVDA")] {
                 let issuer = s.add_issuer(name, None, None).unwrap();
                 s.put_listing(&equities::store::ListingRow { ticker: ticker.into(), issuer_id: issuer.id, exchange: None, currency: "USD".into() }).unwrap();
-                s.put_prices(&[equities::store::PriceRow { ticker: ticker.into(), date: chrono::NaiveDate::from_ymd_opt(2026, 1, 2).unwrap(), close: 1.0, adj_close: None, split_factor: 1.0, dividend: 0.0 }]).unwrap();
+                s.put_prices(&[equities::store::Price { ticker: ticker.into(), date: chrono::NaiveDate::from_ymd_opt(2026, 1, 2).unwrap(), close: 1.0, adj_close: None, split_factor: 1.0, dividend: 0.0 }]).unwrap();
             }
         }
         local.visit("AAPL".into()).unwrap();

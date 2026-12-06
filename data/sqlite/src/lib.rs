@@ -3,7 +3,7 @@
 //! the same SQL texts (equities::store::sql) as pg::Store on the server.
 
 use equities::listing::Report;
-use equities::store::{numbered_for_sqlite, sql, FactRow, FilingRow, IssuerRow, ListingRow, PriceRow};
+use equities::store::{numbered_for_sqlite, sql, FactRow, FilingRow, IssuerRow, ListingRow, Price};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 pub use rusqlite;
@@ -112,7 +112,7 @@ impl equities::store::Store for Store {
         rows.collect()
     }
 
-    fn put_prices(&mut self, prices: &[PriceRow]) -> rusqlite::Result<usize> {
+    fn put_prices(&mut self, prices: &[Price]) -> rusqlite::Result<usize> {
         let tx = self.db.transaction()?;
         let mut n = 0;
         {
@@ -125,9 +125,9 @@ impl equities::store::Store for Store {
         Ok(n)
     }
 
-    fn prices(&mut self, ticker: &str) -> rusqlite::Result<Vec<PriceRow>> {
+    fn prices(&mut self, ticker: &str) -> rusqlite::Result<Vec<Price>> {
         let mut s = self.db.prepare(&q(sql::PRICES))?;
-        let rows = s.query_map([ticker], |r| Ok(PriceRow {
+        let rows = s.query_map([ticker], |r| Ok(Price {
             ticker: r.get(0)?, date: r.get(1)?, close: r.get(2)?, adj_close: r.get(3)?, split_factor: r.get(4)?, dividend: r.get(5)?,
         }))?;
         rows.collect()
@@ -182,7 +182,7 @@ mod tests {
         let first: Vec<f64> = choose_sorted(reports.clone(), Vintage::First).map(|r| r.value).collect();
         let latest: Vec<f64> = choose_sorted(reports, Vintage::Latest).map(|r| r.value).collect();
         assert_eq!((first, latest), (vec![112.0, 416.0], vec![112.0, 417.0]));
-        let p = PriceRow { ticker: "AAPL".into(), date: d(2026, 11, 27), close: 278.0, adj_close: Some(278.0), split_factor: 1.0, dividend: 0.0 };
+        let p = Price { ticker: "AAPL".into(), date: d(2026, 11, 27), close: 278.0, adj_close: Some(278.0), split_factor: 1.0, dividend: 0.0 };
         assert_eq!(s.put_prices(&[p.clone()]).unwrap(), 1);
         assert_eq!(s.prices("AAPL").unwrap(), vec![p]);
     }

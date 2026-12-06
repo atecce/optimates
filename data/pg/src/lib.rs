@@ -2,7 +2,7 @@
 //! SQL texts (equities::store::sql) as sqlite::Store does on the devices.
 
 use equities::listing::Report;
-use equities::store::{sql, FactRow, FilingRow, IssuerRow, ListingRow, PriceRow};
+use equities::store::{sql, FactRow, FilingRow, IssuerRow, ListingRow, Price};
 use postgres::{Client, Row};
 
 /// The store on a Postgres connection.
@@ -87,7 +87,7 @@ impl equities::store::Store for Store {
         }).collect())
     }
 
-    fn put_prices(&mut self, prices: &[PriceRow]) -> Result<usize, postgres::Error> {
+    fn put_prices(&mut self, prices: &[Price]) -> Result<usize, postgres::Error> {
         let mut tx = self.db.transaction()?;
         let put = tx.prepare(sql::PUT_PRICE)?;
         let mut n = 0;
@@ -98,8 +98,8 @@ impl equities::store::Store for Store {
         Ok(n)
     }
 
-    fn prices(&mut self, ticker: &str) -> Result<Vec<PriceRow>, postgres::Error> {
-        Ok(self.db.query(sql::PRICES, &[&ticker])?.iter().map(|r| PriceRow {
+    fn prices(&mut self, ticker: &str) -> Result<Vec<Price>, postgres::Error> {
+        Ok(self.db.query(sql::PRICES, &[&ticker])?.iter().map(|r| Price {
             ticker: r.get(0), date: r.get(1), close: r.get(2), adj_close: r.get(3), split_factor: r.get(4), dividend: r.get(5),
         }).collect())
     }

@@ -12,7 +12,7 @@ use std::sync::Arc;
 use equities::item::Source;
 use equities::local::{market, market_series_ids, reported};
 use equities::sources::{Header, Http, HttpError, HttpReply};
-use equities::store::{PriceRow, Store as _};
+use equities::store::{Price, Store as _};
 use equities::{Issuer, Ticker};
 
 struct Ureq;
@@ -43,7 +43,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let issuer = Issuer::Sec(issuer_row.cik.ok_or("no CIK")? as u64);
     if store.prices(&ticker)?.is_empty() {
         let cached = tiingo::Cache::new(tiingo::Cache::default_dir()).prices(&ticker)?;
-        let rows: Vec<PriceRow> = cached.iter().filter_map(|p| Some(PriceRow {
+        let rows: Vec<Price> = cached.iter().filter_map(|p| Some(Price {
             ticker: ticker.clone(), date: p.day()?, close: p.close, adj_close: Some(p.adj_close), split_factor: p.split_factor, dividend: p.dividend,
         })).collect();
         store.put_prices(&rows)?;
