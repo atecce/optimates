@@ -539,7 +539,7 @@ public protocol LocalStoreProtocol: AnyObject, Sendable {
      * of equity or model price-to-book). Empty without prices. Blocks:
      * call it off the main thread.
      */
-    func market(http: Http, ticker: String) throws  -> [LocalMarket]
+    func market(http: Http, ticker: String) throws  -> [Market]
     
     /**
      * `ticker`'s series kept here: each item of `items` ("Revenue") in each
@@ -672,8 +672,8 @@ open func has(ticker: String)throws  -> Bool  {
      * of equity or model price-to-book). Empty without prices. Blocks:
      * call it off the main thread.
      */
-open func market(http: Http, ticker: String)throws  -> [LocalMarket]  {
-    return try  FfiConverterSequenceTypeLocalMarket.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
+open func market(http: Http, ticker: String)throws  -> [Market]  {
+    return try  FfiConverterSequenceTypeMarket.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
     uniffi_equities_apple_fn_method_localstore_market(
             self.uniffiCloneHandle(),
         FfiConverterTypeHttp_lower(http),
@@ -1300,31 +1300,6 @@ fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeLocalMarket: FfiConverterRustBuffer {
-    typealias SwiftType = [LocalMarket]
-
-    public static func write(_ value: [LocalMarket], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeLocalMarket.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [LocalMarket] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [LocalMarket]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeLocalMarket.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
 fileprivate struct FfiConverterSequenceTypeLocalSeries: FfiConverterRustBuffer {
     typealias SwiftType = [LocalSeries]
 
@@ -1342,6 +1317,31 @@ fileprivate struct FfiConverterSequenceTypeLocalSeries: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeLocalSeries.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeMarket: FfiConverterRustBuffer {
+    typealias SwiftType = [Market]
+
+    public static func write(_ value: [Market], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeMarket.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Market] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Market]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeMarket.read(from: &buf))
         }
         return seq
     }
@@ -1378,7 +1378,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_equities_apple_checksum_method_localstore_has() != 63720) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_equities_apple_checksum_method_localstore_market() != 47088) {
+    if (uniffi_equities_apple_checksum_method_localstore_market() != 6384) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_method_localstore_series() != 56314) {
