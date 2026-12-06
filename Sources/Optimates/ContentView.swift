@@ -208,8 +208,8 @@ struct Dashboard: View {
     /// The crosshair, shared by every panel.
     @State private var selected: Date?
 
-    private func pit(_ item: Equities_V1_Item) -> Source { .reported(item, .pointInTime) }
-    private func flow(_ item: Equities_V1_Item) -> Source { .reported(item, period.proto) }
+    private func pit(_ item: Equities_Records_V1_Item) -> Source { .reported(item, .pointInTime) }
+    private func flow(_ item: Equities_Records_V1_Item) -> Source { .reported(item, period.proto) }
 
     /// Every line of both tabs, for both flow periods: what to fetch.
     private var allSources: [Source] {

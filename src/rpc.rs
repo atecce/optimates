@@ -146,8 +146,8 @@ async fn dashboard(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes)
     if req.ticker.trim().is_empty() {
         return Err(ConnectError::invalid("no ticker"));
     }
-    let items = req.items.iter().map(|&i| match pb::Item::try_from(i) {
-        Ok(pb::Item::Unspecified) | Err(_) => Err(ConnectError::invalid(format!("not an item: {}", i))),
+    let items = req.items.iter().map(|&i| match records::v1::Item::try_from(i) {
+        Ok(records::v1::Item::Unspecified) | Err(_) => Err(ConnectError::invalid(format!("not an item: {}", i))),
         // The prost variant's name is equities::Item's: TotalAssets.
         Ok(item) => Ok(format!("{:?}", item)),
     }).collect::<Result<Vec<_>, _>>()?;
@@ -161,7 +161,7 @@ async fn dashboard(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes)
     let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
     let series = loaded.into_iter().filter_map(|((name, period, currency), points)| {
         let of = pb::series::Of::Reported(pb::Reported {
-            item: pb::Item::from_str_name(&format!("ITEM_{}", screaming(&name)))? as i32,
+            item: records::v1::Item::from_str_name(&format!("ITEM_{}", screaming(&name)))? as i32,
             period: period_of(&period)? as i32,
         });
         Some(pb::Series {
@@ -686,14 +686,14 @@ mod tests {
         let mut missing = Vec::new();
         for item in equities::item::Item::ALL {
             let name = format!("{:?}", item);
-            match pb::Item::from_str_name(&format!("ITEM_{}", screaming(&name))) {
+            match records::v1::Item::from_str_name(&format!("ITEM_{}", screaming(&name))) {
                 Some(p) => assert_eq!(format!("{:?}", p), name, "the .proto's {} doesn't convert back", p.as_str_name()),
                 None => missing.push(format!("ITEM_{}", screaming(&name))),
             }
         }
         assert!(missing.is_empty(), "add to the .proto's Item, numbered after the last: {:?}", missing);
         // And none the other way: the .proto has one more, UNSPECIFIED.
-        let in_proto = (1..1000).filter(|&i| pb::Item::try_from(i).is_ok()).count();
+        let in_proto = (1..1000).filter(|&i| records::v1::Item::try_from(i).is_ok()).count();
         assert_eq!(in_proto, equities::item::Item::ALL.len(), "the .proto has items equities::Item hasn't");
     }
 
@@ -710,7 +710,7 @@ mod tests {
     fn golden() -> (pb::DashboardRequest, pb::DashboardResponse) {
         let request = pb::DashboardRequest {
             ticker: "gs".into(),
-            items: vec![pb::Item::TotalAssets as i32],
+            items: vec![records::v1::Item::TotalAssets as i32],
             periods: vec![pb::Period::Quarter as i32],
             valuation_models: false,
             market_days: true,
@@ -718,7 +718,7 @@ mod tests {
         let response = pb::DashboardResponse {
             series: vec![
                 pb::Series {
-                    of: Some(pb::series::Of::Reported(pb::Reported { item: pb::Item::TotalAssets as i32, period: pb::Period::PointInTime as i32 })),
+                    of: Some(pb::series::Of::Reported(pb::Reported { item: records::v1::Item::TotalAssets as i32, period: pb::Period::PointInTime as i32 })),
                     currency: "USD".into(),
                     points: vec![pb::Point { epoch_day: 20543, value: 1.5e12 }],
                 },

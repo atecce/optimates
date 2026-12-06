@@ -81,8 +81,17 @@ final class ReplyCache {
         values.isExcludedFromBackup = true
         try? dir.setResourceValues(values)
         try? FileManager.default.removeItem(at: URL.cachesDirectory.appending(path: "replies.store"))
+        // v2: items numbered as records.proto (generated from the Rust) since
+        // 2026-12; a v1 reply would decode with some items swapped, so it's
+        // left behind. On the phone the old store goes; on the Mac other
+        // builds share it, so it stays.
+        #if os(iOS)
+        for old in ["replies.store", "replies.store-shm", "replies.store-wal"] {
+            try? FileManager.default.removeItem(at: dir.appending(path: old))
+        }
+        #endif
         return try? ModelContainer(for: CachedReply.self,
-                                   configurations: ModelConfiguration("replies", url: dir.appending(path: "replies.store")))
+                                   configurations: ModelConfiguration("replies", url: dir.appending(path: "replies-v2.store")))
     }
 
     /// No container (the store couldn't open): nothing is cached.
