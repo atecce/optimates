@@ -7,6 +7,9 @@
 //!     load-equities --list sp500/all.txt    # a list's tickers
 //!     load-equities CIK38009 CIK804269       # filers with no ticker (captive
 //!                                            # lenders): issuer, filings, facts
+//!     load-equities YHOO=CIK1011006         # a listing gone: its old ticker
+//!                                            # and its filer (prices from the
+//!                                            # tiingo cache under the ticker)
 //!     load-equities --dry-run AAPL          # the series, printed, nothing written
 //!     load-equities --dump [--latest] AAPL  # every value read, one a line
 //!
@@ -43,7 +46,16 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
     let mut tickers = Vec::new();
+    // Listings gone (YHOO=CIK1011006): the filer each was, by ticker.
+    let mut former: std::collections::HashMap<equities::Ticker, u64> = std::collections::HashMap::new();
     for s in symbols {
+        if let Some((t, c)) = s.split_once('=') {
+            let cik = unlisted_cik(c).ok_or_else(|| format!("not TICKER=CIK…: {}", s))?;
+            let t = t.parse::<equities::Ticker>().map_err(|_| format!("not a ticker symbol: {}", t))?;
+            former.insert(t, cik);
+            tickers.push(t);
+            continue;
+        }
         // CIK38009: a filer with no ticker, by its CIK. The label stands in
         // for a ticker in memory; no listing is written.
         if let Some(cik) = unlisted_cik(&s) {
@@ -82,8 +94,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     for equity in tickers {
         let mut items = Vec::new();
         // Tokyo tickers ("7203.T") come from EDINET, the rest from EDGAR.
-        let read = if let Some(cik) = unlisted_cik(equity.as_str()) {
-            eprintln!("{}: CIK {}, no listing", equity, cik);
+        let read = if let Some(cik) = unlisted_cik(equity.as_str()).or_else(|| former.get(&equity).copied()) {
+            eprintln!("{}: CIK {}{}", equity, cik, if former.contains_key(&equity) { ", a listing gone" } else { ", no listing" });
             load::sources::edgar_cik(&cache, cik, equity).map(|c| read_company(equity, "EDGAR", c, &mut items))
         } else if is_mops(equity) {
             read_mops(&taiwan, equity, &mut items)
@@ -99,7 +111,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             continue;
         }
         // Who the listing lists: the company modules are found by issuer.
-        let issuer = match unlisted_cik(equity.as_str()) {
+        let issuer = match unlisted_cik(equity.as_str()).or_else(|| former.get(&equity).copied()) {
             Some(cik) => Some(equities::Issuer::Sec(cik)),
             None => load::sources::issuer(&cache, &japan, equity)
                 .map_err(|e| eprintln!("{}: no issuer ({}): no company module", equity, e)).ok(),
@@ -155,7 +167,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             continue;
         }
         if let Some(db) = db.as_mut() {
-            match write_company(db, &cache, &japan, equity, &items, company_prices.as_deref(), &market) {
+            match write_company(db, &cache, &japan, equity, former.get(&equity).copied(), &items, company_prices.as_deref(), &market) {
                 Ok(t) => totals.add(t),
                 Err(e) => eprintln!("postgres: {}: {}", equity, e),
             }
@@ -221,7 +233,7 @@ fn open_store() -> Result<load::Store, Box<dyn Error>> {
 /// One company to Postgres: issuer and listing, its filings and every
 /// version of every value, its prices and market values, each in its own
 /// transaction.
-fn write_company(db: &mut load::Store, edgar: &edgar::Cache, edinet: &edinet::Cache, ticker: equities::Ticker,
+fn write_company(db: &mut load::Store, edgar: &edgar::Cache, edinet: &edinet::Cache, ticker: equities::Ticker, former: Option<u64>,
                  items: &[equities::item::Reported], prices: Option<&[tiingo::Price]>,
                  market: &[equities::valuation::Market]) -> Result<Totals, Box<dyn Error>> {
     if let Some(cik) = unlisted_cik(ticker.as_str()) {
@@ -232,7 +244,18 @@ fn write_company(db: &mut load::Store, edgar: &edgar::Cache, edinet: &edinet::Ca
         let (filings, facts) = db.write_facts(issuer, items)?;
         return Ok(Totals { companies: 1, filings, facts, ..Default::default() });
     }
-    let company = company(edgar, edinet, ticker)?;
+    let company = match former {
+        // A listing gone: refused if its ticker lists another filer now (a
+        // ticker reused), which writing it would take from them.
+        Some(cik) => {
+            if let Some(now) = db.listing_cik(ticker.as_str())? {
+                if now != Some(cik as i64) { return Err(format!("{} lists CIK {:?} now: not taken for CIK {}", ticker, now, cik).into()) }
+            }
+            load::Company { ticker: ticker.as_str().to_string(), name: edgar.company(cik).ok().map(|i| i.name), cik: Some(cik as i64),
+                edinet_code: None, mops_code: None, exchange: None, currency: "USD".to_string() }
+        }
+        None => company(edgar, edinet, ticker)?,
+    };
     let issuer = db.write_company(&company)?;
     let (filings, facts) = db.write_facts(issuer, items)?;
     let prices = match prices { Some(p) => db.write_prices(ticker.as_str(), p)?, None => 0 };

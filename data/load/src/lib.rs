@@ -145,6 +145,11 @@ impl Store {
     /// Upsert the issuer and listing; returns the issuer's id. An issuer is
     /// found by its CIK or EDINET code, so a company on both regulators
     /// (`SAME_ISSUER`) is one issuer with two listings.
+    /// The CIK of the issuer a ticker lists now, if it lists one.
+    pub fn listing_cik(&mut self, ticker: &str) -> Result<Option<Option<i64>>, Box<dyn Error>> {
+        Ok(self.db.query_opt("SELECT i.cik FROM listing l JOIN issuer i ON i.id = l.issuer_id WHERE l.ticker = $1", &[&ticker])?.map(|r| r.get(0)))
+    }
+
     pub fn write_company(&mut self, c: &Company) -> Result<i32, Box<dyn Error>> {
         self.write_issuer_and(c, true)
     }
