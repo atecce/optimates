@@ -58,8 +58,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let items = reported(t, issuer, Source::Edgar, store.reports(issuer_row.id, "edgar")?);
     let f = |v: Option<f64>| v.map(|v| format!("{:.6}", v)).unwrap_or_default();
     for m in market(t, issuer, &prices, &items, &fred) {
-        let day = chrono::DateTime::from_timestamp(m.time as i64, 0).unwrap().date_naive();
-        println!("{}\t{}\t{:.4}\t{:.0}\t{}\t{}", day, m.currency, m.close, m.market_cap, f(m.price_to_book), f(m.fair_price_to_book));
+        println!("{}\t{}\t{:.4}\t{:.0}\t{}\t{}", m.date, m.currency, m.close, m.market_cap, f(m.price_to_book()), f(m.fair_price_to_book()));
     }
     Ok(())
 }

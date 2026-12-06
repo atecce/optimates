@@ -300,7 +300,9 @@ impl Store {
         Ok(written as usize)
     }
 
-    /// Daily market values, as `equities::valuation::market` computed them.
+    /// Daily market values, as `equities::valuation::market` computed them,
+    /// with their ratios (the record's methods): the table keeps them
+    /// computed for the API's and SQL's readers, for now.
     pub fn write_market(&mut self, days: &[Market]) -> Result<usize, Box<dyn Error>> {
         let opt = |v: Option<f64>| v.filter(|x| x.is_finite()).map_or("\\N".to_string(), |x| format!("{:e}", x));
         let mut rows = BTreeMap::new();
@@ -311,8 +313,8 @@ impl Store {
         let mut buf = Vec::new();
         for ((t, d, c), m) in &rows {
             writeln!(buf, "{}\t{}\t{}\t{:e}\t{:e}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", t, d, c, m.close, m.market_cap,
-                opt(m.price_to_book), opt(m.return_on_equity), opt(m.earnings_yield),
-                opt(m.cost_of_equity), opt(m.persistence), opt(m.fair_price_to_book), opt(m.model_premium))?;
+                opt(m.price_to_book()), opt(m.return_on_equity()), opt(m.earnings_yield()),
+                opt(m.cost_of_equity), opt(m.persistence), opt(m.fair_price_to_book()), opt(m.model_premium()))?;
         }
         let mut tx = self.db.transaction()?;
         copy(&mut tx, "CREATE TEMP TABLE tmp_market (LIKE market) ON COMMIT DROP",

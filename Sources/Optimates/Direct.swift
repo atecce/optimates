@@ -88,7 +88,7 @@ func companyDirect(_ ticker: String, sources: [Source], periods: [Equities_V1_Pe
             _ = try store.syncEdgar(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: lines)
         }
         let series = try store.series(ticker: ticker, items: names, periods: wanted)
-        guard let key else { return (series, [LocalMarket](), "from EDGAR, kept on this device; prices need a Tiingo key (Settings)") }
+        guard let key else { return (series, [Market](), "from EDGAR, kept on this device; prices need a Tiingo key") }
         // Prices are worth having without being current: a failed sync
         // (offline, a limit reached) still values what's kept.
         lines.line(text: "prices from Tiingo…")
@@ -104,16 +104,21 @@ func companyDirect(_ ticker: String, sources: [Source], periods: [Equities_V1_Pe
             Point(time: Date(timeIntervalSince1970: $0.time), value: $0.value)
         }
     }
-    // The market lines, each a day's value where it has one.
-    let fields: [(Equities_V1_MarketField, (LocalMarket) -> Double?)] = [
-        (.close, { $0.close }), (.marketCap, { $0.marketCap }), (.priceToBook, \.priceToBook),
-        (.returnOnEquity, \.returnOnEquity), (.earningsYield, \.earningsYield), (.costOfEquity, \.costOfEquity),
-        (.persistence, \.persistence), (.fairPriceToBook, \.fairPriceToBook), (.modelPremium, \.modelPremium),
+    // The market lines, each a day's value where it has one: the stored
+    // values, and the ratios computed from them by the record's own methods
+    // (lib's valuation::Market, the server's record too).
+    let fields: [(Equities_V1_MarketField, (Market) -> Double?)] = [
+        (.close, { $0.close }), (.marketCap, { $0.marketCap }), (.priceToBook, { $0.priceToBook() }),
+        (.returnOnEquity, { $0.returnOnEquity() }), (.earningsYield, { $0.earningsYield() }), (.costOfEquity, { $0.costOfEquity }),
+        (.persistence, { $0.persistence }), (.fairPriceToBook, { $0.fairPriceToBook() }), (.modelPremium, { $0.modelPremium() }),
     ]
-    for (field, value) in fields {
-        for m in market {
+    for m in market {
+        // Days since 1970, and the currency's code ("USD").
+        let time = Date(timeIntervalSince1970: TimeInterval(m.date) * 86_400)
+        let currency = String(describing: m.currency).uppercased()
+        for (field, value) in fields {
             guard let v = value(m) else { continue }
-            data[m.currency, default: [:]][.market(field), default: []].append(Point(time: Date(timeIntervalSince1970: m.time), value: v))
+            data[currency, default: [:]][.market(field), default: []].append(Point(time: time, value: v))
         }
     }
     return (data, note)
