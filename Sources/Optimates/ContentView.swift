@@ -236,7 +236,14 @@ struct Dashboard: View {
         return rankModels(market: observed(market), models: series)
     }
 
-    private var stocks: [PanelSpec] {[
+    /// This company's own charts (Companies.swift), first on their tab.
+    private func companyPanels(_ kind: CompanyPanel.Kind) -> [PanelSpec] {
+        CompanyPages.page(for: ticker).panels.filter { $0.kind == kind }.map { p in
+            PanelSpec(title: p.title, lines: p.lines.map { ($0.0, kind == .stock ? pit($0.1) : flow($0.1)) }, log: p.log)
+        }
+    }
+
+    private var stocks: [PanelSpec] { companyPanels(.stock) + [
         // The model's expected market value beside the market's, each day
         // from what was known that day (its price-to-book times book value).
         PanelSpec(title: "market value: the market's and the model's, and book value (log scale)", lines: [
@@ -312,7 +319,7 @@ struct Dashboard: View {
         }
     }
 
-    private var flows: [PanelSpec] {[
+    private var flows: [PanelSpec] { companyPanels(.flow) + [
         PanelSpec(title: "income and returns to shareholders", lines: [
             ("revenue", flow(.revenue)),
             ("operating income", flow(.operatingIncome)),
@@ -346,6 +353,9 @@ struct Dashboard: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                // What this company's page adds: its report, its own views
+                // (Companies.swift).
+                CompanyBranches(page: CompanyPages.page(for: ticker))
                 Picker("Side", selection: $side) {
                     ForEach(Side.allCases) { Text($0.rawValue.capitalized).tag($0) }
                 }
