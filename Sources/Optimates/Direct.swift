@@ -158,6 +158,22 @@ extension LocalCompanies {
         await Credentials.refresh()
         _ = await store.keep(http: URLSessionHttp(), contact: edgarContact, edinetKey: EdinetKey.value,
                              tiingoKey: TiingoKey.value, ticker: ticker, budget: budget)
+        // The visit counted: to the other devices; and any of their habits
+        // waiting for this company, folded in.
+        _ = await Task.detached { try? store.foldPendingHabits() }.value
+        Habits.changed(ticker)
+    }
+
+    /// A company marked to keep on another device: brought here from its
+    /// register, with its prices, without counting a visit.
+    static func fetch(_ ticker: String) async {
+        guard let store else { return }
+        await Credentials.refresh()
+        let http = URLSessionHttp()
+        _ = try? await store.sync(http: http, contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker,
+                                  progress: ProgressLines { _ in })
+        if let key = TiingoKey.value { _ = try? await store.syncPrices(http: http, key: key, ticker: ticker) }
+        _ = await Task.detached { try? store.foldPendingHabits() }.value
     }
 
     /// The company's pin, if it's kept here.
@@ -169,6 +185,7 @@ extension LocalCompanies {
     static func setMark(_ ticker: String, _ mark: Bool?) async {
         guard let store else { return }
         await Task.detached { try? store.setMark(ticker: ticker, mark: mark) }.value
+        Habits.changed(ticker)
     }
 }
 

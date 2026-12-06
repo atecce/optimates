@@ -27,6 +27,8 @@ uniffi::use_remote_type!(equities::chrono::NaiveDate);
 pub mod cache;
 /// The device's index of EDINET's day lists, to find Tokyo companies' reports.
 pub mod edinet;
+/// The device's habits (visits, marks) as the devices share them (iCloud).
+pub mod habits;
 /// A kept company valued by the published models.
 pub mod models;
 /// What fetches, as `async` methods on threads of Rust's own; and `keep`.
@@ -106,6 +108,7 @@ impl LocalStore {
     pub fn open(path: String) -> Result<Arc<LocalStore>, LocalError> {
         let store = sqlite::Store::open(&path).map_err(store_error)?;
         cache::prepare(&store.db).map_err(store_error)?;
+        habits::prepare(&store.db).map_err(store_error)?;
         edinet::prepare(&store.db).map_err(store_error)?;
         Ok(Arc::new(LocalStore { store: Mutex::new(store) }))
     }
