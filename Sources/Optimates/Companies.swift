@@ -33,9 +33,15 @@ extension CompanyPage {
     var tagline: String? { nil }
     var panels: [CompanyPanel] { [] }
 
-    /// By default: its report, if one's been written (lib's reports).
+    /// By default: its report, if one's been written (lib's reports), then
+    /// any report on a pair it's part of ("ANT-INTU").
     var branches: [CompanyBranch] {
-        report(ticker: ticker).map { [.report($0)] } ?? []
+        let t = ticker.uppercased()
+        return reportTickers()
+            .filter { $0 == t || $0.split(separator: "-").contains(Substring(t)) }
+            .sorted { ($0 != t ? 1 : 0, $0) < ($1 != t ? 1 : 0, $1) }
+            .compactMap { report(ticker: $0) }
+            .map { .report($0) }
     }
 }
 
