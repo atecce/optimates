@@ -1,3 +1,4 @@
+import Equities
 import SwiftUI
 #if os(macOS)
 import AppKit
@@ -22,7 +23,13 @@ struct OptimatesApp: App {
     var body: some Scene {
         WindowGroup("Optimates") {
             #if os(macOS)
-            ContentView().frame(minWidth: 900, minHeight: 600)
+            // EQUITIES_REPORT=INTU: a company's report as the whole window
+            // (to look at it, beside EQUITIES_TICKER's company).
+            if let t = ProcessInfo.processInfo.environment["EQUITIES_REPORT"], let r = report(ticker: t) {
+                NavigationStack { ReportView(report: r) }.frame(minWidth: 500, minHeight: 600)
+            } else {
+                ContentView().frame(minWidth: 900, minHeight: 600)
+            }
             #else
             ContentView()
             #endif

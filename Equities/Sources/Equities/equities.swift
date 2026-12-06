@@ -425,6 +425,22 @@ private let UNIFFI_CALLBACK_UNEXPECTED_ERROR: Int32 = 2
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt8: FfiConverterPrimitive {
+    typealias FfiType = UInt8
+    typealias SwiftType = UInt8
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt8 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: UInt8, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterUInt16: FfiConverterPrimitive {
     typealias FfiType = UInt16
     typealias SwiftType = UInt16
@@ -2060,6 +2076,66 @@ public func FfiConverterTypeHttpReply_lower(_ value: HttpReply) -> RustBuffer {
 }
 
 
+public struct ListItem: Equatable, Hashable {
+    public var text: String
+    /**
+     * A checkbox's state; None for a plain item.
+     */
+    public var checked: Bool?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(text: String, 
+        /**
+         * A checkbox's state; None for a plain item.
+         */checked: Bool?) {
+        self.text = text
+        self.checked = checked
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ListItem: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeListItem: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ListItem {
+        return
+            try ListItem(
+                text: FfiConverterString.read(from: &buf), 
+                checked: FfiConverterOptionBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ListItem, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.text, into: &buf)
+        FfiConverterOptionBool.write(value.checked, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeListItem_lift(_ buf: RustBuffer) throws -> ListItem {
+    return try FfiConverterTypeListItem.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeListItem_lower(_ value: ListItem) -> RustBuffer {
+    return FfiConverterTypeListItem.lower(value)
+}
+
+
 /**
  * An item over a period, in a currency: its values in date order, each at
  * its period's end (seconds since 1970, UTC midnight).
@@ -2742,6 +2818,74 @@ public func FfiConverterTypeRates_lower(_ value: Rates) -> RustBuffer {
 }
 
 
+public struct Report: Equatable, Hashable {
+    public var ticker: String
+    public var title: String
+    /**
+     * As written ("2026-12-06").
+     */
+    public var date: String
+    public var blocks: [Block]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ticker: String, title: String, 
+        /**
+         * As written ("2026-12-06").
+         */date: String, blocks: [Block]) {
+        self.ticker = ticker
+        self.title = title
+        self.date = date
+        self.blocks = blocks
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Report: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeReport: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Report {
+        return
+            try Report(
+                ticker: FfiConverterString.read(from: &buf), 
+                title: FfiConverterString.read(from: &buf), 
+                date: FfiConverterString.read(from: &buf), 
+                blocks: FfiConverterSequenceTypeBlock.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Report, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ticker, into: &buf)
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterString.write(value.date, into: &buf)
+        FfiConverterSequenceTypeBlock.write(value.blocks, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReport_lift(_ buf: RustBuffer) throws -> Report {
+    return try FfiConverterTypeReport.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReport_lower(_ value: Report) -> RustBuffer {
+    return FfiConverterTypeReport.lower(value)
+}
+
+
 /**
  * One company at a date: what the models value it from. The fields of
  * `valuation::Company`.
@@ -2967,6 +3111,101 @@ public func FfiConverterTypeValuationModel_lift(_ buf: RustBuffer) throws -> Val
 public func FfiConverterTypeValuationModel_lower(_ value: ValuationModel) -> RustBuffer {
     return FfiConverterTypeValuationModel.lower(value)
 }
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum Block: Equatable, Hashable {
+    
+    case heading(level: UInt8, text: String
+    )
+    case paragraph(text: String
+    )
+    case list(items: [ListItem]
+    )
+    case table(header: [String], rows: [[String]]
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Block: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBlock: FfiConverterRustBuffer {
+    typealias SwiftType = Block
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Block {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .heading(level: try FfiConverterUInt8.read(from: &buf), text: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .paragraph(text: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .list(items: try FfiConverterSequenceTypeListItem.read(from: &buf)
+        )
+        
+        case 4: return .table(header: try FfiConverterSequenceString.read(from: &buf), rows: try FfiConverterSequenceSequenceString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: Block, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .heading(level,text):
+            writeInt(&buf, Int32(1))
+            FfiConverterUInt8.write(level, into: &buf)
+            FfiConverterString.write(text, into: &buf)
+            
+        
+        case let .paragraph(text):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(text, into: &buf)
+            
+        
+        case let .list(items):
+            writeInt(&buf, Int32(3))
+            FfiConverterSequenceTypeListItem.write(items, into: &buf)
+            
+        
+        case let .table(header,rows):
+            writeInt(&buf, Int32(4))
+            FfiConverterSequenceString.write(header, into: &buf)
+            FfiConverterSequenceSequenceString.write(rows, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBlock_lift(_ buf: RustBuffer) throws -> Block {
+    return try FfiConverterTypeBlock.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBlock_lower(_ value: Block) -> RustBuffer {
+    return FfiConverterTypeBlock.lower(value)
+}
+
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
@@ -4278,6 +4517,30 @@ fileprivate struct FfiConverterOptionTypeDistribution: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeReport: FfiConverterRustBuffer {
+    typealias SwiftType = Report?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeReport.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeReport.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceInt32: FfiConverterRustBuffer {
     typealias SwiftType = [Int32]
 
@@ -4528,6 +4791,31 @@ fileprivate struct FfiConverterSequenceTypeHeld: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeListItem: FfiConverterRustBuffer {
+    typealias SwiftType = [ListItem]
+
+    public static func write(_ value: [ListItem], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeListItem.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ListItem] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ListItem]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeListItem.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeModelFit: FfiConverterRustBuffer {
     typealias SwiftType = [ModelFit]
 
@@ -4653,6 +4941,31 @@ fileprivate struct FfiConverterSequenceTypeValuationModel: FfiConverterRustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeBlock: FfiConverterRustBuffer {
+    typealias SwiftType = [Block]
+
+    public static func write(_ value: [Block], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeBlock.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Block] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Block]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeBlock.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceOptionDouble: FfiConverterRustBuffer {
     typealias SwiftType = [Double?]
 
@@ -4670,6 +4983,31 @@ fileprivate struct FfiConverterSequenceOptionDouble: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterOptionDouble.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceSequenceString: FfiConverterRustBuffer {
+    typealias SwiftType = [[String]]
+
+    public static func write(_ value: [[String]], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterSequenceString.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [[String]] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [[String]]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterSequenceString.read(from: &buf))
         }
         return seq
     }
@@ -5138,6 +5476,25 @@ public func valuationModels() -> [ValuationModel]  {
 })
 }
 /**
+ * `ticker`'s report, if there is one.
+ */
+public func report(ticker: String) -> Report?  {
+    return try!  FfiConverterOptionTypeReport.lift(try! rustCall() {
+    uniffi_equities_fn_func_report(
+        FfiConverterString.lower(ticker),$0
+    )
+})
+}
+/**
+ * The tickers with a report.
+ */
+public func reportTickers() -> [String]  {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+    uniffi_equities_fn_func_report_tickers($0
+    )
+})
+}
+/**
  * A rate's premium over a base, in percentage points a year, signed and to
  * a tenth: "+3.3 pts/yr", "-2.5 pts/yr". Rates are fractions (0.075).
  * Exported to the apps (uniffi): the same code the server runs.
@@ -5323,6 +5680,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_valuation_models() != 60068) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_report() != 9301) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_report_tickers() != 45669) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_premium_per_year() != 65505) {
