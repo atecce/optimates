@@ -14,6 +14,7 @@
 		E0000000000000000000A007 /* AccessLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B007 /* AccessLogin.swift */; };
 		E0000000000000000000A006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B006 /* Assets.xcassets */; };
 		E0000000000000000000A008 /* equities.pb.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B008 /* equities.pb.swift */; };
+		E0000000000000000000A009 /* records.pb.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B009 /* records.pb.swift */; };
 		E0000000000000000000A004 /* Equities in Frameworks */ = {isa = PBXBuildFile; productRef = E0000000000000000000C002 /* Equities */; };
 		E0000000000000000000A011 /* SwiftProtobuf in Frameworks */ = {isa = PBXBuildFile; productRef = E0000000000000000000C013 /* SwiftProtobuf */; };
 		E0000000000000000000A012 /* OptimatesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B010 /* OptimatesTests.swift */; };
@@ -51,6 +52,7 @@
 		E0000000000000000000B004 /* Optimates.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Optimates.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E0000000000000000000B006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		E0000000000000000000B008 /* equities.pb.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = equities.pb.swift; sourceTree = "<group>"; };
+		E0000000000000000000B009 /* records.pb.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = records.pb.swift; sourceTree = "<group>"; };
 		E0000000000000000000B010 /* OptimatesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OptimatesTests.swift; sourceTree = "<group>"; };
 		E0000000000000000000B011 /* OptimatesTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OptimatesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E0000000000000000000B012 /* Cache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cache.swift; sourceTree = "<group>"; };
@@ -127,6 +129,7 @@
 			isa = PBXGroup;
 			children = (
 				E0000000000000000000B008 /* equities.pb.swift */,
+				E0000000000000000000B009 /* records.pb.swift */,
 			);
 			path = Generated;
 			sourceTree = "<group>";
@@ -255,6 +258,7 @@
 				E0000000000000000000A005 /* Settings.swift in Sources */,
 				E0000000000000000000A007 /* AccessLogin.swift in Sources */,
 				E0000000000000000000A008 /* equities.pb.swift in Sources */,
+				E0000000000000000000A009 /* records.pb.swift in Sources */,
 				E0000000000000000000A014 /* Cache.swift in Sources */,
 				E0000000000000000000A015 /* Portfolio.swift in Sources */,
 				E0000000000000000000A016 /* Macro.swift in Sources */,

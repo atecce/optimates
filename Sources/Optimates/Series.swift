@@ -1,4 +1,5 @@
 import SwiftProtobuf
+import Equities
 import Foundation
 
 /// A value at a date.
@@ -19,44 +20,82 @@ struct Series: Identifiable {
 enum Source: Hashable {
     /// A reported item for a period.
     case reported(Equities_V1_Item, Equities_V1_Period)
-    /// A market series.
-    case market(Equities_V1_MarketField)
+    /// A market line: a stored value of a market day, or a ratio of it.
+    case market(MarketField)
     /// A valuation model's market value, by the model's name.
     case valuation(String)
+}
+
+/// A market line: of lib's valuation::Market, the stored values (close,
+/// market cap, cost of equity, persistence) and the ratios its methods
+/// compute (price-to-book, ROE, earnings yield, the model's price-to-book
+/// and premium). The wire carries the records; these are drawn from them.
+enum MarketField: CaseIterable, Hashable {
+    case close, marketCap, priceToBook, returnOnEquity, earningsYield, costOfEquity, persistence, fairPriceToBook, modelPremium
+
+    /// The line's value on a market day, where it has one.
+    func value(_ m: Market) -> Double? {
+        switch self {
+        case .close: m.close
+        case .marketCap: m.marketCap
+        case .priceToBook: m.priceToBook()
+        case .returnOnEquity: m.returnOnEquity()
+        case .earningsYield: m.earningsYield()
+        case .costOfEquity: m.costOfEquity
+        case .persistence: m.persistence
+        case .fairPriceToBook: m.fairPriceToBook()
+        case .modelPremium: m.modelPremium()
+        }
+    }
 }
 
 /// A company's dashboard data, by currency, then by line.
 typealias CompanyData = [String: [Source: [Point]]]
 
+/// Market days as the charts read them: every market line, each day's value
+/// where it has one, under the day's currency. The same for the API's
+/// records and the device's own (lib's valuation::Market either way).
+func marketLines(_ days: [Market]) -> CompanyData {
+    var data = CompanyData()
+    for m in days {
+        let time = Date(timeIntervalSince1970: TimeInterval(m.date) * 86_400)
+        let currency = String(describing: m.currency).uppercased()
+        for field in MarketField.allCases {
+            guard let v = field.value(m) else { continue }
+            data[currency, default: [:]][.market(field), default: []].append(Point(time: time, value: v))
+        }
+    }
+    return data
+}
+
 /// Everything the given lines need, each item in each of `periods`, every
 /// currency, in one call.
-/// The request for those lines: each item and field once, in the .proto's order.
+/// The request for those lines: each item once, in the .proto's order, and
+/// the market days if any market line is wanted.
 func dashboardRequest(_ ticker: String, sources: [Source], periods: [Equities_V1_Period]) -> Equities_V1_DashboardRequest {
     var request = Equities_V1_DashboardRequest()
     request.ticker = ticker
     request.periods = periods
-    var items = Set<Equities_V1_Item>(), fields = Set<Equities_V1_MarketField>()
+    var items = Set<Equities_V1_Item>()
     for source in sources {
         switch source {
         case let .reported(item, _): items.insert(item)
-        case let .market(field): fields.insert(field)
+        case .market: request.marketDays = true
         case .valuation: request.valuationModels = true
         }
     }
     request.items = items.sorted { $0.rawValue < $1.rawValue }
-    request.market = fields.sorted { $0.rawValue < $1.rawValue }
     return request
 }
 
 /// A dashboard reply as the charts read it: each series under its currency and
-/// line, its days as dates.
+/// line, its days as dates; the market days' lines (marketLines).
 func companyData(_ response: Equities_V1_DashboardResponse) -> CompanyData {
-    var data = CompanyData()
+    var data = marketLines(response.market.map(Market.init(record:)))
     for series in response.series {
         let source: Source
         switch series.of {
         case let .reported(r)?: source = .reported(r.item, r.period)
-        case let .market(f)?: source = .market(f)
         case let .valuationModel(name)?: source = .valuation(name)
         // A kind of series newer than this app: not drawn.
         case nil: continue
@@ -66,6 +105,25 @@ func companyData(_ response: Equities_V1_DashboardResponse) -> CompanyData {
         }
     }
     return data
+}
+
+extension Market {
+    /// The wire's record (records.proto, generated from this very type) as
+    /// the type itself.
+    init(record r: Equities_Records_V1_Market) {
+        let currency: Currency = switch r.currency {
+        case .twd: .twd
+        case .eur: .eur
+        case .gbp: .gbp
+        case .jpy: .jpy
+        case .cny: .cny
+        default: .usd
+        }
+        self.init(ticker: r.ticker, date: r.date, currency: currency, close: r.close, marketCap: r.marketCap,
+                  book: r.hasBook ? r.book : nil, income: r.hasIncome ? r.income : nil,
+                  averageBook: r.hasAverageBook ? r.averageBook : nil,
+                  costOfEquity: r.hasCostOfEquity ? r.costOfEquity : nil, persistence: r.hasPersistence ? r.persistence : nil)
+    }
 }
 
 enum APIError: Error {

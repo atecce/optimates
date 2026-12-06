@@ -278,7 +278,7 @@ struct Dashboard: View {
     /// estimates (in dollars, whatever the statements' currency); none
     /// until the server has them.
     @ViewBuilder private var valuationModel: some View {
-        let today = { (m: Equities_V1_MarketField) in data?["USD"]?[.market(m)]?.last?.value }
+        let today = { (m: MarketField) in data?["USD"]?[.market(m)]?.last?.value }
         if let pb = today(.priceToBook), let roe = today(.returnOnEquity),
            let r = today(.costOfEquity), let omega = today(.persistence) {
             ValuationModel(ticker: ticker.uppercased(), priceToBook: pb, roe: roe, r: r, omega: omega,

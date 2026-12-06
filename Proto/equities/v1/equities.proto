@@ -12,6 +12,10 @@ syntax = "proto3";
 
 package equities.v1;
 
+// The records the apps and the server share, generated from the Rust
+// (records.sh): the Rust types are the contract.
+import "equities/v1/records.proto";
+
 service Equities {
   // The listings whose company filed in the last 400 days.
   rpc Tickers(TickersRequest) returns (TickersResponse);
@@ -66,29 +70,37 @@ message DashboardRequest {
   // Each item in each period (as last reported, restatements included).
   repeated Item items = 2;
   repeated Period periods = 3;
-  // Market series, each in the currency of the market.
-  repeated MarketField market = 4;
+  // Was the market fields wanted, each a computed series: now market_days.
+  reserved 4;
+  reserved "market";
   // Every valuation model's market values (the valuation crate, at each
   // month-end, out of sample), and the models themselves.
   bool valuation_models = 5;
+  // The listing's market days: what was known each day (records' Market),
+  // its ratios computed by whoever shows them (the record's methods).
+  bool market_days = 6;
 }
 
 message DashboardResponse {
-  // One per item and period, or market field, and currency that has data;
-  // none for those that have none.
+  // One per item and period, and currency, that has data; and each
+  // valuation model's values.
   repeated Series series = 1;
   // With valuation_models: the models, in a menu's order, and each one's
   // scores over every month-end (MODELS.md).
   repeated ValuationModel valuation_models = 2;
+  // With market_days: the listing's market days, oldest first, the same
+  // records the devices keep (lib's valuation::Market).
+  repeated equities.records.v1.Market market = 3;
 }
 
 message Series {
   oneof of {
     Reported reported = 1;
-    MarketField market = 2;
     // A valuation model's market value, by its name (ValuationModel).
     string valuation_model = 5;
   }
+  // Was a market field's series: the market days are records now.
+  reserved 2;
   // ISO 4217: "USD", "JPY".
   string currency = 3;
   // In date order.
@@ -120,29 +132,6 @@ enum Period {
   PERIOD_YEAR = 4;
   // A stock, at the period's end (pit).
   PERIOD_POINT_IN_TIME = 5;
-}
-
-// A series from prices: the close, and the company's value at it.
-enum MarketField {
-  MARKET_FIELD_UNSPECIFIED = 0;
-  MARKET_FIELD_CLOSE = 1;
-  MARKET_FIELD_MARKET_CAP = 2;
-  MARKET_FIELD_PRICE_TO_BOOK = 3;
-  // Over the last four quarters.
-  MARKET_FIELD_RETURN_ON_EQUITY = 4;
-  // Over the last four quarters.
-  MARKET_FIELD_EARNINGS_YIELD = 5;
-  // The valuation model (VALUATION.md 2): the cost of equity (the 10-year
-  // Treasury yield plus the equity premium), the persistence of the excess
-  // return estimated from the annual reports filed by then, the price-to-book
-  // Ohlson's model gives, and the market's over it, less 1.
-  MARKET_FIELD_COST_OF_EQUITY = 6;
-  MARKET_FIELD_PERSISTENCE = 7;
-  MARKET_FIELD_FAIR_PRICE_TO_BOOK = 8;
-  MARKET_FIELD_MODEL_PREMIUM = 9;
-  // 10-12 were valuation models' market values, now the valuation_model
-  // series.
-  reserved 10, 11, 12;
 }
 
 // A line of a financial statement: equities::Item (src/item.rs),

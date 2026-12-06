@@ -115,28 +115,12 @@ func companyDirect(_ ticker: String, sources: [Source], periods: [Equities_V1_Pe
         }
         market = try await store.market(http: http, ticker: ticker)
     }
-    var data = CompanyData()
+    // The market lines as from the API: the same records, the same lines.
+    var data = marketLines(market)
     for s in series {
         guard let item = items[s.item], let period = periodOf[s.period] else { continue }
         data[s.currency, default: [:]][.reported(item, period)] = s.points.map {
             Point(time: Date(timeIntervalSince1970: $0.time), value: $0.value)
-        }
-    }
-    // The market lines, each a day's value where it has one: the stored
-    // values, and the ratios computed from them by the record's own methods
-    // (lib's valuation::Market, the server's record too).
-    let fields: [(Equities_V1_MarketField, (Market) -> Double?)] = [
-        (.close, { $0.close }), (.marketCap, { $0.marketCap }), (.priceToBook, { $0.priceToBook() }),
-        (.returnOnEquity, { $0.returnOnEquity() }), (.earningsYield, { $0.earningsYield() }), (.costOfEquity, { $0.costOfEquity }),
-        (.persistence, { $0.persistence }), (.fairPriceToBook, { $0.fairPriceToBook() }), (.modelPremium, { $0.modelPremium() }),
-    ]
-    for m in market {
-        // Days since 1970, and the currency's code ("USD").
-        let time = Date(timeIntervalSince1970: TimeInterval(m.date) * 86_400)
-        let currency = String(describing: m.currency).uppercased()
-        for (field, value) in fields {
-            guard let v = value(m) else { continue }
-            data[currency, default: [:]][.market(field), default: []].append(Point(time: time, value: v))
         }
     }
     return (data, note)

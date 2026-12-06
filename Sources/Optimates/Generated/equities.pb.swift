@@ -92,82 +92,6 @@ enum Equities_V1_Period: SwiftProtobuf.Enum, Swift.CaseIterable {
 
 }
 
-/// A series from prices: the close, and the company's value at it.
-enum Equities_V1_MarketField: SwiftProtobuf.Enum, Swift.CaseIterable {
-  typealias RawValue = Int
-  case unspecified // = 0
-  case close // = 1
-  case marketCap // = 2
-  case priceToBook // = 3
-
-  /// Over the last four quarters.
-  case returnOnEquity // = 4
-
-  /// Over the last four quarters.
-  case earningsYield // = 5
-
-  /// The valuation model (VALUATION.md 2): the cost of equity (the 10-year
-  /// Treasury yield plus the equity premium), the persistence of the excess
-  /// return estimated from the annual reports filed by then, the price-to-book
-  /// Ohlson's model gives, and the market's over it, less 1.
-  case costOfEquity // = 6
-  case persistence // = 7
-  case fairPriceToBook // = 8
-  case modelPremium // = 9
-  case UNRECOGNIZED(Int)
-
-  init() {
-    self = .unspecified
-  }
-
-  init?(rawValue: Int) {
-    switch rawValue {
-    case 0: self = .unspecified
-    case 1: self = .close
-    case 2: self = .marketCap
-    case 3: self = .priceToBook
-    case 4: self = .returnOnEquity
-    case 5: self = .earningsYield
-    case 6: self = .costOfEquity
-    case 7: self = .persistence
-    case 8: self = .fairPriceToBook
-    case 9: self = .modelPremium
-    default: self = .UNRECOGNIZED(rawValue)
-    }
-  }
-
-  var rawValue: Int {
-    switch self {
-    case .unspecified: return 0
-    case .close: return 1
-    case .marketCap: return 2
-    case .priceToBook: return 3
-    case .returnOnEquity: return 4
-    case .earningsYield: return 5
-    case .costOfEquity: return 6
-    case .persistence: return 7
-    case .fairPriceToBook: return 8
-    case .modelPremium: return 9
-    case .UNRECOGNIZED(let i): return i
-    }
-  }
-
-  // The compiler won't synthesize support with the UNRECOGNIZED case.
-  static let allCases: [Equities_V1_MarketField] = [
-    .unspecified,
-    .close,
-    .marketCap,
-    .priceToBook,
-    .returnOnEquity,
-    .earningsYield,
-    .costOfEquity,
-    .persistence,
-    .fairPriceToBook,
-    .modelPremium,
-  ]
-
-}
-
 /// A line of a financial statement: equities::Item (src/item.rs),
 /// by the same name. New items are added at the end with the next number (a
 /// test in the API, src/rpc.rs, checks the two lists agree).
@@ -767,12 +691,13 @@ struct Equities_V1_DashboardRequest: Sendable {
 
   var periods: [Equities_V1_Period] = []
 
-  /// Market series, each in the currency of the market.
-  var market: [Equities_V1_MarketField] = []
-
   /// Every valuation model's market values (the valuation crate, at each
   /// month-end, out of sample), and the models themselves.
   var valuationModels: Bool = false
+
+  /// The listing's market days: what was known each day (records' Market),
+  /// its ratios computed by whoever shows them (the record's methods).
+  var marketDays: Bool = false
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -784,13 +709,17 @@ struct Equities_V1_DashboardResponse: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// One per item and period, or market field, and currency that has data;
-  /// none for those that have none.
+  /// One per item and period, and currency, that has data; and each
+  /// valuation model's values.
   var series: [Equities_V1_Series] = []
 
   /// With valuation_models: the models, in a menu's order, and each one's
   /// scores over every month-end (MODELS.md).
   var valuationModels: [Equities_V1_ValuationModel] = []
+
+  /// With market_days: the listing's market days, oldest first, the same
+  /// records the devices keep (lib's valuation::Market).
+  var market: [Equities_Records_V1_Market] = []
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -812,14 +741,6 @@ struct Equities_V1_Series: Sendable {
     set {of = .reported(newValue)}
   }
 
-  var market: Equities_V1_MarketField {
-    get {
-      if case .market(let v)? = of {return v}
-      return .unspecified
-    }
-    set {of = .market(newValue)}
-  }
-
   /// A valuation model's market value, by its name (ValuationModel).
   var valuationModel: String {
     get {
@@ -839,7 +760,6 @@ struct Equities_V1_Series: Sendable {
 
   enum OneOf_Of: Equatable, Sendable {
     case reported(Equities_V1_Reported)
-    case market(Equities_V1_MarketField)
     /// A valuation model's market value, by its name (ValuationModel).
     case valuationModel(String)
 
@@ -1338,10 +1258,6 @@ extension Equities_V1_Period: SwiftProtobuf._ProtoNameProviding {
   static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PERIOD_UNSPECIFIED\0\u{1}PERIOD_QUARTER\0\u{1}PERIOD_HALF_YEAR\0\u{1}PERIOD_NINE_MONTHS\0\u{1}PERIOD_YEAR\0\u{1}PERIOD_POINT_IN_TIME\0")
 }
 
-extension Equities_V1_MarketField: SwiftProtobuf._ProtoNameProviding {
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MARKET_FIELD_UNSPECIFIED\0\u{1}MARKET_FIELD_CLOSE\0\u{1}MARKET_FIELD_MARKET_CAP\0\u{1}MARKET_FIELD_PRICE_TO_BOOK\0\u{1}MARKET_FIELD_RETURN_ON_EQUITY\0\u{1}MARKET_FIELD_EARNINGS_YIELD\0\u{1}MARKET_FIELD_COST_OF_EQUITY\0\u{1}MARKET_FIELD_PERSISTENCE\0\u{1}MARKET_FIELD_FAIR_PRICE_TO_BOOK\0\u{1}MARKET_FIELD_MODEL_PREMIUM\0")
-}
-
 extension Equities_V1_Item: SwiftProtobuf._ProtoNameProviding {
   static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ITEM_UNSPECIFIED\0\u{1}ITEM_CASH_AND_CASH_EQUIVALENTS\0\u{1}ITEM_MARKETABLE_SECURITIES\0\u{1}ITEM_ACCOUNTS_RECEIVABLE_NET\0\u{1}ITEM_VENDOR_NON_TRADE_RECEIVABLES\0\u{1}ITEM_INVENTORIES\0\u{1}ITEM_PREPAID_EXPENSES_AND_OTHER_CURRENT_ASSETS\0\u{1}ITEM_OTHER_CURRENT_ASSETS\0\u{1}ITEM_TOTAL_CURRENT_ASSETS\0\u{1}ITEM_OPERATING_LEASE_VEHICLES_NET\0\u{1}ITEM_FINANCE_RECEIVABLES_CURRENT\0\u{1}ITEM_FINANCE_RECEIVABLES_NON_CURRENT\0\u{1}ITEM_SOLAR_ENERGY_SYSTEMS_NET\0\u{1}ITEM_PROPERTY_AND_EQUIPMENT_NET\0\u{1}ITEM_OPERATING_LEASE_ASSETS\0\u{1}ITEM_GOODWILL\0\u{1}ITEM_DIGITAL_ASSETS\0\u{1}ITEM_INTANGIBLE_ASSETS_NET\0\u{1}ITEM_DEFERRED_INCOME_TAX_ASSETS\0\u{1}ITEM_NON_MARKETABLE_EQUITY_SECURITIES\0\u{1}ITEM_OTHER_ASSETS\0\u{1}ITEM_TOTAL_NON_CURRENT_ASSETS\0\u{1}ITEM_TOTAL_ASSETS\0\u{1}ITEM_ACCOUNTS_PAYABLE\0\u{1}ITEM_ACCRUED_AND_OTHER_CURRENT_LIABILITIES\0\u{1}ITEM_DEFERRED_REVENUE\0\u{1}ITEM_SHORT_TERM_DEBT\0\u{1}ITEM_COMMERCIAL_PAPER\0\u{1}ITEM_TERM_DEBT\0\u{1}ITEM_OTHER_CURRENT_LIABILITIES\0\u{1}ITEM_TOTAL_CURRENT_LIABILITIES\0\u{1}ITEM_LONG_TERM_DEBT\0\u{1}ITEM_DEBT_AND_FINANCE_LEASES_NET_OF_CURRENT_PORTION\0\u{1}ITEM_DEFERRED_REVENUE_NET_OF_CURRENT_PORTION\0\u{1}ITEM_LONG_TERM_OPERATING_LEASE_LIABILITIES\0\u{1}ITEM_OTHER_LONG_TERM_LIABILITIES\0\u{1}ITEM_OTHER_NON_CURRENT_LIABILITIES\0\u{1}ITEM_TOTAL_NON_CURRENT_LIABILITIES\0\u{1}ITEM_TOTAL_LIABILITIES\0\u{1}ITEM_TOTAL_DEBT\0\u{1}ITEM_AUTOMOTIVE_DEBT\0\u{1}ITEM_FINANCIAL_SERVICES_DEBT\0\u{1}ITEM_STOCKHOLDERS_EQUITY\0\u{1}ITEM_AUTOMOTIVE_REVENUE\0\u{1}ITEM_FINANCIAL_SERVICES_REVENUE\0\u{1}ITEM_REGULATORY_CREDITS_REVENUE\0\u{1}ITEM_REVENUE\0\u{1}ITEM_COST_OF_REVENUE\0\u{1}ITEM_GROSS_PROFIT\0\u{1}ITEM_RESEARCH_AND_DEVELOPMENT\0\u{1}ITEM_SALES_GENERAL_AND_ADMINISTRATIVE\0\u{1}ITEM_RESTRUCTURING_AND_OTHER\0\u{1}ITEM_TOTAL_OPERATING_EXPENSES\0\u{1}ITEM_OPERATING_INCOME\0\u{1}ITEM_ORDINARY_INCOME\0\u{1}ITEM_INTEREST_INCOME\0\u{1}ITEM_INTEREST_EXPENSE\0\u{1}ITEM_OTHER_INCOME_NET\0\u{1}ITEM_TOTAL_OTHER_INCOME_NET\0\u{1}ITEM_INCOME_BEFORE_INCOME_TAX\0\u{1}ITEM_INCOME_TAX_EXPENSE\0\u{1}ITEM_NET_INCOME\0\u{1}ITEM_EARNINGS_PER_SHARE_BASIC\0\u{1}ITEM_EARNINGS_PER_SHARE_DILUTED\0\u{1}ITEM_SHARES_OUTSTANDING\0\u{1}ITEM_BOOK_VALUE_PER_SHARE\0\u{1}ITEM_WEIGHTED_AVERAGE_SHARES_BASIC\0\u{1}ITEM_WEIGHTED_AVERAGE_SHARES_DILUTED\0\u{1}ITEM_STOCK_BASED_COMPENSATION_EXPENSE\0\u{1}ITEM_DEPRECIATION_AND_AMORITIZATION\0\u{1}ITEM_DEFERRED_INCOME_TAXES\0\u{1}ITEM_GAINS_ON_NON_MARKETABLE_EQUITY_SECURITIES_AND_PUBLICLY_HELD_SECURITIES_NET\0\u{1}ITEM_OTHER\0\u{1}ITEM_ACCOUNTS_RECEIVABLE\0\u{1}ITEM_CHANGE_IN_INVENTORIES\0\u{1}ITEM_PREPAID_EXPENSES_AND_OTHER_ASSETS\0\u{1}ITEM_CHANGE_IN_ACCOUNTS_PAYABLE\0\u{1}ITEM_CHANGE_IN_ACCRUED_AND_OTHER_CURRENT_LIABILITIES\0\u{1}ITEM_CHANGE_IN_OTHER_LONG_TERM_LIABILITIES\0\u{1}ITEM_NET_CASH_PROVIDED_BY_OPERATING_ACTIVITIES\0\u{1}ITEM_PROCEEDS_FROM_MATURITIES_OF_MARKETABLE_SECURITIES\0\u{1}ITEM_PROCEEDS_FROM_SALES_OF_MARKETABLE_SECURITIES\0\u{1}ITEM_PROCEEDS_FROM_SALES_OF_NON_MARKETABLE_EQUITY_SECURITIES\0\u{1}ITEM_PURCHASES_OF_MARKETABLE_SECURITIES\0\u{1}ITEM_PURCHASES_RELATED_TO_PROPERTY_AND_EQUIPMENT_AND_INTANGIBLE_ASSETS\0\u{1}ITEM_PURCHASES_OF_NON_MARKETABLE_EQUITY_SECURITIES\0\u{1}ITEM_ACQUISITIONS_NET_OF_CASH_ACQUIRED\0\u{1}ITEM_NET_CASH_USED_IN_INVESTING_ACTIVITIES\0\u{1}ITEM_NET_CASH_USED_IN_FINANCING_ACTIVITIES\0\u{1}ITEM_PROCEEDS_RELATED_TO_EMPLOYEE_STOCK_PLANS\0\u{1}ITEM_PAYMENTS_RELATED_TO_REPURCHASES_OF_COMMON_STOCK\0\u{1}ITEM_PAYMENTS_RELATED_TO_EMPLOYEE_STOCK_PLAN_TAXES\0\u{1}ITEM_DIVIDENDS_PAID\0\u{1}ITEM_PRINCIPAL_PAYMENTS_ON_PROPERTY_AND_EQUIPMENT_AND_INTANGIBLE_ASSETS\0\u{1}ITEM_REPAYMENT_OF_DEBT\0\u{1}ITEM_CHANGE_IN_CASH_AND_CASH_EQUIVALENTS\0\u{1}ITEM_NET_INTEREST_INCOME\0\u{1}ITEM_NONINTEREST_INCOME\0\u{1}ITEM_PROFIT_LOSS\0")
 }
@@ -1489,7 +1405,7 @@ extension Equities_V1_TickersResponse: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".DashboardRequest"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{1}items\0\u{1}periods\0\u{1}market\0\u{3}valuation_models\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{1}items\0\u{1}periods\0\u{4}\u{2}valuation_models\0\u{3}market_days\0\u{b}market\0\u{c}\u{4}\u{1}")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1500,8 +1416,8 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 1: try { try decoder.decodeSingularStringField(value: &self.ticker) }()
       case 2: try { try decoder.decodeRepeatedEnumField(value: &self.items) }()
       case 3: try { try decoder.decodeRepeatedEnumField(value: &self.periods) }()
-      case 4: try { try decoder.decodeRepeatedEnumField(value: &self.market) }()
       case 5: try { try decoder.decodeSingularBoolField(value: &self.valuationModels) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.marketDays) }()
       default: break
       }
     }
@@ -1517,11 +1433,11 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
     if !self.periods.isEmpty {
       try visitor.visitPackedEnumField(value: self.periods, fieldNumber: 3)
     }
-    if !self.market.isEmpty {
-      try visitor.visitPackedEnumField(value: self.market, fieldNumber: 4)
-    }
     if self.valuationModels != false {
       try visitor.visitSingularBoolField(value: self.valuationModels, fieldNumber: 5)
+    }
+    if self.marketDays != false {
+      try visitor.visitSingularBoolField(value: self.marketDays, fieldNumber: 6)
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -1530,8 +1446,8 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.ticker != rhs.ticker {return false}
     if lhs.items != rhs.items {return false}
     if lhs.periods != rhs.periods {return false}
-    if lhs.market != rhs.market {return false}
     if lhs.valuationModels != rhs.valuationModels {return false}
+    if lhs.marketDays != rhs.marketDays {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1539,7 +1455,7 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".DashboardResponse"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}series\0\u{3}valuation_models\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}series\0\u{3}valuation_models\0\u{1}market\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1549,6 +1465,7 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.series) }()
       case 2: try { try decoder.decodeRepeatedMessageField(value: &self.valuationModels) }()
+      case 3: try { try decoder.decodeRepeatedMessageField(value: &self.market) }()
       default: break
       }
     }
@@ -1561,12 +1478,16 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
     if !self.valuationModels.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.valuationModels, fieldNumber: 2)
     }
+    if !self.market.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.market, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   static func ==(lhs: Equities_V1_DashboardResponse, rhs: Equities_V1_DashboardResponse) -> Bool {
     if lhs.series != rhs.series {return false}
     if lhs.valuationModels != rhs.valuationModels {return false}
+    if lhs.market != rhs.market {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1574,7 +1495,7 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
 
 extension Equities_V1_Series: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".Series"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}reported\0\u{1}market\0\u{1}currency\0\u{1}points\0\u{3}valuation_model\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}reported\0\u{2}\u{2}currency\0\u{1}points\0\u{3}valuation_model\0\u{c}\u{2}\u{1}")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1593,14 +1514,6 @@ extension Equities_V1_Series: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
         if let v = v {
           if hadOneofValue {try decoder.handleConflictingOneOf()}
           self.of = .reported(v)
-        }
-      }()
-      case 2: try {
-        var v: Equities_V1_MarketField?
-        try decoder.decodeSingularEnumField(value: &v)
-        if let v = v {
-          if self.of != nil {try decoder.handleConflictingOneOf()}
-          self.of = .market(v)
         }
       }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.currency) }()
@@ -1623,17 +1536,9 @@ extension Equities_V1_Series: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
     // allocates stack space for every if/case branch local when no optimizations
     // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
     // https://github.com/apple/swift-protobuf/issues/1182
-    switch self.of {
-    case .reported?: try {
-      guard case .reported(let v)? = self.of else { preconditionFailure() }
+    try { if case .reported(let v)? = self.of {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
-    }()
-    case .market?: try {
-      guard case .market(let v)? = self.of else { preconditionFailure() }
-      try visitor.visitSingularEnumField(value: v, fieldNumber: 2)
-    }()
-    default: break
-    }
+    } }()
     if !self.currency.isEmpty {
       try visitor.visitSingularStringField(value: self.currency, fieldNumber: 3)
     }
