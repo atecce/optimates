@@ -636,6 +636,28 @@ public protocol LocalStoreProtocol: AnyObject, Sendable {
      */
     func edinetIndexedFrom() throws  -> Int32?
     
+    /**
+     * Other devices' habits, merged into this one's. Returns the tickers
+     * marked to keep that this device doesn't keep yet: the app syncs
+     * them, and their habits are folded in then.
+     */
+    func applyHabits(habits: [Habit]) throws  -> [String]
+    
+    /**
+     * Fold in the habits waiting for companies now kept (after a sync).
+     */
+    func foldPendingHabits() throws 
+    
+    /**
+     * `ticker`'s habit as this device has it (kept or waiting), to send.
+     */
+    func habit(ticker: String) throws  -> Habit?
+    
+    /**
+     * Every company's habit here (kept, or waiting), to send them all.
+     */
+    func habits() throws  -> [Habit]
+    
 }
 /**
  * The device's store of companies: a SQLite file in the app's container.
@@ -917,6 +939,53 @@ open func visit(ticker: String)throws   {try rustCallWithError(FfiConverterTypeL
 open func edinetIndexedFrom()throws  -> Int32?  {
     return try  FfiConverterOptionInt32.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
     uniffi_equities_apple_fn_method_localstore_edinet_indexed_from(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * Other devices' habits, merged into this one's. Returns the tickers
+     * marked to keep that this device doesn't keep yet: the app syncs
+     * them, and their habits are folded in then.
+     */
+open func applyHabits(habits: [Habit])throws  -> [String]  {
+    return try  FfiConverterSequenceString.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_apply_habits(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceTypeHabit.lower(habits),$0
+    )
+})
+}
+    
+    /**
+     * Fold in the habits waiting for companies now kept (after a sync).
+     */
+open func foldPendingHabits()throws   {try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_fold_pending_habits(
+            self.uniffiCloneHandle(),$0
+    )
+}
+}
+    
+    /**
+     * `ticker`'s habit as this device has it (kept or waiting), to send.
+     */
+open func habit(ticker: String)throws  -> Habit?  {
+    return try  FfiConverterOptionTypeHabit.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_habit(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(ticker),$0
+    )
+})
+}
+    
+    /**
+     * Every company's habit here (kept, or waiting), to send them all.
+     */
+open func habits()throws  -> [Habit]  {
+    return try  FfiConverterSequenceTypeHabit.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_habits(
             self.uniffiCloneHandle(),$0
     )
 })
@@ -1562,6 +1631,30 @@ fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeHabit: FfiConverterRustBuffer {
+    typealias SwiftType = Habit?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeHabit.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeHabit.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
     typealias SwiftType = [String]
 
@@ -1579,6 +1672,31 @@ fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterString.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeHabit: FfiConverterRustBuffer {
+    typealias SwiftType = [Habit]
+
+    public static func write(_ value: [Habit], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeHabit.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Habit] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Habit]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeHabit.read(from: &buf))
         }
         return seq
     }
@@ -1772,6 +1890,18 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_method_localstore_edinet_indexed_from() != 36709) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_apply_habits() != 34668) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_fold_pending_habits() != 3770) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_habit() != 36482) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_habits() != 44795) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_method_syncprogress_line() != 30203) {
