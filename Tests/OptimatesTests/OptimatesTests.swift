@@ -5,14 +5,14 @@ import XCTest
 @testable import Optimates
 
 /// The wire format, byte for byte, as the API (Rust, prost) writes it: the
-/// same hex is in lib's equities/api/src/rpc.rs (tests::golden_bytes). If one
-/// side's code from the .proto changes how a message is written, both fail.
+/// same hex is in src/rpc.rs (tests::golden_bytes). If one side's code from
+/// the .proto changes how a message is written, both fail.
 final class ContractTests: XCTestCase {
-    // ticker "gs", items [TotalAssets], periods [Quarter], market [Close, MarketCap]
-    static let goldenRequest = "0a026773 120116 1a0101 22020102"
-    // TotalAssets at a point in time in USD, 2026-03-31: 1.5e12; market cap in
-    // JPY, 1970-01-01: -2 and 1970-01-02: 0.25
-    static let goldenResponse = "0a1a0a04081610051a03555344220d08bfa0011100008079efd37542 0a1f10021a034a505922091100000000000000c0220b080111000000000000d03f"
+    // ticker "gs", items [TotalAssets], periods [Quarter], market_days
+    static let goldenRequest = "0a026773 120116 1a0101 3001"
+    // TotalAssets at a point in time in USD, 2026-03-31: 1.5e12; a market day of
+    // 7203.T, 1970-01-02, in JPY: close 0.25, market cap 2, book 1
+    static let goldenResponse = "0a1a0a04081610051a03555344220d08bfa0011100008079efd37542 1a270a06373230332e541001180521000000000000d03f29000000000000004031000000000000f03f"
 
     /// Midnight UTC is its own day, wherever the phone is.
     func testUTCDay() {
@@ -56,9 +56,13 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(assets.map(\.value), [1.5e12])
         XCTAssertEqual(assets[0].time, utc(2026, 3, 31))
 
+        // The market day's stored values, and a ratio computed from them
+        // (the record's method): price-to-book, market cap over book.
         let cap = try XCTUnwrap(data["JPY"]?[.market(.marketCap)])
-        XCTAssertEqual(cap.map(\.value), [-2, 0.25])
-        XCTAssertEqual(cap.map(\.time), [utc(1970, 1, 1), utc(1970, 1, 2)])
+        XCTAssertEqual(cap.map(\.value), [2])
+        XCTAssertEqual(cap.map(\.time), [utc(1970, 1, 2)])
+        XCTAssertEqual(data["JPY"]?[.market(.priceToBook)]?.map(\.value), [2])
+        XCTAssertNil(data["JPY"]?[.market(.returnOnEquity)])
     }
 
     /// A kind of series a newer API might send is skipped, not misread.

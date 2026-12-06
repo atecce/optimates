@@ -30,7 +30,8 @@ case $version in
   3.<0-14>.*|"") echo "protoc ${version:-missing}: needs 3.15 or later (brew install protobuf)" >&2; exit 1 ;;
 esac
 
-proto=equities/v1/equities.proto
+# The API, and the records it imports (records.proto, from the Rust).
+protos=(equities/v1/equities.proto equities/v1/records.proto)
 
 swift build -c release --product protoc-gen-swift -q || exit 1
 bin=$(swift build -c release --show-bin-path)
@@ -40,5 +41,5 @@ rm -rf $out && mkdir -p $out
 protoc -I Proto \
   --plugin=protoc-gen-swift=$bin/protoc-gen-swift \
   --swift_out=$out --swift_opt=Visibility=Internal,FileNaming=DropPath \
-  Proto/$proto || exit 1
+  ${protos/#/Proto\/} || exit 1
 ls $out

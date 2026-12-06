@@ -29,6 +29,16 @@ pub mod pb {
     include!(concat!(env!("OUT_DIR"), "/equities.v1.serde.rs"));
 }
 
+/// The records the apps and the server share (records.proto, generated
+/// from the Rust), beside pb, where pb's messages find them.
+#[allow(dead_code)] // every shared record, used here or not
+pub mod records {
+    pub mod v1 {
+        include!(concat!(env!("OUT_DIR"), "/equities.records.v1.rs"));
+        include!(concat!(env!("OUT_DIR"), "/equities.records.v1.serde.rs"));
+    }
+}
+
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/equities.v1.Equities/Tickers", post(tickers))
@@ -145,25 +155,15 @@ async fn dashboard(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes)
         Ok(p) => period_name(p).ok_or_else(|| ConnectError::invalid(format!("not a period: {}", p.as_str_name()))),
         Err(_) => Err(ConnectError::invalid(format!("not a period: {}", p))),
     }).collect::<Result<Vec<_>, _>>()?;
-    let fields = req.market.iter().map(|&f| match pb::MarketField::try_from(f) {
-        Ok(f) => field_name(f).ok_or_else(|| ConnectError::invalid(format!("not a market field: {}", f.as_str_name()))),
-        Err(_) => Err(ConnectError::invalid(format!("not a market field: {}", f))),
-    }).collect::<Result<Vec<_>, _>>()?;
-
     let periods: Vec<String> = periods.into_iter().map(String::from).collect();
-    let fields: Vec<String> = fields.into_iter().map(String::from).collect();
-    let loaded = crate::load_dashboard(&*app.client().await?, &req.ticker, &items, &periods, &fields).await?;
+    let loaded = crate::load_dashboard(&*app.client().await?, &req.ticker, &items, &periods, &[]).await?;
 
     let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
     let series = loaded.into_iter().filter_map(|((name, period, currency), points)| {
-        let of = if period == "market" {
-            pb::series::Of::Market(field_of(&name)? as i32)
-        } else {
-            pb::series::Of::Reported(pb::Reported {
-                item: pb::Item::from_str_name(&format!("ITEM_{}", screaming(&name)))? as i32,
-                period: period_of(&period)? as i32,
-            })
-        };
+        let of = pb::series::Of::Reported(pb::Reported {
+            item: pb::Item::from_str_name(&format!("ITEM_{}", screaming(&name)))? as i32,
+            period: period_of(&period)? as i32,
+        });
         Some(pb::Series {
             of: Some(of),
             currency,
@@ -197,7 +197,24 @@ async fn dashboard(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes)
                 name: r.get(0), description: r.get(1), typical_error: r.get(2), bias: r.get(3), within_25: r.get(4), r2: r.get(5),
             }).collect();
     }
-    Ok(codec.encode(&pb::DashboardResponse { series, valuation_models }))
+    // The market days: what was known each day (market_day), the records
+    // the devices keep; the ratios are theirs to compute.
+    let mut market = Vec::new();
+    if req.market_days {
+        let rows = app.client().await?.query(
+            "SELECT ticker, date, currency::text, close, market_cap, book, income, average_book, cost_of_equity, persistence
+             FROM market_day WHERE ticker = upper($1) ORDER BY date, currency", &[&req.ticker]).await?;
+        for r in rows {
+            let currency: String = r.get(2);
+            market.push(records::v1::Market {
+                ticker: r.get(0), date: (r.get::<_, NaiveDate>(1) - epoch).num_days() as i32,
+                currency: records::v1::Currency::from_str_name(&format!("CURRENCY_{}", currency.trim())).map_or(0, |c| c as i32),
+                close: r.get(3), market_cap: r.get(4), book: r.get(5), income: r.get(6), average_book: r.get(7),
+                cost_of_equity: r.get(8), persistence: r.get(9),
+            });
+        }
+    }
+    Ok(codec.encode(&pb::DashboardResponse { series, valuation_models, market }))
 }
 
 /// The most FRED series one Macro call may ask for.
@@ -626,22 +643,9 @@ const PERIODS: [(pb::Period, &str); 5] = [
     (pb::Period::Year, "12m"),
     (pb::Period::PointInTime, "pit"),
 ];
-const FIELDS: [(pb::MarketField, &str); 9] = [
-    (pb::MarketField::Close, "close"),
-    (pb::MarketField::MarketCap, "market_cap"),
-    (pb::MarketField::PriceToBook, "price_to_book"),
-    (pb::MarketField::ReturnOnEquity, "return_on_equity"),
-    (pb::MarketField::EarningsYield, "earnings_yield"),
-    (pb::MarketField::CostOfEquity, "cost_of_equity"),
-    (pb::MarketField::Persistence, "persistence"),
-    (pb::MarketField::FairPriceToBook, "fair_price_to_book"),
-    (pb::MarketField::ModelPremium, "model_premium"),
-];
 
 fn period_name(p: pb::Period) -> Option<&'static str> { PERIODS.iter().find(|x| x.0 == p).map(|x| x.1) }
 fn period_of(name: &str) -> Option<pb::Period> { PERIODS.iter().find(|x| x.1 == name).map(|x| x.0) }
-fn field_name(f: pb::MarketField) -> Option<&'static str> { FIELDS.iter().find(|x| x.0 == f).map(|x| x.1) }
-fn field_of(name: &str) -> Option<pb::MarketField> { FIELDS.iter().find(|x| x.1 == name).map(|x| x.0) }
 
 #[cfg(test)]
 mod tests {
@@ -669,19 +673,19 @@ mod tests {
     /// Tests/OptimatesTests (ContractTests), decoded and encoded by the
     /// Swift the app compiles from this .proto. Changing either means a
     /// change to the wire format: one the app on the phone won't read.
-    // ticker "gs", items [TotalAssets], periods [Quarter], market [Close, MarketCap]
-    pub const GOLDEN_REQUEST: &str = "0a026773 120116 1a0101 22020102";
-    // TotalAssets at a point in time in USD, 2026-03-31: 1.5e12; market cap in
-    // JPY, 1970-01-01: -2 and 1970-01-02: 0.25
-    pub const GOLDEN_RESPONSE: &str = "0a1a0a04081610051a03555344220d08bfa0011100008079efd37542 0a1f10021a034a505922091100000000000000c0220b080111000000000000d03f";
+    // ticker "gs", items [TotalAssets], periods [Quarter], market_days
+    pub const GOLDEN_REQUEST: &str = "0a026773 120116 1a0101 3001";
+    // TotalAssets at a point in time in USD, 2026-03-31: 1.5e12; a market day of
+    // 7203.T, 1970-01-02, in JPY: close 0.25, market cap 2, book 1
+    pub const GOLDEN_RESPONSE: &str = "0a1a0a04081610051a03555344220d08bfa0011100008079efd37542 1a270a06373230332e541001180521000000000000d03f29000000000000004031000000000000f03f";
 
     fn golden() -> (pb::DashboardRequest, pb::DashboardResponse) {
         let request = pb::DashboardRequest {
             ticker: "gs".into(),
             items: vec![pb::Item::TotalAssets as i32],
             periods: vec![pb::Period::Quarter as i32],
-            market: vec![pb::MarketField::Close as i32, pb::MarketField::MarketCap as i32],
             valuation_models: false,
+            market_days: true,
         };
         let response = pb::DashboardResponse {
             series: vec![
@@ -690,13 +694,12 @@ mod tests {
                     currency: "USD".into(),
                     points: vec![pb::Point { epoch_day: 20543, value: 1.5e12 }],
                 },
-                pb::Series {
-                    of: Some(pb::series::Of::Market(pb::MarketField::MarketCap as i32)),
-                    currency: "JPY".into(),
-                    points: vec![pb::Point { epoch_day: 0, value: -2.0 }, pb::Point { epoch_day: 1, value: 0.25 }],
-                },
             ],
             valuation_models: vec![],
+            market: vec![records::v1::Market {
+                ticker: "7203.T".into(), date: 1, currency: records::v1::Currency::Jpy as i32, close: 0.25, market_cap: 2.0,
+                book: Some(1.0), income: None, average_book: None, cost_of_equity: None, persistence: None,
+            }],
         };
         (request, response)
     }
@@ -767,6 +770,5 @@ mod tests {
     #[test]
     fn periods_and_fields_cover_the_store() {
         assert_eq!(PERIODS.map(|x| x.1), crate::PERIODS);
-        assert_eq!(FIELDS.map(|x| x.1), crate::MARKET_FIELDS);
     }
 }
