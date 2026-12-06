@@ -43,6 +43,10 @@ impl equities::store::Store for Store {
         Ok(self.db.query_opt(sql::ISSUER_BY_CIK, &[&cik])?.as_ref().map(issuer))
     }
 
+    fn issuer_by_mops_code(&mut self, code: &str) -> Result<Option<IssuerRow>, postgres::Error> {
+        Ok(self.db.query_opt(sql::ISSUER_BY_MOPS_CODE, &[&code])?.as_ref().map(issuer))
+    }
+
     fn issuer(&mut self, id: i32) -> Result<Option<IssuerRow>, postgres::Error> {
         Ok(self.db.query_opt(sql::ISSUER, &[&id])?.as_ref().map(issuer))
     }
@@ -53,6 +57,10 @@ impl equities::store::Store for Store {
 
     fn add_issuer(&mut self, name: &str, cik: Option<i64>, sic: Option<&str>) -> Result<IssuerRow, postgres::Error> {
         Ok(issuer(&self.db.query_one(sql::ADD_ISSUER, &[&name, &cik, &sic])?))
+    }
+
+    fn add_mops_issuer(&mut self, name: &str, code: &str) -> Result<IssuerRow, postgres::Error> {
+        Ok(issuer(&self.db.query_one(sql::ADD_MOPS_ISSUER, &[&name, &code])?))
     }
 
     fn put_listing(&mut self, l: &ListingRow) -> Result<(), postgres::Error> {

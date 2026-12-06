@@ -11,6 +11,7 @@ use equities::local::{latest, market, market_series_ids, reported, series, Local
 use equities::valuation::Market;
 use equities::sources::edgar::sync::sync_issuer;
 use equities::sources::fred::fred_series;
+use equities::sources::mops::sync::sync_listing;
 use equities::sources::tiingo::sync_prices;
 use equities::sources::Http;
 use equities::store::Store as _;
@@ -46,6 +47,20 @@ impl std::error::Error for LocalError {}
 
 fn store_error(e: impl std::fmt::Display) -> LocalError {
     LocalError::Store { message: e.to_string() }
+}
+
+/// A kept listing's issuer, the source its reports are from, and the
+/// issuer's id in the store: an SEC filer's (by CIK) from EDGAR, a Taiwan
+/// company's (by MOPS code) from MOPS.
+fn kept_issuer(store: &mut sqlite::Store, ticker: &str) -> Result<(Issuer, Source, i32), LocalError> {
+    let not_kept = || LocalError::NotKept { ticker: ticker.to_string() };
+    let listing = store.listing(ticker).map_err(store_error)?.ok_or_else(not_kept)?;
+    let issuer = store.issuer(listing.issuer_id).map_err(store_error)?.ok_or_else(not_kept)?;
+    if let Some(cik) = issuer.cik {
+        return Ok((Issuer::Sec(cik as u64), Source::Edgar, issuer.id));
+    }
+    let code = issuer.mops_code.as_deref().and_then(|c| c.parse().ok()).ok_or_else(not_kept)?;
+    Ok((Issuer::Mops(code), Source::Mops, issuer.id))
 }
 
 /// Hears a sync's progress, a line per filing read.
@@ -97,17 +112,33 @@ impl LocalStore {
                          facts: s.facts as u32, failures: s.failures })
     }
 
+    /// Bring `ticker`'s company up to date from its own register: MOPS for
+    /// a Taipei listing ("2330.TW"), EDGAR for the rest (with `contact` as
+    /// the SEC's User-Agent). Blocks while it fetches: call it off the main
+    /// thread.
+    pub fn sync(&self, http: Arc<dyn Http>, contact: String, ticker: String,
+                progress: Arc<dyn SyncProgress>) -> Result<SyncSummary, LocalError> {
+        let ticker = ticker.to_uppercase();
+        if !ticker.ends_with(".TW") {
+            return self.sync_edgar(http, contact, ticker, progress);
+        }
+        let mut store = self.store.lock().unwrap();
+        let today = chrono::Local::now().date_naive();
+        let s = sync_listing(http, &mut *store, &ticker, today, &mut |line| progress.line(line.to_string()))
+            .map_err(|message| LocalError::Sync { message })?;
+        Ok(SyncSummary { name: s.name, filings: s.filings as u32, without_statements: s.without_statements as u32,
+                         facts: s.facts as u32, failures: s.failures })
+    }
+
     /// `ticker`'s series kept here: each item of `items` ("Revenue") in each
     /// of `periods` ("3m", "12m", "pit") that has data, as the API serves
     /// them (equities::local).
     pub fn series(&self, ticker: String, items: Vec<String>, periods: Vec<String>) -> Result<Vec<LocalSeries>, LocalError> {
         let ticker = ticker.to_uppercase();
         let mut store = self.store.lock().unwrap();
-        let listing = store.listing(&ticker).map_err(store_error)?.ok_or(LocalError::NotKept { ticker: ticker.clone() })?;
-        let issuer = store.issuer(listing.issuer_id).map_err(store_error)?.ok_or(LocalError::NotKept { ticker: ticker.clone() })?;
-        let Some(cik) = issuer.cik else { return Err(LocalError::NotKept { ticker }) };
-        let reports = store.reports(issuer.id, "edgar").map_err(store_error)?;
-        let read = latest(reported(Ticker::new(&ticker), Issuer::Sec(cik as u64), Source::Edgar, reports));
+        let (issuer, source, id) = kept_issuer(&mut store, &ticker)?;
+        let reports = store.reports(id, source.as_str()).map_err(store_error)?;
+        let read = latest(reported(Ticker::new(&ticker), issuer, source, reports));
         Ok(series(&read, &items, &periods))
     }
 
@@ -132,12 +163,10 @@ impl LocalStore {
     /// call it off the main thread.
     pub fn market(&self, http: Arc<dyn Http>, ticker: String) -> Result<Vec<Market>, LocalError> {
         let ticker = ticker.to_uppercase();
-        let (issuer, prices, reports) = {
+        let (issuer, source, prices, reports) = {
             let mut store = self.store.lock().unwrap();
-            let listing = store.listing(&ticker).map_err(store_error)?.ok_or(LocalError::NotKept { ticker: ticker.clone() })?;
-            let issuer = store.issuer(listing.issuer_id).map_err(store_error)?.ok_or(LocalError::NotKept { ticker: ticker.clone() })?;
-            let Some(cik) = issuer.cik else { return Err(LocalError::NotKept { ticker }) };
-            (Issuer::Sec(cik as u64), store.prices(&ticker).map_err(store_error)?, store.reports(issuer.id, "edgar").map_err(store_error)?)
+            let (issuer, source, id) = kept_issuer(&mut store, &ticker)?;
+            (issuer, source, store.prices(&ticker).map_err(store_error)?, store.reports(id, source.as_str()).map_err(store_error)?)
         };
         if prices.is_empty() { return Ok(Vec::new()) }
         let ids = market_series_ids(issuer).into_iter().map(String::from).collect();
@@ -146,6 +175,6 @@ impl LocalStore {
             (s.id, stats::Series::new(points))
         }).collect();
         let t = Ticker::new(&ticker);
-        Ok(market(t, issuer, &prices, &reported(t, issuer, Source::Edgar, reports), &fred))
+        Ok(market(t, issuer, &prices, &reported(t, issuer, source, reports), &fred))
     }
 }

@@ -83,18 +83,20 @@ func companyDirect(_ ticker: String, sources: [Source], periods: [Equities_V1_Pe
     let periodOf = Dictionary(uniqueKeysWithValues: periodNames.map { ($0.1, $0.0) })
     let wanted = periodNames.filter { periods.contains($0.0) }.map(\.1)
     let names = Array(items.keys)
-    let key = TiingoKey.value
+    // Tiingo prices US listings only.
+    let source = register(of: ticker)
+    let key = source == "EDGAR" ? TiingoKey.value : nil
     let lines = ProgressLines(progress)
     let (series, market, note) = try await Task.detached {
         if !(try store.has(ticker: ticker)) {
-            _ = try store.syncEdgar(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: lines)
+            _ = try store.sync(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: lines)
         } else if sync {
             // Only the filings it lacks; offline, what's kept is read.
-            do { _ = try store.syncEdgar(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: lines) }
-            catch { lines.line(text: "EDGAR not reached: \(error)") }
+            do { _ = try store.sync(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: lines) }
+            catch { lines.line(text: "\(source) not reached: \(error)") }
         }
         let series = try store.series(ticker: ticker, items: names, periods: wanted)
-        guard let key else { return (series, [Market](), "from EDGAR, kept on this device; prices need a Tiingo key") }
+        guard let key else { return (series, [Market](), source == "EDGAR" ? "from EDGAR, kept on this device; prices need a Tiingo key" : "from \(source), kept on this device") }
         // Prices are worth having without being current: a failed sync
         // (offline, a limit reached) still values what's kept.
         var note = "from EDGAR and Tiingo, kept on this device"
@@ -164,8 +166,8 @@ extension LocalCompanies {
         await Credentials.refresh()
         let key = TiingoKey.value
         await Task.detached {
-            _ = try? store.syncEdgar(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: ProgressLines { _ in })
-            if let key { _ = try? store.syncPrices(http: URLSessionHttp(), key: key, ticker: ticker) }
+            _ = try? store.sync(http: URLSessionHttp(), contact: edgarContact, ticker: ticker, progress: ProgressLines { _ in })
+            if let key, register(of: ticker) == "EDGAR" { _ = try? store.syncPrices(http: URLSessionHttp(), key: key, ticker: ticker) }
             try? store.visit(ticker: ticker)
             _ = try? store.evict(budget: budget)
         }.value
@@ -208,4 +210,11 @@ struct LocalPinButton: View {
         .disabled(pin == nil)
         .task(id: "\(ticker) \(loads)") { pin = await LocalCompanies.pin(ticker) }
     }
+}
+
+/// The register a company's reports come from on the device: MOPS for a
+/// Taipei listing ("2330.TW"), EDGAR for the rest (the store's `sync`
+/// picks the same way).
+func register(of ticker: String) -> String {
+    ticker.uppercased().hasSuffix(".TW") ? "MOPS" : "EDGAR"
 }
