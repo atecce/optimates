@@ -58,6 +58,12 @@ taipei=$(echo $tickers | grep -iE '\.TW$')
 if [ -n "$taipei" ]; then
   locked mops/cache ./target/release/mops-fetch ${=taipei} 2>>$log | sed 's/^/mops new: /' >> $log
   (( pipestatus[1] )) && fetched=1
+  # Their names (TSMC (台積電)), from the exchange's open data, once a week:
+  # load-equities names Taipei issuers from it.
+  names=mops/cache/twse-listed.json
+  if [ ! -s $names ] || [ -n "$(find $names -mtime +7)" ]; then
+    curl -sSf -A lib-fetch -o $names.new https://openapi.twse.com.tw/v1/opendata/t187ap03_L && mv $names.new $names || echo "twse names: not fetched" >> $log
+  fi
 fi
 
 # Tiingo's free plan: 500 symbols a month, 50 requests an hour.
