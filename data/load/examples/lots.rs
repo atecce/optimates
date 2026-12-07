@@ -121,6 +121,27 @@ fn main() -> Result<(), Box<dyn Error>> {
         cl = n.long_carryover;
     }
     println!("  (carryover into {}: short-term {:.2}, long-term {:.2}, by these records alone)\n", today.year() + 1, cs, cl);
+    // Where the washed losses went (lib's lots::follow): claimed when the
+    // replacement was sold, lost to the IRA, or still riding in shares held.
+    let d = equities::lots::follow(&all_washes, &b.realized, &everywhere, |a| a.contains("IRA"));
+    let held: f64 = d.held.iter().map(|h| h.loss).sum();
+    let claimed: f64 = d.claimed.values().sum();
+    println!("Washed losses followed through their replacements: {:.2} washed, {:.2} claimed since, {:.2} lost to the IRA, {:.2} still in shares held.",
+        all_washes.iter().map(|w| w.disallowed).sum::<f64>(), claimed, d.lost, held);
+    println!("  claimed by year: {}", d.claimed.iter().map(|(y, v)| format!("{} {:.2}", y, v)).collect::<Vec<_>>().join(", "));
+    let mut by_security: BTreeMap<&str, (f64, f64)> = BTreeMap::new();
+    for h in &d.held {
+        let e = by_security.entry(h.security.as_str()).or_default();
+        e.0 += h.loss;
+        e.1 += h.shares;
+    }
+    let mut rows: Vec<_> = by_security.into_iter().collect();
+    rows.sort_by(|a, b| b.1 .0.total_cmp(&a.1 .0));
+    println!("  still held, largest first (claimable when these shares are sold, with no purchase 30 days either side):");
+    for (s, (loss, shares)) in rows.iter().take(25) {
+        println!("    {:<22} {:>10.2} in {:.4} shares", s, loss, shares);
+    }
+    println!();
     if let Some(i) = args.iter().position(|a| a == "--year-detail") {
         let y: i32 = args.get(i + 1).ok_or("--year-detail needs a year")?.parse()?;
         let mut per: BTreeMap<String, [f64; 3]> = BTreeMap::new();
