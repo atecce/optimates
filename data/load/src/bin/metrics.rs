@@ -4,7 +4,7 @@
 //! (edgar-documents --exhibits fetches them).
 //!
 //!     edgar-documents --exhibits ABNB
-//!     load-metrics [--list FILE ...] [TICKER ...]
+//!     load-metrics [--list FILE ...] [TICKER ...] [TICKER=CIK ...]
 
 use std::error::Error;
 
@@ -32,8 +32,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     drop(store);
     let mut db = Client::connect(&load::default_url(), NoTls)?;
     let cache = Cache::new(Cache::default_dir());
-    for ticker in &tickers {
-        let result = cache.cik(ticker).and_then(|cik| Ok((cik, cache.filings(cik, &["8-K"])?)));
+    for arg in &tickers {
+        // TICKER=CIK for a company the ticker map lacks (EQR=906107).
+        let (ticker, given) = match arg.split_once('=') {
+            Some((t, c)) => (t.to_string(), c.parse::<u64>().ok()),
+            None => (arg.clone(), None),
+        };
+        let ticker = &ticker;
+        let result = given.map(Ok).unwrap_or_else(|| cache.cik(ticker)).and_then(|cik| Ok((cik, cache.filings(cik, &["8-K"])?)));
         let (cik, filings) = match result {
             Ok(x) => x,
             Err(e) => { eprintln!("{}: {}", ticker, e); continue }
@@ -46,7 +52,16 @@ fn main() -> Result<(), Box<dyn Error>> {
                 let name = e.file_name().to_string_lossy().to_lowercase();
                 if !(name.contains("ex99") || name.contains("ex-99") || name.contains("exhibit99")) { continue }
                 let Ok(html) = std::fs::read_to_string(e.path()) else { continue };
-                for mut m in equities::metrics::read(&equities::labor::text_of_html(&html)) {
+                let text = equities::labor::text_of_html(&html);
+                // Tables by market: the release's own quarter.
+                if let Some(period) = equities::metrics::release_period(&text) {
+                    for m in equities::metrics::rents_by_market(&text) {
+                        found += db.execute("INSERT INTO market_metric (accession, cik, ticker, filed, period, market, metric, value)
+                                             VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING",
+                            &[&f.accession, &(cik as i64), ticker, &f.filing_date, &period, &m.market, &m.name, &m.value])?;
+                    }
+                }
+                for mut m in equities::metrics::read(&text) {
                     // A bare quarter ("Q4") is the last one by that name
                     // before the filing: Q4 in a February letter is last year's.
                     if let Some(q) = m.period.strip_prefix('Q').and_then(|q| q.parse::<u32>().ok()).filter(|_| m.period.len() == 2) {
