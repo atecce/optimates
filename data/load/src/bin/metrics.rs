@@ -58,7 +58,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 let text = equities::html::text(&html);
                 // Tables by market: the release's own quarter.
                 if let Some(period) = equities::metrics::release_period(&text) {
-                    for m in equities::rent::by_market(&text) {
+                    for m in equities::rent::read(&text) {
                         found += db.execute("INSERT INTO market_metric (accession, cik, ticker, filed, period, market, metric, value)
                                              VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING",
                             &[&f.accession, &(cik as i64), ticker, &f.filing_date, &period, &m.market, &m.name, &m.value])?;

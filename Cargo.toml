@@ -68,10 +68,10 @@ members = [
 # The pure library, atecce/lib's equities, valuation and backtest, at one
 # revision for the server and every source.
 [workspace.dependencies]
-equities = { git = "https://github.com/atecce/lib", rev = "f7094be5df00d029c4488f7d497a4c9d1170abea" }
-valuation = { git = "https://github.com/atecce/lib", rev = "f7094be5df00d029c4488f7d497a4c9d1170abea" }
-backtest = { git = "https://github.com/atecce/lib", rev = "f7094be5df00d029c4488f7d497a4c9d1170abea" }
-stats = { git = "https://github.com/atecce/lib", rev = "f7094be5df00d029c4488f7d497a4c9d1170abea" }
+equities = { git = "https://github.com/atecce/lib", rev = "32b923859c8ede274740cde9a9a0dd9eaa80e0ec" }
+valuation = { git = "https://github.com/atecce/lib", rev = "32b923859c8ede274740cde9a9a0dd9eaa80e0ec" }
+backtest = { git = "https://github.com/atecce/lib", rev = "32b923859c8ede274740cde9a9a0dd9eaa80e0ec" }
+stats = { git = "https://github.com/atecce/lib", rev = "32b923859c8ede274740cde9a9a0dd9eaa80e0ec" }
 
 [profile.dev.package."*"]
 opt-level = 3
