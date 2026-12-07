@@ -49,6 +49,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/equities.v1.Equities/Macro", post(macro_series))
         .route("/equities.v1.Equities/Fund", post(fund))
         .route("/equities.v1.Equities/Rents", post(rents))
+        .route("/equities.v1.Equities/Prices", post(prices))
         .route("/equities.v1.Equities/Valuation", post(valuation))
 }
 
@@ -961,4 +962,22 @@ async fn rents(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> 
         }
     }
     Ok(codec.encode(&pb::RentsResponse { rents }))
+}
+
+/// Daily closes for the symbols asked (stooq_day), as records.
+async fn prices(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Result<Response, ConnectError> {
+    let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
+    let req: pb::PricesRequest = codec.decode(&body)?;
+    let symbols: Vec<String> = req.symbols.iter().map(|s| s.trim().to_uppercase()).filter(|s| !s.is_empty()).take(50).collect();
+    let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+    let since = epoch + chrono::Days::new(req.since_epoch_day.max(0) as u64);
+    let client = app.client().await?;
+    let mut series: Vec<pb::PriceSeries> = symbols.iter().map(|s| pb::PriceSeries { symbol: s.clone(), closes: vec![] }).collect();
+    for r in client.query("SELECT symbol, date, close FROM stooq_day WHERE symbol = ANY($1) AND date >= $2 ORDER BY symbol, date", &[&symbols, &since]).await? {
+        let symbol: String = r.get(0);
+        if let Some(s) = series.iter_mut().find(|s| s.symbol == symbol) {
+            s.closes.push(pb::Point { epoch_day: (r.get::<_, NaiveDate>(1) - epoch).num_days() as i32, value: r.get(2) });
+        }
+    }
+    Ok(codec.encode(&pb::PricesResponse { series }))
 }

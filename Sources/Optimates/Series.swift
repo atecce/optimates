@@ -207,6 +207,9 @@ struct Method<Input: SwiftProtobuf.Message, Output: SwiftProtobuf.Message> {
     static var rents: Method<Equities_V1_RentsRequest, Equities_V1_RentsResponse> {
         .init(path: "equities.v1.Equities/Rents")
     }
+    static var prices: Method<Equities_V1_PricesRequest, Equities_V1_PricesResponse> {
+        .init(path: "equities.v1.Equities/Prices")
+    }
     static var fund: Method<Equities_V1_FundRequest, Equities_V1_FundResponse> {
         .init(path: "equities.v1.Equities/Fund")
     }

@@ -28,6 +28,7 @@ struct ContentView: View {
                     Label("Auto", systemImage: "car").tag(AutoView.tag)
                     Label("Semiconductors", systemImage: "cpu").tag(SemisView.tag)
                     Label("Funds", systemImage: "square.stack.3d.up").tag(FundsView.tag)
+                    Label("Commodities", systemImage: "drop").tag(CommoditiesView.tag)
                 }
                 ForEach(filtered, id: \.self) { Text($0.uppercased()).tag($0) }
             }
@@ -64,6 +65,8 @@ struct ContentView: View {
                 AutoView()
             } else if ticker == SemisView.tag {
                 SemisView()
+            } else if ticker == CommoditiesView.tag {
+                CommoditiesView()
             } else if ticker == FundsView.tag {
                 FundsView { listing in ticker = listing }
             } else if let ticker {
@@ -117,6 +120,7 @@ struct ContentView: View {
         case "SEMIS": ticker = SemisView.tag
         case "YIELDCURVE": ticker = MacroView.tag   // folded into π and r
         case "FUNDS": ticker = FundsView.tag
+        case "COMMODITIES": ticker = CommoditiesView.tag
         default: if tickers.contains(t) { ticker = t }
         }
     }

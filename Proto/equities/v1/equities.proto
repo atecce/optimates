@@ -38,6 +38,9 @@ service Equities {
   // each source's latest reading per market, for the devices to key by
   // metro (lib's rent::metro_key) and lay side by side.
   rpc Rents(RentsRequest) returns (RentsResponse);
+  // Daily closes (Stooq's, adjusted: stooq_day) for the symbols asked, as
+  // records: commodities, shipping, funds the store has days for.
+  rpc Prices(PricesRequest) returns (PricesResponse);
   // How well valuation predicts market value, across every listing: the
   // latest day's price-to-book beside what the valuation model (Ohlson,
   // VALUATION.md) and naive baselines predict, and the typical error at
@@ -329,6 +332,22 @@ message MacroSeries {
   string title = 2;
   // In date order, in the series' own units (percent, index, $m, ...).
   repeated Point points = 3;
+}
+
+message PricesRequest {
+  repeated string symbols = 1;
+  // From this day (days since 1970); 0: all.
+  int32 since_epoch_day = 2;
+}
+
+message PricesResponse {
+  repeated PriceSeries series = 1;
+}
+
+message PriceSeries {
+  string symbol = 1;
+  // Oldest first.
+  repeated Point closes = 2;
 }
 
 message RentsRequest {}
