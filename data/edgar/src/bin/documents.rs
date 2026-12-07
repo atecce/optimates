@@ -2,7 +2,7 @@
 //! proxy statement's primary document, for what only the prose says (the
 //! headcount, the median employee's pay: load-labor reads them).
 //!
-//!     edgar-documents [--list FILE ...] [TICKER ...]
+//!     edgar-documents [--exhibits] [--list FILE ...] [TICKER ...]
 //!
 //! 10-Ks from 2019, when the human capital disclosure began to be asked
 //! for (required from November 2020), and proxy statements (DEF 14A) from
@@ -15,10 +15,13 @@ use edgar::{Cache, Client, USER_AGENT};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut tickers: Vec<String> = Vec::new();
+    let mut exhibits = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         if a == "--list" {
             tickers.extend(edgar::read_list(args.next().ok_or("--list needs a file")?)?);
+        } else if a == "--exhibits" {
+            exhibits = true;
         } else {
             tickers.push(a.to_uppercase());
         }
@@ -31,15 +34,20 @@ fn main() -> Result<(), Box<dyn Error>> {
     let since = |form: &str| if form == "10-K" { NaiveDate::from_ymd_opt(2019, 1, 1).unwrap() } else { NaiveDate::from_ymd_opt(2018, 1, 1).unwrap() };
     for ticker in &tickers {
         let before = client.requests();
-        let result = client.cik(ticker).and_then(|cik| client.filings(cik, &["10-K", "DEF 14A"]));
+        // With --exhibits: the 8-Ks' press releases and shareholder letters
+        // (EX-99), where companies report the operating metrics no
+        // statement carries.
+        let forms: &[&str] = if exhibits { &["8-K"] } else { &["10-K", "DEF 14A"] };
+        let result = client.cik(ticker).and_then(|cik| client.filings(cik, forms));
         let filings = match result {
             Ok(f) => f,
             Err(e) => { eprintln!("{}: {}", ticker, e); continue }
         };
         let (mut ok, mut failed) = (0, 0);
         for f in filings.iter().filter(|f| f.filing_date >= since(&f.form)) {
-            match client.fetch_document(f) {
-                Ok(_) => ok += 1,
+            let got = if exhibits { client.fetch_exhibits(f).map(|p| p.len()) } else { client.fetch_document(f).map(|_| 1) };
+            match got {
+                Ok(n) => ok += n,
                 Err(e) => { failed += 1; eprintln!("{} {} {}: {}", ticker, f.form, f.accession, e) }
             }
         }

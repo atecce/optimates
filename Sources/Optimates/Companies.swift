@@ -17,6 +17,10 @@ protocol CompanyPage {
     /// tab (a stock's on Stocks, a flow's on Flows): the dashboard's panels
     /// for everyone come after.
     var panels: [CompanyPanel] { get }
+    /// Charts of the operating metrics it reports in prose (company_metric),
+    /// first of all on the Flows tab: what the company is about, by its own
+    /// account, when no statement carries it.
+    var metricPanels: [MetricPanel] { get }
 }
 
 /// A chart of one company's: its lines by item, each a stock (balance
@@ -32,6 +36,7 @@ struct CompanyPanel {
 extension CompanyPage {
     var tagline: String? { nil }
     var panels: [CompanyPanel] { [] }
+    var metricPanels: [MetricPanel] { [] }
 
     /// By default: its report, if one's been written (lib's reports), then
     /// every report that names it (a pair, a thesis).
@@ -145,6 +150,7 @@ enum CompanyPages {
     private static let special: [String: CompanyPage] = [
         "INTU": IntuitPage(),
         "HOOD": RobinhoodPage(),
+        "ABNB": AirbnbPage(),
     ]
 
     /// Every report there is (lib's, compiled in).
@@ -312,4 +318,23 @@ struct ModelFitsView: View {
         if abs(f.bias) < 0.05 { return "no lean" }
         return m < 1 ? "values it \(Int(((1 - m) * 100).rounded()))% below the market" : "values it \(Int(((m - 1) * 100).rounded()))% above the market"
     }
+}
+
+/// A chart of a company's operating metrics, its lines by metric name.
+struct MetricPanel {
+    let title: String
+    let lines: [(String, String)]
+}
+
+/// Airbnb: a marketplace taking a fee on each booking. Its long-term stays
+/// (28 nights or more) lead: the share of nights they make up, from its
+/// shareholder letters, says whether short lets are becoming leases.
+struct AirbnbPage: CompanyPage {
+    let ticker = "ABNB"
+    var tagline: String? { "A marketplace for stays, paid a fee on each booking" }
+    var metricPanels: [MetricPanel] {[
+        MetricPanel(title: "long-term stays: share of nights booked from stays of 28 nights or more (%)", lines: [
+            ("long-term stays", "long_term_stay_share"),
+        ]),
+    ]}
 }

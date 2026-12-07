@@ -353,7 +353,14 @@ struct Dashboard: View {
         }
     }
 
-    private var flows: [PanelSpec] { companyPanels(.flow) + [
+    /// This company's operating metrics' charts (Companies.swift), first on Flows.
+    private var metricPanels: [PanelSpec] {
+        CompanyPages.page(for: ticker).metricPanels.map { p in
+            PanelSpec(title: p.title, lines: p.lines.map { ($0.0, .metric($0.1)) }, format: .ratio)
+        }
+    }
+
+    private var flows: [PanelSpec] { metricPanels + companyPanels(.flow) + [
         PanelSpec(title: "income and returns to shareholders", lines: [
             ("revenue", flow(.revenue)),
             ("operating income", flow(.operatingIncome)),

@@ -89,3 +89,7 @@ path = "src/bin/characteristics.rs"
 [[bin]]
 name = "load-labor"
 path = "src/bin/labor.rs"
+
+[[bin]]
+name = "load-metrics"
+path = "src/bin/metrics.rs"

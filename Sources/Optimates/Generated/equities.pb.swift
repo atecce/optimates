@@ -273,6 +273,35 @@ struct Equities_V1_DashboardRequest: Sendable {
   /// What the company says about its people (labor), each filing's reading.
   var labor: Bool = false
 
+  /// The operating metrics it reports in prose (company_metric).
+  var metrics: Bool = false
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+/// An operating metric a company reports in prose (lib's equities::metrics),
+/// as read from one filing: a record, the period as written.
+struct Equities_V1_CompanyMetric: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var accession: String = String()
+
+  /// "long_term_stay_share"
+  var metric: String = String()
+
+  /// "Q1 2024"
+  var period: String = String()
+
+  var value: Double = 0
+
+  var filedEpochDay: Int32 = 0
+
+  var sentence: String = String()
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
@@ -354,6 +383,9 @@ struct Equities_V1_DashboardResponse: Sendable {
 
   /// With labor: each filing's reading, oldest first.
   var labor: [Equities_V1_LaborFact] = []
+
+  /// With metrics: each one read, oldest first.
+  var metrics: [Equities_V1_CompanyMetric] = []
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1129,7 +1161,7 @@ extension Equities_V1_TickersResponse: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".DashboardRequest"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{1}items\0\u{1}periods\0\u{4}\u{2}valuation_models\0\u{3}market_days\0\u{1}labor\0\u{b}market\0\u{c}\u{4}\u{1}")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{1}items\0\u{1}periods\0\u{4}\u{2}valuation_models\0\u{3}market_days\0\u{1}labor\0\u{1}metrics\0\u{b}market\0\u{c}\u{4}\u{1}")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1143,6 +1175,7 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 5: try { try decoder.decodeSingularBoolField(value: &self.valuationModels) }()
       case 6: try { try decoder.decodeSingularBoolField(value: &self.marketDays) }()
       case 7: try { try decoder.decodeSingularBoolField(value: &self.labor) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.metrics) }()
       default: break
       }
     }
@@ -1167,6 +1200,9 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
     if self.labor != false {
       try visitor.visitSingularBoolField(value: self.labor, fieldNumber: 7)
     }
+    if self.metrics != false {
+      try visitor.visitSingularBoolField(value: self.metrics, fieldNumber: 8)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1177,6 +1213,62 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.valuationModels != rhs.valuationModels {return false}
     if lhs.marketDays != rhs.marketDays {return false}
     if lhs.labor != rhs.labor {return false}
+    if lhs.metrics != rhs.metrics {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_CompanyMetric: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".CompanyMetric"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}accession\0\u{1}metric\0\u{1}period\0\u{1}value\0\u{3}filed_epoch_day\0\u{1}sentence\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.accession) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.metric) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.period) }()
+      case 4: try { try decoder.decodeSingularDoubleField(value: &self.value) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.filedEpochDay) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.sentence) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.accession.isEmpty {
+      try visitor.visitSingularStringField(value: self.accession, fieldNumber: 1)
+    }
+    if !self.metric.isEmpty {
+      try visitor.visitSingularStringField(value: self.metric, fieldNumber: 2)
+    }
+    if !self.period.isEmpty {
+      try visitor.visitSingularStringField(value: self.period, fieldNumber: 3)
+    }
+    if self.value.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.value, fieldNumber: 4)
+    }
+    if self.filedEpochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.filedEpochDay, fieldNumber: 5)
+    }
+    if !self.sentence.isEmpty {
+      try visitor.visitSingularStringField(value: self.sentence, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_CompanyMetric, rhs: Equities_V1_CompanyMetric) -> Bool {
+    if lhs.accession != rhs.accession {return false}
+    if lhs.metric != rhs.metric {return false}
+    if lhs.period != rhs.period {return false}
+    if lhs.value != rhs.value {return false}
+    if lhs.filedEpochDay != rhs.filedEpochDay {return false}
+    if lhs.sentence != rhs.sentence {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1253,7 +1345,7 @@ extension Equities_V1_LaborFact: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
 
 extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".DashboardResponse"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}series\0\u{3}valuation_models\0\u{1}market\0\u{1}labor\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}series\0\u{3}valuation_models\0\u{1}market\0\u{1}labor\0\u{1}metrics\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1265,6 +1357,7 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
       case 2: try { try decoder.decodeRepeatedMessageField(value: &self.valuationModels) }()
       case 3: try { try decoder.decodeRepeatedMessageField(value: &self.market) }()
       case 4: try { try decoder.decodeRepeatedMessageField(value: &self.labor) }()
+      case 5: try { try decoder.decodeRepeatedMessageField(value: &self.metrics) }()
       default: break
       }
     }
@@ -1283,6 +1376,9 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
     if !self.labor.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.labor, fieldNumber: 4)
     }
+    if !self.metrics.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.metrics, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1291,6 +1387,7 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
     if lhs.valuationModels != rhs.valuationModels {return false}
     if lhs.market != rhs.market {return false}
     if lhs.labor != rhs.labor {return false}
+    if lhs.metrics != rhs.metrics {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

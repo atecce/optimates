@@ -284,6 +284,36 @@ impl Client {
         }
         Ok(path)
     }
+
+    /// Download the filing's press-release exhibits (EX-99: an 8-K's
+    /// earnings release, a shareholder letter), found by name in its index
+    /// (index.json, cached as exhibits.json), unless they're there; their paths.
+    pub fn fetch_exhibits(&self, f: &Filing) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+        let dir = self.cache.filing_path(f);
+        fs::create_dir_all(&dir)?;
+        let index = dir.join("exhibits.json");
+        if !index.exists() {
+            let url = format!("https://www.sec.gov/Archives/edgar/data/{}/{}/index.json", f.cik, f.accession_dir());
+            let bytes = self.get(&url)?.error_for_status()?.bytes()?;
+            write_atomic(&index, &bytes)?;
+        }
+        let listing: serde_json::Value = serde_json::from_slice(&fs::read(&index)?)?;
+        let names: Vec<String> = listing["directory"]["item"].as_array().into_iter().flatten()
+            .filter_map(|i| i["name"].as_str().map(String::from))
+            .filter(|n| { let l = n.to_lowercase(); (l.contains("ex99") || l.contains("ex-99") || l.contains("exhibit99")) && (l.ends_with(".htm") || l.ends_with(".html")) })
+            .collect();
+        let mut paths = Vec::new();
+        for name in names {
+            let path = dir.join(&name);
+            if !path.exists() {
+                let url = format!("https://www.sec.gov/Archives/edgar/data/{}/{}/{}", f.cik, f.accession_dir(), name);
+                let bytes = self.get(&url)?.error_for_status()?.bytes()?;
+                write_atomic(&path, &bytes)?;
+            }
+            paths.push(path);
+        }
+        Ok(paths)
+    }
 }
 
 /// Funds (see `crate::funds`).

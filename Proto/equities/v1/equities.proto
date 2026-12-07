@@ -81,6 +81,21 @@ message DashboardRequest {
   bool market_days = 6;
   // What the company says about its people (labor), each filing's reading.
   bool labor = 7;
+  // The operating metrics it reports in prose (company_metric).
+  bool metrics = 8;
+}
+
+// An operating metric a company reports in prose (lib's equities::metrics),
+// as read from one filing: a record, the period as written.
+message CompanyMetric {
+  string accession = 1;
+  // "long_term_stay_share"
+  string metric = 2;
+  // "Q1 2024"
+  string period = 3;
+  double value = 4;
+  int32 filed_epoch_day = 5;
+  string sentence = 6;
 }
 
 // One filing's reading about the company's people (lib's equities::labor):
@@ -112,6 +127,8 @@ message DashboardResponse {
   repeated equities.records.v1.Market market = 3;
   // With labor: each filing's reading, oldest first.
   repeated LaborFact labor = 4;
+  // With metrics: each one read, oldest first.
+  repeated CompanyMetric metrics = 5;
 }
 
 message Series {

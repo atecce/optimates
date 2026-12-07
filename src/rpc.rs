@@ -231,7 +231,21 @@ async fn dashboard(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes)
             });
         }
     }
-    Ok(codec.encode(&pb::DashboardResponse { series, valuation_models, market, labor }))
+    // The operating metrics it reports in prose, by ticker or issuer.
+    let mut metrics = Vec::new();
+    if req.metrics {
+        let rows = app.client().await?.query(
+            "SELECT accession, metric, period, value, filed, sentence FROM company_metric
+             WHERE ticker = upper($1) OR cik = (SELECT i.cik FROM listing l JOIN issuer i ON i.id = l.issuer_id WHERE l.ticker = upper($1) LIMIT 1)
+             ORDER BY filed", &[&req.ticker]).await?;
+        for r in rows {
+            metrics.push(pb::CompanyMetric {
+                accession: r.get(0), metric: r.get(1), period: r.get(2), value: r.get(3),
+                filed_epoch_day: (r.get::<_, NaiveDate>(4) - epoch).num_days() as i32, sentence: r.get(5),
+            });
+        }
+    }
+    Ok(codec.encode(&pb::DashboardResponse { series, valuation_models, market, labor, metrics }))
 }
 
 /// The most FRED series one Macro call may ask for.
@@ -822,6 +836,7 @@ mod tests {
             valuation_models: false,
             market_days: true,
             labor: false,
+            metrics: false,
         };
         let response = pb::DashboardResponse {
             series: vec![
@@ -837,6 +852,7 @@ mod tests {
                 book: Some(1.0), income: None, average_book: None, cost_of_equity: None, persistence: None,
             }],
             labor: vec![],
+            metrics: vec![],
         };
         (request, response)
     }

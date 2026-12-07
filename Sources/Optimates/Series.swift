@@ -27,6 +27,9 @@ enum Source: Hashable {
     /// What the company says about its people (its filings' labor readings),
     /// or what's computed from them here.
     case labor(LaborField)
+    /// An operating metric the company reports in prose, by name
+    /// (company_metric: "long_term_stay_share").
+    case metric(String)
 }
 
 /// A people line: a 10-K's headcount, a proxy's median pay and pay ratio,
@@ -114,6 +117,7 @@ func dashboardRequest(_ ticker: String, sources: [Source], periods: [Equities_V1
         case .market: request.marketDays = true
         case .valuation: request.valuationModels = true
         case .labor: request.labor = true
+        case .metric: request.metrics = true
         }
     }
     request.items = items.sorted { $0.rawValue < $1.rawValue }
@@ -135,6 +139,18 @@ func companyData(_ response: Equities_V1_DashboardResponse) -> CompanyData {
         data[series.currency, default: [:]][source] = series.points.map {
             Point(time: Date(timeIntervalSince1970: TimeInterval($0.epochDay) * 86_400), value: $0.value)
         }
+    }
+    // The operating metrics, each at its quarter's end ("Q1 2024"), in order.
+    var metrics: [Source: [Point]] = [:]
+    for m in response.metrics {
+        let parts = m.period.split(separator: " ")
+        guard parts.count == 2, let q = Int(parts[0].dropFirst()), let y = Int(parts[1]), (1...4).contains(q),
+              let end = Calendar(identifier: .gregorian).date(from: DateComponents(timeZone: TimeZone(identifier: "UTC"), year: y, month: q * 3 + 1, day: 1))?.addingTimeInterval(-86_400)
+        else { continue }
+        metrics[.metric(m.metric), default: []].append(Point(time: end, value: m.value))
+    }
+    for (source, points) in metrics {
+        data["USD", default: [:]][source] = points.sorted { $0.time < $1.time }
     }
     // The people lines, revenue per employee from the dollar revenue.
     if !response.labor.isEmpty {
