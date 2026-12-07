@@ -261,11 +261,18 @@ struct Dashboard: View {
             ("stockholders' equity", pit(.stockholdersEquity)),
             ("total debt", pit(.totalDebt)),
         ]),
-        PanelSpec(title: "cash and working capital", lines: [
+        PanelSpec(title: "cash", lines: [
             ("cash", pit(.cashAndCashEquivalents)),
             ("marketable securities", pit(.marketableSecurities)),
+        ]),
+        // Every company's: what its operations tie up, and what its
+        // suppliers finance.
+        PanelSpec(title: "working capital", lines: [
+            ("current assets", pit(.totalCurrentAssets)),
+            ("current liabilities", pit(.totalCurrentLiabilities)),
             ("receivables", pit(.accountsReceivableNet)),
             ("inventories", pit(.inventories)),
+            ("payables", pit(.accountsPayable)),
         ]),
         PanelSpec(title: "long-lived assets", lines: [
             ("property and equipment", pit(.propertyAndEquipmentNet)),
@@ -302,14 +309,37 @@ struct Dashboard: View {
     /// as percentiles (equities' characteristics_from_series and place,
     /// against the published breakpoints): its own series in its market's
     /// currency, size only in dollars. Nothing until both are here.
+    /// The company's percentiles among the listings (the published
+    /// breakpoints), from its own series.
+    private var placement: Placement? {
+        guard let breakpoints, let lines = data?.first(where: { $0.value[.market(.marketCap)] != nil }) else { return nil }
+        let observed = { (s: Source) in (lines.value[s] ?? []).map { Equities.Observation(time: $0.time.timeIntervalSince1970, value: $0.value) } }
+        let c = characteristicsFromSeries(marketValue: lines.key == "USD" ? observed(.market(.marketCap)) : [],
+                                          book: observed(.reported(.stockholdersEquity, .pointInTime)),
+                                          operatingIncome: observed(.reported(.operatingIncome, .year)),
+                                          totalAssets: observed(.reported(.totalAssets, .pointInTime)))
+        return place(characteristics: c, breakpoints: breakpoints)
+    }
+
+    /// What stands out (Companies.swift), every company's first section.
+    private var standoutList: [Standout] {
+        let best = modelFits.first
+        return standouts(placement: placement, bestFit: best, bestName: best.map { describeModel($0.name) })
+    }
+
+    private func describeModel(_ name: String) -> String {
+        models.first { $0.name == name }?.description_p ?? name
+    }
+
+    /// A tab's charts, those that show what stands out first.
+    private func ordered(_ specs: [PanelSpec]) -> [PanelSpec] {
+        let first = standoutList.filter { $0.side == side }.map(\.chart)
+        let lead = specs.filter { s in first.contains { s.title.hasPrefix($0) } }
+        return lead + specs.filter { s in !lead.contains { $0.title == s.title } }
+    }
+
     @ViewBuilder private var characteristicsLine: some View {
-        if let breakpoints, let lines = data?.first(where: { $0.value[.market(.marketCap)] != nil }) {
-            let observed = { (s: Source) in (lines.value[s] ?? []).map { Equities.Observation(time: $0.time.timeIntervalSince1970, value: $0.value) } }
-            let c = characteristicsFromSeries(marketValue: lines.key == "USD" ? observed(.market(.marketCap)) : [],
-                                              book: observed(.reported(.stockholdersEquity, .pointInTime)),
-                                              operatingIncome: observed(.reported(.operatingIncome, .year)),
-                                              totalAssets: observed(.reported(.totalAssets, .pointInTime)))
-            let p = place(characteristics: c, breakpoints: breakpoints)
+        if let breakpoints, let p = placement {
             let parts = [("size", p.size), ("book-to-market", p.bookToMarket), ("profitability", p.profitability), ("investment", p.investment)]
                 .compactMap { name, at in at.map { "\(name) \(ordinal(Int($0.rounded())))" } }
             if !parts.isEmpty {
@@ -336,6 +366,11 @@ struct Dashboard: View {
             ("investing", flow(.netCashUsedInInvestingActivities)),
             ("financing", flow(.netCashUsedInFinancingActivities)),
         ]),
+        // Every company's: how much of its earnings arrive as cash.
+        PanelSpec(title: "cash conversion: cash from operations against net income", lines: [
+            ("cash from operations", flow(.netCashProvidedByOperatingActivities)),
+            ("net income", flow(.netIncome)),
+        ]),
         PanelSpec(title: "investment", lines: [
             ("capex", flow(.purchasesRelatedToPropertyAndEquipmentAndIntangibleAssets)),
             ("depreciation and amortization", flow(.depreciationAndAmoritization)),
@@ -361,6 +396,10 @@ struct Dashboard: View {
                 // (Companies.swift).
                 CompanyBranches(page: CompanyPages.page(for: ticker))
                 CompanyBrief(ticker: ticker, data: data)
+                // Every company's (Companies.swift): what sets it apart,
+                // and which models value it best.
+                StandoutsView(standouts: standoutList)
+                ModelFitsView(fits: modelFits, describe: describeModel, chosen: $chosenModel)
                 Picker("Side", selection: $side) {
                     ForEach(Side.allCases) { Text($0.rawValue.capitalized).tag($0) }
                 }
@@ -431,7 +470,7 @@ struct Dashboard: View {
                     // couldn't be reached): where its figures are from.
                     Text(notUpdated).font(.caption).foregroundStyle(.secondary)
                 }
-                ForEach(side == .stocks ? stocks : flows, id: \.title) { spec in
+                ForEach(ordered(side == .stocks ? stocks : flows), id: \.title) { spec in
                     Panel(title: "\(ticker.uppercased()) \(side.rawValue): \(spec.title) (\(currency))",
                           series: spec.lines.map { name, source in
                               Series(name: name, points: data?[currency]?[source] ?? [])
