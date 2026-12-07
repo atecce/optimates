@@ -1,0 +1,44 @@
+# Companies and funds of interest: their daily prices from Stooq's bulk
+# file into stooq_day (load-stooq --days data/stooq/interest.txt).
+# Reports and pages
+AAPL
+ANT
+BRK-A
+BRK-B
+HOOD
+INTU
+NVDA
+# NVDA's correlates
+TSM
+AMD
+AVGO
+MU
+VRT
+LRCX
+KLAC
+AMAT
+# The AI baskets and the seat-sellers
+GOOGL
+MSFT
+META
+AMZN
+DDOG
+NET
+CRWD
+OKTA
+CRM
+NOW
+WDAY
+ADBE
+# Benchmarks and funds in the reports
+SPY
+QQQ
+VTI
+SHV
+JEPI
+JEPQ
+SMH
+SOXX
+GLD
+TLT
+ZROZ
