@@ -122,7 +122,11 @@ struct ContentView: View {
     }
 
     private var filtered: [String] {
-        search.isEmpty ? tickers : tickers.filter { $0.localizedCaseInsensitiveContains(search) }
+        // The data model's tickers (companies with filings), and the view
+        // model's: a company with a report but no filings yet (ANT, listed
+        // in November 2026 with only a prospectus).
+        let all = tickers + CompanyPages.reportedTickers.filter { !tickers.contains($0) }
+        return search.isEmpty ? all : all.filter { $0.localizedCaseInsensitiveContains(search) }
     }
 }
 
