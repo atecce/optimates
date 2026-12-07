@@ -101,17 +101,22 @@ fn main() -> Result<(), Box<dyn Error>> {
         cash.insert((r.get(0), r.get(1)), r.get(2));
     }
     println!("By year (taxable accounts; the carryover chained from {}):", if first_carry.is_empty() { "none before the first year".to_string() } else { format!("{:?} into the first", first_carry) });
-    println!("  {:4} {:>12} {:>12} | {:>10} {:>12} {:>12} | {:>12} {:>12} | {:>10} {:>9} {:>9} | {:>12}", "year", "short-term", "long-term",
-        "deducted", "carry ST", "carry LT", "taxed ST", "taxed LT", "dividends", "interest", "margin", "washed");
+    println!("  {:4} {:>12} {:>12} | {:>10} {:>12} {:>12} | {:>12} {:>12} | {:>10} {:>9} {:>9} | {:>12} {:>12}", "year", "short-term", "long-term",
+        "deducted", "carry ST", "carry LT", "taxed ST", "taxed LT", "dividends", "interest", "margin", "washed", "to the IRA");
     let all_washes = wash_sales(&b.realized, &everywhere);
     let mut washed: BTreeMap<i32, f64> = BTreeMap::new();
     for w in &all_washes { *washed.entry(w.sold.year()).or_default() += w.disallowed }
+    // Replaced in the IRA: the loss isn't deferred into a taxable lot but
+    // lost for good (Rev. Rul. 2008-5).
+    let mut to_ira: BTreeMap<i32, f64> = BTreeMap::new();
+    for w in all_washes.iter().filter(|w| w.by_account.contains("IRA")) { *to_ira.entry(w.sold.year()).or_default() += w.disallowed }
     let (mut cs, mut cl) = (first_carry.first().copied().unwrap_or(0.0), first_carry.get(1).copied().unwrap_or(0.0));
     for (y, [st, lt]) in &by_year {
         let n = equities::capital_gains::net(equities::capital_gains::Year { short_term: *st, long_term: *lt, short_carryover: cs, long_carryover: cl, limit });
         let c = |k: &str| cash.get(&(*y, k.to_string())).copied().unwrap_or(0.0);
-        println!("  {:4} {:>12.2} {:>12.2} | {:>10.2} {:>12.2} {:>12.2} | {:>12.2} {:>12.2} | {:>10.2} {:>9.2} {:>9.2} | {:>12.2}", y, st, lt,
-            n.deduction, n.short_carryover, n.long_carryover, n.short_term_taxed, n.long_term_taxed, c("dividend"), c("interest"), -c("margin expense"), washed.get(y).copied().unwrap_or(0.0));
+        println!("  {:4} {:>12.2} {:>12.2} | {:>10.2} {:>12.2} {:>12.2} | {:>12.2} {:>12.2} | {:>10.2} {:>9.2} {:>9.2} | {:>12.2} {:>12.2}", y, st, lt,
+            n.deduction, n.short_carryover, n.long_carryover, n.short_term_taxed, n.long_term_taxed, c("dividend"), c("interest"), -c("margin expense"),
+            washed.get(y).copied().unwrap_or(0.0), to_ira.get(y).copied().unwrap_or(0.0));
         cs = n.short_carryover;
         cl = n.long_carryover;
     }
