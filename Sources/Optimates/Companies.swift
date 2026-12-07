@@ -166,3 +166,124 @@ struct CompanyBranches: View {
         }
     }
 }
+
+/// Something that sets a company apart among the listings, every company's
+/// page's first section: a characteristic in the outer tenth of the
+/// listings, or the market far from the model that fits the company best.
+/// Its chart (by the start of the chart's title) goes first on its tab.
+struct Standout: Identifiable {
+    let id: String
+    let headline: String
+    let detail: String
+    /// The start of the title of the chart that shows it.
+    let chart: String
+    let side: Side
+}
+
+enum StandoutCharts {
+    static let marketValue = "market value"
+    static let priceToBook = "price-to-book"
+    static let returns = "return on equity"
+    static let investment = "investment"
+}
+
+/// What stands out about a company: from its percentiles among the
+/// listings (Placement: size, book to market, profitability, investment),
+/// those at or below the 10th or at or above the 90th; and the market's
+/// value against the best-fitting model's, where one is off by half again.
+func standouts(placement p: Placement?, bestFit: ModelFit?, bestName: String?) -> [Standout] {
+    var out: [Standout] = []
+    func ord(_ x: Double) -> String { ordinal(Int(x.rounded())) }
+    if let s = p?.size, s >= 90 || s <= 10 {
+        out.append(Standout(id: "size", headline: s >= 90 ? "Among the largest" : "Among the smallest",
+                            detail: "size, the \(ord(s)) percentile of listings by market value", chart: StandoutCharts.marketValue, side: .stocks))
+    }
+    if let v = p?.bookToMarket, v >= 90 || v <= 10 {
+        out.append(Standout(id: "value", headline: v >= 90 ? "Priced near its books" : "Priced far above its books",
+                            detail: "book to market, the \(ord(v)) percentile: \(v >= 90 ? "a value stock" : "a growth stock")", chart: StandoutCharts.priceToBook, side: .stocks))
+    }
+    if let r = p?.profitability, r >= 90 || r <= 10 {
+        out.append(Standout(id: "profitability", headline: r >= 90 ? "Among the most profitable" : "Among the least profitable",
+                            detail: "operating profitability, the \(ord(r)) percentile", chart: StandoutCharts.returns, side: .flows))
+    }
+    if let i = p?.investment, i >= 90 || i <= 10 {
+        out.append(Standout(id: "investment", headline: i >= 90 ? "Growing its assets fast" : "Shrinking its assets",
+                            detail: "asset growth, the \(ord(i)) percentile", chart: StandoutCharts.investment, side: .flows))
+    }
+    if let f = bestFit, abs(f.bias) >= log(1.5) {
+        // bias: the mean log(model / market).
+        let times = exp(-f.bias)
+        let ratio = times >= 1 ? times : 1 / times
+        out.append(Standout(id: "premium", headline: times >= 1 ? "Priced above what fits it" : "Priced below what fits it",
+                            detail: "the market at \(ratio.formatted(.number.precision(.fractionLength(1))))× \(times >= 1 ? "" : "below ")its best-fitting model's value on average (\(bestName ?? f.name))",
+                            chart: StandoutCharts.marketValue, side: .stocks))
+    }
+    return out
+}
+
+/// The standouts as the page's first section.
+struct StandoutsView: View {
+    let standouts: [Standout]
+    var body: some View {
+        if !standouts.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("What stands out").font(.headline)
+                ForEach(standouts) { s in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.headline).font(.subheadline.weight(.semibold))
+                        Text(s.detail).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                }
+            }
+        }
+    }
+}
+
+/// Which backtested models value this company best (equities'
+/// rank_models over its own month-ends): each one's typical error and
+/// which way it leans; a tap shows it on the charts.
+struct ModelFitsView: View {
+    let fits: [ModelFit]
+    let describe: (String) -> String
+    @Binding var chosen: String
+    @State private var all = false
+
+    var body: some View {
+        if !fits.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Which models fit").font(.headline)
+                Text("Each valuation model's typical error against this company's market value, over the month-ends it valued it, best first. A tap charts it.")
+                    .font(.caption).foregroundStyle(.secondary)
+                ForEach(Array((all ? fits : Array(fits.prefix(4))).enumerated()), id: \.element.name) { i, f in
+                    Button { chosen = f.name } label: {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("\(i + 1)").font(.caption).foregroundStyle(.secondary).frame(width: 16, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(describe(f.name)).font(.subheadline).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                                Text(lean(f) + " · \(f.months) months").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text("×\(f.typical.formatted(.number.precision(.fractionLength(2))))").monospacedDigit().bold()
+                            if f.name == chosen { Image(systemName: "checkmark").font(.caption).foregroundStyle(.tint) }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.plain)
+                }
+                if fits.count > 4 {
+                    Button(all ? "The best four" : "All \(fits.count)") { all.toggle() }.font(.caption)
+                }
+            }
+        }
+    }
+
+    /// Which way a model leans: its mean log(model / market).
+    private func lean(_ f: ModelFit) -> String {
+        let m = exp(f.bias)
+        if abs(f.bias) < 0.05 { return "no lean" }
+        return m < 1 ? "values it \(Int(((1 - m) * 100).rounded()))% below the market" : "values it \(Int(((m - 1) * 100).rounded()))% above the market"
+    }
+}
