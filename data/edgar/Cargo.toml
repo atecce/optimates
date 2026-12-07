@@ -41,3 +41,8 @@ required-features = ["fetch"]
 [[bin]]
 name = "edgar-progress"
 path = "src/bin/progress.rs"
+
+[[bin]]
+name = "edgar-documents"
+path = "src/bin/documents.rs"
+required-features = ["fetch"]

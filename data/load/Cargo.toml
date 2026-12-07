@@ -85,3 +85,7 @@ regex = "1.12.4"
 [[bin]]
 name = "load-characteristics"
 path = "src/bin/characteristics.rs"
+
+[[bin]]
+name = "load-labor"
+path = "src/bin/labor.rs"

@@ -1,0 +1,49 @@
+//! The companies' filings' own text, into the EDGAR cache: each 10-K's and
+//! proxy statement's primary document, for what only the prose says (the
+//! headcount, the median employee's pay: load-labor reads them).
+//!
+//!     edgar-documents [--list FILE ...] [TICKER ...]
+//!
+//! 10-Ks from 2019, when the human capital disclosure began to be asked
+//! for (required from November 2020), and proxy statements (DEF 14A) from
+//! 2018, the pay ratio's first year. A document already cached is kept.
+
+use std::error::Error;
+
+use chrono::NaiveDate;
+use edgar::{Cache, Client, USER_AGENT};
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let mut tickers: Vec<String> = Vec::new();
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        if a == "--list" {
+            tickers.extend(edgar::read_list(args.next().ok_or("--list needs a file")?)?);
+        } else {
+            tickers.push(a.to_uppercase());
+        }
+    }
+    tickers.retain(|t| !t.ends_with(".T"));
+    if tickers.is_empty() {
+        return Err("usage: edgar-documents [--list FILE ...] [TICKER ...]".into());
+    }
+    let client = Client::new(USER_AGENT, Cache::new(Cache::default_dir()))?;
+    let since = |form: &str| if form == "10-K" { NaiveDate::from_ymd_opt(2019, 1, 1).unwrap() } else { NaiveDate::from_ymd_opt(2018, 1, 1).unwrap() };
+    for ticker in &tickers {
+        let before = client.requests();
+        let result = client.cik(ticker).and_then(|cik| client.filings(cik, &["10-K", "DEF 14A"]));
+        let filings = match result {
+            Ok(f) => f,
+            Err(e) => { eprintln!("{}: {}", ticker, e); continue }
+        };
+        let (mut ok, mut failed) = (0, 0);
+        for f in filings.iter().filter(|f| f.filing_date >= since(&f.form)) {
+            match client.fetch_document(f) {
+                Ok(_) => ok += 1,
+                Err(e) => { failed += 1; eprintln!("{} {} {}: {}", ticker, f.form, f.accession, e) }
+            }
+        }
+        eprintln!("{}: {} documents, {} failed, {} requests", ticker, ok, failed, client.requests() - before);
+    }
+    Ok(())
+}

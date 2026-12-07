@@ -267,6 +267,23 @@ impl Client {
         }
         Ok(dir)
     }
+
+    /// Download the filing's primary document (the 10-K's or the proxy's
+    /// text) into its directory, unless it's there, and return its path.
+    pub fn fetch_document(&self, f: &Filing) -> Result<PathBuf, Box<dyn Error>> {
+        if f.primary_document.is_empty() {
+            return Err(format!("{}: no primary document named", f.accession).into());
+        }
+        let dir = self.cache.filing_path(f);
+        fs::create_dir_all(&dir)?;
+        let path = dir.join(&f.primary_document);
+        if !path.exists() {
+            let url = format!("https://www.sec.gov/Archives/edgar/data/{}/{}/{}", f.cik, f.accession_dir(), f.primary_document);
+            let bytes = self.get(&url)?.error_for_status()?.bytes()?;
+            write_atomic(&path, &bytes)?;
+        }
+        Ok(path)
+    }
 }
 
 /// Funds (see `crate::funds`).
