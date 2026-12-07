@@ -1,0 +1,94 @@
+DEFINE SCHEMA
+
+    // The container iCloud.pub.atec.optimates, as the apps use it. Import to
+    // Development with
+    //     xcrun cktool import-schema --team-id Y82E2K77P5 \
+    //         --container-id iCloud.pub.atec.optimates --environment development \
+    //         --file CloudKit/schema.ckdb
+    // then deploy to Production in the CloudKit Console (Deploy Schema
+    // Changes). Production only grows: fields and types can be added,
+    // never removed.
+
+    // A ticker's visits and its mark (Habits.swift), in the private
+    // database's Habits zone, synced by CKSyncEngine. Record name: the ticker.
+    RECORD TYPE Habit (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        visits          LIST<INT64>,
+        mark            INT64,
+        markedAt        INT64,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    // A brokerage transaction, as the store keeps it (portfolio_transaction),
+    // in the private database: the record the devices compute lots and wash
+    // sales from (lib's lots). Record name: the store's transaction id.
+    RECORD TYPE Transaction (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        account         STRING QUERYABLE,
+        security        STRING QUERYABLE,
+        kind            STRING,
+        epochDay        INT64 QUERYABLE SORTABLE,
+        type            STRING,
+        subtype         STRING,
+        quantity        DOUBLE,
+        price           DOUBLE,
+        amount          DOUBLE,
+        ira             INT64,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    // A holding on a day (portfolio_holding), in the private database.
+    // Record name: account, security and day.
+    RECORD TYPE Holding (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        account         STRING QUERYABLE,
+        security        STRING QUERYABLE,
+        kind            STRING,
+        asOfEpochDay    INT64 QUERYABLE SORTABLE,
+        quantity        DOUBLE,
+        price           DOUBLE,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    // Public market data as files, in the public database: a Stooq
+    // archive, a FRED series, a year of HUD's rents. Written by the Mac's
+    // server-to-server key; read by every device. Record name: source and
+    // name ("fred/DCOILBRENTEU.csv").
+    RECORD TYPE DataFile (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        source          STRING QUERYABLE,
+        name            STRING QUERYABLE,
+        period          STRING QUERYABLE,
+        file            ASSET,
+        bytes           INT64,
+        sha256          STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
