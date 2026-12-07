@@ -5,12 +5,16 @@
 //!
 //!     load-valuation [PUBLISHED]
 //!     load-valuation --publish-only PUBLISHED
+//!     load-valuation --export-features CSV
 //!
 //! With PUBLISHED (a path), the last month-end's fit is also written there
 //! as JSON (valuation::Published: every model fitted on that day's whole
 //! cross-section), for the apps to value the companies they keep
 //! (derived.sh uploads it beside the breakpoints). --publish-only writes
 //! only that, reading the store and writing nothing to it.
+//! --export-features writes every month-end's companies, their inputs and
+//! each model's out-of-fold value, as a table for other learners (Create
+//! ML's trees, Rust's), reading the store and writing nothing to it.
 //!
 //! Each company's inputs are lib's valuation::inputs, the code the devices
 //! run for the companies they keep.
@@ -35,11 +39,14 @@ use valuation::{cross_validate, score, Company};
 const FOLDS: usize = 5;
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let mut store = load::Store::connect(&load::default_url())?;
-    for m in store.migrate()? {
-        eprintln!("applied {}", m);
+    let arg = std::env::args().nth(1);
+    let read_only = matches!(arg.as_deref(), Some("--publish-only" | "--export-features"));
+    if !read_only {
+        let mut store = load::Store::connect(&load::default_url())?;
+        for m in store.migrate()? {
+            eprintln!("applied {}", m);
+        }
     }
-    drop(store);
     let mut db = Client::connect(&load::default_url(), NoTls)?;
 
     // Month-ends: the last day each month with market values.
@@ -73,6 +80,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     // month in progress has only the few listings priced so far).
     let most = panels.values().map(Vec::len).max().unwrap_or(0);
     let full = *dates.iter().rev().find(|d| panels.get(d).is_some_and(|p| p.len() * 2 >= most)).unwrap_or(&last);
+    if arg.as_deref() == Some("--export-features") {
+        return export(&models, &panels, &std::env::args().nth(2).ok_or("--export-features PATH")?);
+    }
     // Only the fit, read from the store and nothing written to it.
     if std::env::args().nth(1).as_deref() == Some("--publish-only") {
         let path = std::env::args().nth(2).ok_or("--publish-only PATH")?;
@@ -158,4 +168,41 @@ fn load_facts(db: &mut Client) -> Result<HashMap<i32, Facts>, Box<dyn Error>> {
         }));
     }
     Ok(by.into_iter().map(|(i, v)| (i, Facts::new(v.iter().map(|(item, p, k)| (item.as_str(), p.as_str(), k.clone()))))).collect())
+}
+
+/// Every month-end's companies as a table for other learners (Create ML's
+/// trees, Rust's): the date, the ticker and its fold (valuation::fold, the
+/// folds the models here are scored on), the target, log price-to-book, and
+/// the inputs, scale-free (each over book) so one fit serves any size; then
+/// each model's out-of-fold value here, so all are scored on the same rows. The
+/// industry is "sic" and its two digits, a category rather than a number.
+/// A missing input is empty.
+fn export(models: &[Box<dyn valuation::Model>], panels: &HashMap<NaiveDate, Vec<Company>>, path: &str) -> Result<(), Box<dyn Error>> {
+    let mut w = csv::Writer::from_path(path)?;
+    let mut header: Vec<String> = ["date", "ticker", "fold", "industry", "log_pb", "market_value", "book", "log_book",
+        "roe", "earnings_to_book", "earnings_3y_to_book", "cash_flow_to_book", "leverage", "rnd_to_book", "cost_of_equity", "persistence"]
+        .iter().map(|s| s.to_string()).collect();
+    header.extend(models.iter().map(|m| format!("model_{}", m.name())));
+    w.write_record(&header)?;
+    let mut dates: Vec<&NaiveDate> = panels.keys().collect();
+    dates.sort();
+    let opt = |v: Option<f64>| v.filter(|x| x.is_finite()).map(|x| x.to_string()).unwrap_or_default();
+    let mut n = 0;
+    for date in dates {
+        let companies = &panels[date];
+        let values = cross_validate(models, companies, FOLDS);
+        for (i, c) in companies.iter().enumerate() {
+            let mut row = vec![date.to_string(), c.ticker.clone(), valuation::fold(&c.ticker, FOLDS).to_string(), format!("sic{}", c.industry),
+                c.price_to_book().ln().to_string(), c.market_value.to_string(), c.book.to_string(), c.book.ln().to_string(),
+                opt(c.roe), opt(c.earnings.map(|e| e / c.book)), opt(c.earnings_3y.map(|e| e / c.book)),
+                opt(c.operating_cash_flow.map(|e| e / c.book)), opt(c.leverage), opt(c.rnd_to_book),
+                opt(c.cost_of_equity), opt(c.persistence)];
+            row.extend(values.iter().map(|v| opt(v[i])));
+            w.write_record(&row)?;
+            n += 1;
+        }
+    }
+    w.flush()?;
+    eprintln!("exported {} company-months to {}", n, path);
+    Ok(())
 }
