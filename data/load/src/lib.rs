@@ -45,6 +45,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("020_stooq_day", include_str!("../migrations/020_stooq_day.sql")),
     ("021_labor", include_str!("../migrations/021_labor.sql")),
     ("022_company_metric", include_str!("../migrations/022_company_metric.sql")),
+    ("023_insideairbnb", include_str!("../migrations/023_insideairbnb.sql")),
 ];
 
 /// `host=localhost dbname=financials` unless `STORE_URL` says otherwise.

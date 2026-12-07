@@ -11,6 +11,8 @@ edgar = { path = "../edgar", default-features = false }
 edinet = { path = "../edinet", default-features = false }
 mops = { path = "../mops", default-features = false }
 csv = "1"
+# Inside Airbnb's listings come gzipped (load-insideairbnb).
+flate2 = "1"
 chrono = "0.4.44"
 equities.workspace = true
 stats.workspace = true
@@ -93,3 +95,7 @@ path = "src/bin/labor.rs"
 [[bin]]
 name = "load-metrics"
 path = "src/bin/metrics.rs"
+
+[[bin]]
+name = "load-insideairbnb"
+path = "src/bin/insideairbnb.rs"
