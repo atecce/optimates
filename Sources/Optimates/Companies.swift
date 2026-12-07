@@ -115,10 +115,36 @@ struct IntuitPage: CompanyPage {
     ]}
 }
 
+/// Robinhood: a broker-dealer paid in spreads (its report): interest
+/// against the rest of revenue; a balance sheet that grows with its
+/// customers' money on thin equity; earnings against stock pay and buybacks.
+struct RobinhoodPage: CompanyPage {
+    let ticker = "HOOD"
+    var tagline: String? { "A broker-dealer: order flow, interest, crypto, prediction markets" }
+
+    var panels: [CompanyPanel] {[
+        CompanyPanel(title: "revenue: interest against everything else (order flow, crypto, subscriptions)", kind: .flow, lines: [
+            ("revenue", .revenue),
+            ("net interest", .netInterestIncome),
+        ]),
+        CompanyPanel(title: "a dealer's balance sheet: customers' money on thin equity", kind: .stock, lines: [
+            ("total assets", .totalAssets),
+            ("total liabilities", .totalLiabilities),
+            ("stockholders' equity", .stockholdersEquity),
+        ]),
+        CompanyPanel(title: "earnings, stock pay and buybacks", kind: .flow, lines: [
+            ("net income", .netIncome),
+            ("stock-based compensation", .stockBasedCompensationExpense),
+            ("buybacks", .paymentsRelatedToRepurchasesOfCommonStock),
+        ]),
+    ]}
+}
+
 enum CompanyPages {
     /// The companies with a page of their own.
     private static let special: [String: CompanyPage] = [
         "INTU": IntuitPage(),
+        "HOOD": RobinhoodPage(),
     ]
 
     /// Every report there is (lib's, compiled in).
