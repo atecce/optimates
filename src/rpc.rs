@@ -215,7 +215,23 @@ async fn dashboard(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes)
             });
         }
     }
-    Ok(codec.encode(&pb::DashboardResponse { series, valuation_models, market }))
+    // What the company says about its people: each filing's reading, by the
+    // listing's issuer (or the ticker it was read under).
+    let mut labor = Vec::new();
+    if req.labor {
+        let rows = app.client().await?.query(
+            "SELECT accession, form, report_date, filed, employees, median_pay, pay_ratio, sentence FROM labor
+             WHERE ticker = upper($1) OR cik = (SELECT i.cik FROM listing l JOIN issuer i ON i.id = l.issuer_id WHERE l.ticker = upper($1) LIMIT 1)
+             ORDER BY filed", &[&req.ticker]).await?;
+        let day = |d: Option<NaiveDate>| d.map(|d| (d - epoch).num_days() as i32).unwrap_or(0);
+        for r in rows {
+            labor.push(pb::LaborFact {
+                accession: r.get(0), form: r.get(1), report_epoch_day: day(r.get(2)), filed_epoch_day: day(Some(r.get(3))),
+                employees: r.get(4), median_pay: r.get(5), pay_ratio: r.get(6), sentence: r.get(7),
+            });
+        }
+    }
+    Ok(codec.encode(&pb::DashboardResponse { series, valuation_models, market, labor }))
 }
 
 /// The most FRED series one Macro call may ask for.
@@ -805,6 +821,7 @@ mod tests {
             periods: vec![pb::Period::Quarter as i32],
             valuation_models: false,
             market_days: true,
+            labor: false,
         };
         let response = pb::DashboardResponse {
             series: vec![
@@ -819,6 +836,7 @@ mod tests {
                 ticker: "7203.T".into(), date: 1, currency: records::v1::Currency::Jpy as i32, close: 0.25, market_cap: 2.0,
                 book: Some(1.0), income: None, average_book: None, cost_of_equity: None, persistence: None,
             }],
+            labor: vec![],
         };
         (request, response)
     }

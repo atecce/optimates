@@ -270,9 +270,69 @@ struct Equities_V1_DashboardRequest: Sendable {
   /// its ratios computed by whoever shows them (the record's methods).
   var marketDays: Bool = false
 
+  /// What the company says about its people (labor), each filing's reading.
+  var labor: Bool = false
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
+}
+
+/// One filing's reading about the company's people (lib's equities::labor):
+/// a 10-K's headcount, or a proxy statement's median employee pay and CEO pay
+/// ratio. A record, as filed; revenue per employee is the screen's to compute.
+struct Equities_V1_LaborFact: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var accession: String = String()
+
+  /// "10-K" or "DEF 14A".
+  var form: String = String()
+
+  var reportEpochDay: Int32 = 0
+
+  var filedEpochDay: Int32 = 0
+
+  var employees: Double {
+    get {_employees ?? 0}
+    set {_employees = newValue}
+  }
+  /// Returns true if `employees` has been explicitly set.
+  var hasEmployees: Bool {self._employees != nil}
+  /// Clears the value of `employees`. Subsequent reads from it will return its default value.
+  mutating func clearEmployees() {self._employees = nil}
+
+  /// Dollars a year.
+  var medianPay: Double {
+    get {_medianPay ?? 0}
+    set {_medianPay = newValue}
+  }
+  /// Returns true if `medianPay` has been explicitly set.
+  var hasMedianPay: Bool {self._medianPay != nil}
+  /// Clears the value of `medianPay`. Subsequent reads from it will return its default value.
+  mutating func clearMedianPay() {self._medianPay = nil}
+
+  var payRatio: Double {
+    get {_payRatio ?? 0}
+    set {_payRatio = newValue}
+  }
+  /// Returns true if `payRatio` has been explicitly set.
+  var hasPayRatio: Bool {self._payRatio != nil}
+  /// Clears the value of `payRatio`. Subsequent reads from it will return its default value.
+  mutating func clearPayRatio() {self._payRatio = nil}
+
+  /// The sentence it was read from.
+  var sentence: String = String()
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+
+  fileprivate var _employees: Double? = nil
+  fileprivate var _medianPay: Double? = nil
+  fileprivate var _payRatio: Double? = nil
 }
 
 struct Equities_V1_DashboardResponse: Sendable {
@@ -291,6 +351,9 @@ struct Equities_V1_DashboardResponse: Sendable {
   /// With market_days: the listing's market days, oldest first, the same
   /// records the devices keep (lib's valuation::Market).
   var market: [Equities_Records_V1_Market] = []
+
+  /// With labor: each filing's reading, oldest first.
+  var labor: [Equities_V1_LaborFact] = []
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1066,7 +1129,7 @@ extension Equities_V1_TickersResponse: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".DashboardRequest"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{1}items\0\u{1}periods\0\u{4}\u{2}valuation_models\0\u{3}market_days\0\u{b}market\0\u{c}\u{4}\u{1}")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{1}items\0\u{1}periods\0\u{4}\u{2}valuation_models\0\u{3}market_days\0\u{1}labor\0\u{b}market\0\u{c}\u{4}\u{1}")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1079,6 +1142,7 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 3: try { try decoder.decodeRepeatedEnumField(value: &self.periods) }()
       case 5: try { try decoder.decodeSingularBoolField(value: &self.valuationModels) }()
       case 6: try { try decoder.decodeSingularBoolField(value: &self.marketDays) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self.labor) }()
       default: break
       }
     }
@@ -1100,6 +1164,9 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
     if self.marketDays != false {
       try visitor.visitSingularBoolField(value: self.marketDays, fieldNumber: 6)
     }
+    if self.labor != false {
+      try visitor.visitSingularBoolField(value: self.labor, fieldNumber: 7)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1109,6 +1176,76 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.periods != rhs.periods {return false}
     if lhs.valuationModels != rhs.valuationModels {return false}
     if lhs.marketDays != rhs.marketDays {return false}
+    if lhs.labor != rhs.labor {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_LaborFact: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".LaborFact"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}accession\0\u{1}form\0\u{3}report_epoch_day\0\u{3}filed_epoch_day\0\u{1}employees\0\u{3}median_pay\0\u{3}pay_ratio\0\u{1}sentence\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.accession) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.form) }()
+      case 3: try { try decoder.decodeSingularInt32Field(value: &self.reportEpochDay) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.filedEpochDay) }()
+      case 5: try { try decoder.decodeSingularDoubleField(value: &self._employees) }()
+      case 6: try { try decoder.decodeSingularDoubleField(value: &self._medianPay) }()
+      case 7: try { try decoder.decodeSingularDoubleField(value: &self._payRatio) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.sentence) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.accession.isEmpty {
+      try visitor.visitSingularStringField(value: self.accession, fieldNumber: 1)
+    }
+    if !self.form.isEmpty {
+      try visitor.visitSingularStringField(value: self.form, fieldNumber: 2)
+    }
+    if self.reportEpochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.reportEpochDay, fieldNumber: 3)
+    }
+    if self.filedEpochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.filedEpochDay, fieldNumber: 4)
+    }
+    try { if let v = self._employees {
+      try visitor.visitSingularDoubleField(value: v, fieldNumber: 5)
+    } }()
+    try { if let v = self._medianPay {
+      try visitor.visitSingularDoubleField(value: v, fieldNumber: 6)
+    } }()
+    try { if let v = self._payRatio {
+      try visitor.visitSingularDoubleField(value: v, fieldNumber: 7)
+    } }()
+    if !self.sentence.isEmpty {
+      try visitor.visitSingularStringField(value: self.sentence, fieldNumber: 8)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_LaborFact, rhs: Equities_V1_LaborFact) -> Bool {
+    if lhs.accession != rhs.accession {return false}
+    if lhs.form != rhs.form {return false}
+    if lhs.reportEpochDay != rhs.reportEpochDay {return false}
+    if lhs.filedEpochDay != rhs.filedEpochDay {return false}
+    if lhs._employees != rhs._employees {return false}
+    if lhs._medianPay != rhs._medianPay {return false}
+    if lhs._payRatio != rhs._payRatio {return false}
+    if lhs.sentence != rhs.sentence {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1116,7 +1253,7 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".DashboardResponse"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}series\0\u{3}valuation_models\0\u{1}market\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}series\0\u{3}valuation_models\0\u{1}market\0\u{1}labor\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1127,6 +1264,7 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.series) }()
       case 2: try { try decoder.decodeRepeatedMessageField(value: &self.valuationModels) }()
       case 3: try { try decoder.decodeRepeatedMessageField(value: &self.market) }()
+      case 4: try { try decoder.decodeRepeatedMessageField(value: &self.labor) }()
       default: break
       }
     }
@@ -1142,6 +1280,9 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
     if !self.market.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.market, fieldNumber: 3)
     }
+    if !self.labor.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.labor, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1149,6 +1290,7 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
     if lhs.series != rhs.series {return false}
     if lhs.valuationModels != rhs.valuationModels {return false}
     if lhs.market != rhs.market {return false}
+    if lhs.labor != rhs.labor {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

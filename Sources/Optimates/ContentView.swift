@@ -366,6 +366,17 @@ struct Dashboard: View {
             ("investing", flow(.netCashUsedInInvestingActivities)),
             ("financing", flow(.netCashUsedInFinancingActivities)),
         ]),
+        // Every company's: its people, as its filings state them (labor).
+        PanelSpec(title: "people: employees (each 10-K)", lines: [
+            ("employees", .labor(.employees)),
+        ], format: .ratio),
+        PanelSpec(title: "pay: the median employee's (each proxy) and revenue per employee ($)", lines: [
+            ("median employee's pay", .labor(.medianPay)),
+            ("revenue per employee", .labor(.revenuePerEmployee)),
+        ], format: .money("USD"), log: true),
+        PanelSpec(title: "the CEO's pay over the median employee's (each proxy)", lines: [
+            ("pay ratio", .labor(.payRatio)),
+        ], format: .ratio),
         // Every company's: how much of its earnings arrive as cash.
         PanelSpec(title: "cash conversion: cash from operations against net income", lines: [
             ("cash from operations", flow(.netCashProvidedByOperatingActivities)),

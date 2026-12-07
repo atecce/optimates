@@ -79,6 +79,25 @@ message DashboardRequest {
   // The listing's market days: what was known each day (records' Market),
   // its ratios computed by whoever shows them (the record's methods).
   bool market_days = 6;
+  // What the company says about its people (labor), each filing's reading.
+  bool labor = 7;
+}
+
+// One filing's reading about the company's people (lib's equities::labor):
+// a 10-K's headcount, or a proxy statement's median employee pay and CEO pay
+// ratio. A record, as filed; revenue per employee is the screen's to compute.
+message LaborFact {
+  string accession = 1;
+  // "10-K" or "DEF 14A".
+  string form = 2;
+  int32 report_epoch_day = 3;
+  int32 filed_epoch_day = 4;
+  optional double employees = 5;
+  // Dollars a year.
+  optional double median_pay = 6;
+  optional double pay_ratio = 7;
+  // The sentence it was read from.
+  string sentence = 8;
 }
 
 message DashboardResponse {
@@ -91,6 +110,8 @@ message DashboardResponse {
   // With market_days: the listing's market days, oldest first, the same
   // records the devices keep (lib's valuation::Market).
   repeated equities.records.v1.Market market = 3;
+  // With labor: each filing's reading, oldest first.
+  repeated LaborFact labor = 4;
 }
 
 message Series {

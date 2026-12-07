@@ -24,6 +24,37 @@ enum Source: Hashable {
     case market(MarketField)
     /// A valuation model's market value, by the model's name.
     case valuation(String)
+    /// What the company says about its people (its filings' labor readings),
+    /// or what's computed from them here.
+    case labor(LaborField)
+}
+
+/// A people line: a 10-K's headcount, a proxy's median pay and pay ratio,
+/// and revenue per employee, computed here from the year's revenue.
+enum LaborField: Hashable {
+    case employees, medianPay, payRatio, revenuePerEmployee
+}
+
+/// The labor readings as lines, under USD: each 10-K's headcount at its
+/// report date, each proxy's median pay and ratio at its filing date, and
+/// revenue per employee where a fiscal year's revenue ends within two
+/// months of a headcount's date.
+func laborLines(_ facts: [Equities_V1_LaborFact], revenue: [Point]) -> [Source: [Point]] {
+    let day = { (d: Int32) in Date(timeIntervalSince1970: TimeInterval(d) * 86_400) }
+    var out: [Source: [Point]] = [:]
+    for f in facts {
+        if f.hasEmployees, f.reportEpochDay > 0 {
+            let at = day(f.reportEpochDay)
+            out[.labor(.employees), default: []].append(Point(time: at, value: f.employees))
+            if let r = revenue.min(by: { abs($0.time.timeIntervalSince(at)) < abs($1.time.timeIntervalSince(at)) }),
+               abs(r.time.timeIntervalSince(at)) < 62 * 86_400, f.employees > 0 {
+                out[.labor(.revenuePerEmployee), default: []].append(Point(time: at, value: r.value / f.employees))
+            }
+        }
+        if f.hasMedianPay { out[.labor(.medianPay), default: []].append(Point(time: day(f.filedEpochDay), value: f.medianPay)) }
+        if f.hasPayRatio { out[.labor(.payRatio), default: []].append(Point(time: day(f.filedEpochDay), value: f.payRatio)) }
+    }
+    return out.mapValues { $0.sorted { $0.time < $1.time } }
 }
 
 /// A market line: of lib's valuation::Market, the stored values (close,
@@ -82,6 +113,7 @@ func dashboardRequest(_ ticker: String, sources: [Source], periods: [Equities_V1
         case let .reported(item, _): items.insert(item)
         case .market: request.marketDays = true
         case .valuation: request.valuationModels = true
+        case .labor: request.labor = true
         }
     }
     request.items = items.sorted { $0.rawValue < $1.rawValue }
@@ -103,6 +135,11 @@ func companyData(_ response: Equities_V1_DashboardResponse) -> CompanyData {
         data[series.currency, default: [:]][source] = series.points.map {
             Point(time: Date(timeIntervalSince1970: TimeInterval($0.epochDay) * 86_400), value: $0.value)
         }
+    }
+    // The people lines, revenue per employee from the dollar revenue.
+    if !response.labor.isEmpty {
+        let revenue = data["USD"]?[.reported(.revenue, .year)] ?? []
+        data["USD", default: [:]].merge(laborLines(response.labor, revenue: revenue)) { _, new in new }
     }
     return data
 }
