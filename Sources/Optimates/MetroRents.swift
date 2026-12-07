@@ -7,7 +7,7 @@ import SwiftUI
 // location: many sources for one metro's rent corroborate each other.
 
 /// What one metro's sources say.
-private struct Metro: Identifiable {
+private struct MetroReadings: Identifiable {
     let id: String
     var readings: [Equities_V1_MarketRent] = []
 
@@ -23,7 +23,7 @@ private struct Metro: Identifiable {
 }
 
 struct MetroRents: View {
-    @State private var metros: [Metro] = []
+    @State private var metros: [MetroReadings] = []
     @State private var error: String?
     @State private var all = false
 
@@ -44,7 +44,7 @@ struct MetroRents: View {
     private func money(_ v: Double) -> String { v.formatted(.currency(code: "USD").precision(.fractionLength(0))) }
     private func pct(_ v: Double) -> String { (v >= 0 ? "+" : "") + v.formatted(.number.precision(.fractionLength(1))) + "%" }
 
-    @ViewBuilder private func row(_ m: Metro) -> some View {
+    @ViewBuilder private func row(_ m: MetroReadings) -> some View {
         let apartments = m.rents(["EQR", "AVB", "MAA", "CPT"], ["average_rent", "average_effective_rent", "revenue_per_occupied_home"])
         let houses = m.rents(["INVH", "AMH"], ["average_rent"])
         let first = [
@@ -71,10 +71,10 @@ struct MetroRents: View {
     private func load() async {
         do {
             let reply = try await ReplyCache.shared.fetch("rents", .rents, Equities_V1_RentsRequest())
-            var by: [String: Metro] = [:]
+            var by: [String: MetroReadings] = [:]
             for r in reply.rents {
                 let key = metroKey(name: r.market)
-                by[key, default: Metro(id: key)].readings.append(r)
+                by[key, default: MetroReadings(id: key)].readings.append(r)
             }
             // Metros at least two sources speak for, dearest first by HUD's.
             metros = by.values.filter { $0.sources >= 2 }

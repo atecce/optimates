@@ -5488,6 +5488,20 @@ public func valuationModels() -> [ValuationModel]  {
 })
 }
 /**
+ * One key for a metro however a source names it: the principal city,
+ * lowercase. "Atlanta, GA", "Atlanta", "Atlanta-Sandy Springs-Roswell,
+ * GA HUD Metro FMR Area" and Inside Airbnb's "atlanta" all key to
+ * "atlanta"; "New York City" and "new-york-city" to "new york". A first
+ * cut: HUD's ZIP crosswalk will key places exactly.
+ */
+public func metroKey(name: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_equities_fn_func_metro_key(
+        FfiConverterString.lower(name),$0
+    )
+})
+}
+/**
  * `ticker`'s report, if there is one.
  */
 public func report(ticker: String) -> Report?  {
@@ -5692,6 +5706,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_valuation_models() != 60068) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_metro_key() != 4122) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_report() != 9301) {
