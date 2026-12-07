@@ -1,3 +1,4 @@
+import Equities
 import Foundation
 import SwiftUI
 
@@ -131,6 +132,13 @@ struct FundsView: View {
                         Text(f.sharpe.formatted(.number.precision(.fractionLength(2)))).bold()
                     }
                     .monospacedDigit()
+                }
+            }
+            if let explainer = report(ticker: "SHARPE-RATIO") {
+                NavigationLink {
+                    ReportView(report: explainer)
+                } label: {
+                    Label(explainer.title, systemImage: "function")
                 }
             }
         } header: {
