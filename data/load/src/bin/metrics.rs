@@ -50,12 +50,15 @@ fn main() -> Result<(), Box<dyn Error>> {
             let Ok(entries) = std::fs::read_dir(&dir) else { continue };
             for e in entries.flatten() {
                 let name = e.file_name().to_string_lossy().to_lowercase();
-                if !(name.contains("ex99") || name.contains("ex-99") || name.contains("exhibit99")) { continue }
+                // The exhibits: every HTML document but the 8-K's cover
+                // and the statement pages.
+                let statement = name.starts_with('r') && name[1..].trim_end_matches(".htm").parse::<u32>().is_ok();
+                if !(name.ends_with(".htm") || name.ends_with(".html")) || statement || name == f.primary_document.to_lowercase() { continue }
                 let Ok(html) = std::fs::read_to_string(e.path()) else { continue };
-                let text = equities::labor::text_of_html(&html);
+                let text = equities::html::text(&html);
                 // Tables by market: the release's own quarter.
                 if let Some(period) = equities::metrics::release_period(&text) {
-                    for m in equities::metrics::rents_by_market(&text) {
+                    for m in equities::rent::by_market(&text) {
                         found += db.execute("INSERT INTO market_metric (accession, cik, ticker, filed, period, market, metric, value)
                                              VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING",
                             &[&f.accession, &(cik as i64), ticker, &f.filing_date, &period, &m.market, &m.name, &m.value])?;

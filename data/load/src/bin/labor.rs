@@ -47,7 +47,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let path = cache.filing_path(f).join(&f.primary_document);
             let Ok(html) = std::fs::read_to_string(&path) else { continue };
             if db.query_opt("SELECT 1 FROM labor WHERE accession = $1", &[&f.accession])?.is_some() { continue }
-            let text = equities::labor::text_of_html(&html);
+            let text = equities::html::text(&html);
             let (employees, median_pay, pay_ratio, sentence) = if f.form == "10-K" {
                 equities::labor::headcount(&text).map(|h| (Some(h.employees), None, None, h.sentence))
             } else {

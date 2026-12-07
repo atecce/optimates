@@ -300,7 +300,12 @@ impl Client {
         let listing: serde_json::Value = serde_json::from_slice(&fs::read(&index)?)?;
         let names: Vec<String> = listing["directory"]["item"].as_array().into_iter().flatten()
             .filter_map(|i| i["name"].as_str().map(String::from))
-            .filter(|n| { let l = n.to_lowercase(); (l.contains("ex99") || l.contains("ex-99") || l.contains("exhibit99")) && (l.ends_with(".htm") || l.ends_with(".html")) })
+            // Every HTML document but the 8-K's own cover and the index
+            // pages: exhibits aren't always named for their number.
+            .filter(|n| {
+                let l = n.to_lowercase();
+                (l.ends_with(".htm") || l.ends_with(".html")) && *n != f.primary_document && !l.contains("index")
+            })
             .collect();
         let mut paths = Vec::new();
         for name in names {
