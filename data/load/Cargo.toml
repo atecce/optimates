@@ -77,6 +77,8 @@ path = "src/bin/housing.rs"
 
 # The examples only (augurs: outliers in a series read from a workbook).
 [dev-dependencies]
+# Gradient-boosted trees in pure Rust, against Create ML's (examples/trees.rs).
+forust-ml = "0.8.1"
 augurs = { version = "0.10.3", features = ["outlier", "changepoint", "seasons"] }
 regex = "1.12.4"
 
