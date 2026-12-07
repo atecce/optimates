@@ -1,0 +1,64 @@
+The app's screens and where each leads: today's, then what's proposed.
+Kept by hand as screens change. Companies.swift's CompanyPage is the view
+model behind a company's screen; lib's reports (equities/reports) are what
+its branches open.
+
+Optimates
+├── Menu (sidebar; search; ⚙ Server settings)
+│   ├── TOPICS
+│   │   ├── Portfolio ............ owner only: positions, totals
+│   │   ├── Money ................ notes "From gold to the interest rate"
+│   │   │                          (Florence, Fisher, Wicksell, the 1930s, since 2008)
+│   │   │                          + FRED and macrohistory charts
+│   │   ├── π and r .............. inflation, rates, the yield curve's surface
+│   │   ├── Real estate .......... housing, states
+│   │   ├── Auto
+│   │   ├── Semiconductors
+│   │   └── Funds ................ fund picker (every fund with a portfolio)
+│   │       ├── Summary: net assets, report date, holdings in this app
+│   │       ├── Return and risk: 3 and 10 years' return, volatility, Sharpe
+│   │       │   └── › The Sharpe ratio, worked through (report)
+│   │       ├── What its stocks are: size, value, profitability (bars)
+│   │       ├── Breakdowns: asset class, issuer, country, debt
+│   │       └── Holdings, largest first ── › opens a Company
+│   └── COMPANIES (every listing, and the tickers reports name: ANT, JEPI…)
+│       └── Company (one long scroll)
+│           ├── Title and tagline ................... CompanyPage.tagline
+│           ├── Branches (rows) ..................... CompanyPage.branches
+│           │   ├── › Its report (INTU, ANT)
+│           │   ├── › Reports that name it: pairs, theses (ANT-INTU, the AI
+│           │   │     thesis, covered calls, portfolio theory)
+│           │   └── ReportView: headings, paragraphs, tables, checklists
+│           ├── Brief (iOS 26, Apple's on-device model) ... [Write]
+│           ├── Stocks | Flows · period · dates · currency
+│           ├── Valuation model menu (sorted by fit here) and characteristics
+│           ├── Its own charts ...................... CompanyPage.panels (INTU: 4)
+│           └── Every company's charts: market against model, the balance
+│               sheet, cash and debt, ROE and earnings yield…
+│
+└── PROPOSED: the generic CompanyPage
+    ├── Header: ticker, tagline, market value, price-to-book
+    ├── What stands out ........ the valuation factors where it's extreme
+    │                            (percentiles: P/B, ROE, R&D over book, leverage,
+    │                            growth, momentum); they pick the first charts
+    ├── Which models fit ....... the backtested models ranked by typical error on
+    │   │                        its own history (Ohlson, the fitted five, the
+    │   │                        multiples, the trees)
+    │   └── › Model detail: the best model's value against the market's over
+    │         time, its bias, how the ranking moved
+    ├── Base charts, every company: working capital (receivables, inventory,
+    │   payables and their days), cash conversion, return on capital, shares
+    │   outstanding, employees and revenue per employee
+    ├── Branches: reports, pairs and baskets, the brief
+    │   └── › A pair or basket: the correlation matrix, the hedge ratio, the
+    │         spread, its worst fall, a year simulated
+    └── Pages of their own (their panels and report on top)
+        ├── HOOD: customer assets, net deposits, order flow against interest
+        │         income, the margin book (a broker-dealer: Goldman's
+        │         commercial paper as the old parallel)
+        ├── NVDA: data center's share, gross margin, inventory and purchase
+        │         commitments, customer concentration
+        ├── AAPL: services' share, buybacks against the share count, gross
+        │         margin by segment
+        └── BRK:  book value per share, the insurance float, operating against
+                  investment earnings, the cash pile
