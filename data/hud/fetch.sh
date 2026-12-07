@@ -5,7 +5,7 @@
 #
 #     data/hud/fetch.sh 2026 [2025 ...]
 cd ${0:A:h} || exit 1
-tok=$(keybase fs read /keybase/private/atec/etc/hud/token | tr -d ' \n\r') || exit 1
+tok=$(${KEYBASE:-/usr/local/bin/keybase} fs read /keybase/private/atec/etc/hud/token | tr -d ' \n\r') || exit 1
 api=https://www.huduser.gov/hudapi/public/fmr
 mkdir -p cache/fmr
 [ -s cache/fmr/metros.json ] || curl -sf -H "Authorization: Bearer $tok" $api/listMetroAreas -o cache/fmr/metros.json || exit 1
