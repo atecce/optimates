@@ -360,6 +360,7 @@ struct Dashboard: View {
                 // What this company's page adds: its report, its own views
                 // (Companies.swift).
                 CompanyBranches(page: CompanyPages.page(for: ticker))
+                CompanyBrief(ticker: ticker, data: data)
                 Picker("Side", selection: $side) {
                     ForEach(Side.allCases) { Text($0.rawValue.capitalized).tag($0) }
                 }
