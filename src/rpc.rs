@@ -689,6 +689,7 @@ async fn holdings(State(app): State<Arc<App>>, who: Option<Extension<crate::acce
             dividend_payments,
         });
     }
+    let wash_watch = wash_watch(&db).await?;
     let synced_unix = synced(db).await?.unwrap_or(0);
     let last_day = |i: &[(NaiveDate, f64)]| i.last().map(|(d, _)| (*d - epoch).num_days() as i32).unwrap_or(0);
     Ok(codec.encode(&pb::HoldingsResponse {
@@ -698,7 +699,34 @@ async fn holdings(State(app): State<Arc<App>>, who: Option<Extension<crate::acce
         baseline_epoch_day: last_day(&index),
         market: MARKET.into(),
         market_epoch_day: last_day(&market),
+        wash_watch,
     }))
+}
+
+/// Today's wash-sale windows from every account's transactions (lib's
+/// lots: the trades, their lots, the washes, where the washed losses went,
+/// and what to watch).
+async fn wash_watch(db: &tokio_postgres::Client) -> Result<Vec<pb::WashWatch>, ConnectError> {
+    use equities::lots;
+    let rows: Vec<lots::Row> = db.query(
+        "SELECT a.name, coalesce(s.ticker, s.name, t.security_id), coalesce(s.type, ''), t.date, t.type,
+                coalesce(t.quantity, 0), coalesce(t.amount, 0), coalesce(a.subtype = 'ira', false)
+         FROM portfolio_transaction t JOIN portfolio_account a USING (account_id) LEFT JOIN portfolio_security s USING (security_id)
+         WHERE t.security_id IS NOT NULL", &[]).await?
+        .iter().map(|r| lots::Row { account: r.get(0), security: r.get(1), kind: r.get(2), date: r.get(3), ty: r.get(4),
+                                    quantity: r.get(5), amount: r.get(6), ira: r.get(7) }).collect();
+    let (taxable, everywhere) = lots::trades(&rows);
+    let book = lots::book(&taxable);
+    let washes = lots::wash_sales(&book.realized, &everywhere);
+    let deferred = lots::follow(&washes, &book.realized, &everywhere, |a| a.contains("IRA"));
+    let today = chrono::Local::now().date_naive();
+    let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+    let day = |d: Option<NaiveDate>| d.map(|d| (d - epoch).num_days() as i32).unwrap_or(0);
+    Ok(lots::watch(today, &book.realized, &everywhere, &washes, &deferred).into_iter().map(|w| pb::WashWatch {
+        security: w.security, no_buy_until_epoch_day: day(w.no_buy_until), recent_loss: w.recent_loss,
+        no_loss_sale_until_epoch_day: day(w.no_loss_sale_until), bought_in: w.bought_in,
+        deferred: w.deferred, washed_this_year: w.washed_this_year,
+    }).collect())
 }
 
 

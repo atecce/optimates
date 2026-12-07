@@ -156,6 +156,27 @@ message HoldingsResponse {
   // (lib's equities::returns::rates; CAPITAL.md, "Computed, not stored").
   reserved 7 to 10;
   reserved "annual_return", "baseline_annual", "market_annual", "r10_annual";
+  // What to watch for wash sales today (lib's lots::watch), by security.
+  repeated WashWatch wash_watch = 11;
+}
+
+// One security's wash-sale windows: the 30 days either side of a sale at a
+// loss in which a purchase in any account (an IRA's too) defers the loss.
+message WashWatch {
+  string security = 1;
+  // Sold at a loss in the last 30 days: the first day it can be bought in
+  // any account without washing that loss (0: none), and the loss.
+  int32 no_buy_until_epoch_day = 2;
+  double recent_loss = 3;
+  // Bought in the last 30 days (in these accounts): the first day it can
+  // be sold at a loss without that purchase washing it (0: none).
+  int32 no_loss_sale_until_epoch_day = 4;
+  repeated string bought_in = 5;
+  // Washed losses riding in shares held: claimed when they're sold with no
+  // purchase 30 days either side.
+  double deferred = 6;
+  // Losses washed this year.
+  double washed_this_year = 7;
 }
 
 message Account {

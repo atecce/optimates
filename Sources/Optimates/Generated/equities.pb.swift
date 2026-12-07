@@ -404,6 +404,42 @@ struct Equities_V1_HoldingsResponse: Sendable {
 
   var marketEpochDay: Int32 = 0
 
+  /// What to watch for wash sales today (lib's lots::watch), by security.
+  var washWatch: [Equities_V1_WashWatch] = []
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+/// One security's wash-sale windows: the 30 days either side of a sale at a
+/// loss in which a purchase in any account (an IRA's too) defers the loss.
+struct Equities_V1_WashWatch: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var security: String = String()
+
+  /// Sold at a loss in the last 30 days: the first day it can be bought in
+  /// any account without washing that loss (0: none), and the loss.
+  var noBuyUntilEpochDay: Int32 = 0
+
+  var recentLoss: Double = 0
+
+  /// Bought in the last 30 days (in these accounts): the first day it can
+  /// be sold at a loss without that purchase washing it (0: none).
+  var noLossSaleUntilEpochDay: Int32 = 0
+
+  var boughtIn: [String] = []
+
+  /// Washed losses riding in shares held: claimed when they're sold with no
+  /// purchase 30 days either side.
+  var deferred: Double = 0
+
+  /// Losses washed this year.
+  var washedThisYear: Double = 0
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
@@ -1287,7 +1323,7 @@ extension Equities_V1_HoldingsRequest: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 extension Equities_V1_HoldingsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".HoldingsResponse"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}accounts\0\u{3}synced_unix\0\u{1}baseline\0\u{3}baseline_epoch_day\0\u{1}market\0\u{3}market_epoch_day\0\u{b}annual_return\0\u{b}baseline_annual\0\u{b}market_annual\0\u{b}r10_annual\0\u{c}\u{7}\u{4}")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}accounts\0\u{3}synced_unix\0\u{1}baseline\0\u{3}baseline_epoch_day\0\u{1}market\0\u{3}market_epoch_day\0\u{4}\u{5}wash_watch\0\u{b}annual_return\0\u{b}baseline_annual\0\u{b}market_annual\0\u{b}r10_annual\0\u{c}\u{7}\u{4}")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1301,6 +1337,7 @@ extension Equities_V1_HoldingsResponse: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 4: try { try decoder.decodeSingularInt32Field(value: &self.baselineEpochDay) }()
       case 5: try { try decoder.decodeSingularStringField(value: &self.market) }()
       case 6: try { try decoder.decodeSingularInt32Field(value: &self.marketEpochDay) }()
+      case 11: try { try decoder.decodeRepeatedMessageField(value: &self.washWatch) }()
       default: break
       }
     }
@@ -1325,6 +1362,9 @@ extension Equities_V1_HoldingsResponse: SwiftProtobuf.Message, SwiftProtobuf._Me
     if self.marketEpochDay != 0 {
       try visitor.visitSingularInt32Field(value: self.marketEpochDay, fieldNumber: 6)
     }
+    if !self.washWatch.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.washWatch, fieldNumber: 11)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1335,6 +1375,67 @@ extension Equities_V1_HoldingsResponse: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.baselineEpochDay != rhs.baselineEpochDay {return false}
     if lhs.market != rhs.market {return false}
     if lhs.marketEpochDay != rhs.marketEpochDay {return false}
+    if lhs.washWatch != rhs.washWatch {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_WashWatch: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".WashWatch"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}security\0\u{3}no_buy_until_epoch_day\0\u{3}recent_loss\0\u{3}no_loss_sale_until_epoch_day\0\u{3}bought_in\0\u{1}deferred\0\u{3}washed_this_year\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.security) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.noBuyUntilEpochDay) }()
+      case 3: try { try decoder.decodeSingularDoubleField(value: &self.recentLoss) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.noLossSaleUntilEpochDay) }()
+      case 5: try { try decoder.decodeRepeatedStringField(value: &self.boughtIn) }()
+      case 6: try { try decoder.decodeSingularDoubleField(value: &self.deferred) }()
+      case 7: try { try decoder.decodeSingularDoubleField(value: &self.washedThisYear) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.security.isEmpty {
+      try visitor.visitSingularStringField(value: self.security, fieldNumber: 1)
+    }
+    if self.noBuyUntilEpochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.noBuyUntilEpochDay, fieldNumber: 2)
+    }
+    if self.recentLoss.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.recentLoss, fieldNumber: 3)
+    }
+    if self.noLossSaleUntilEpochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.noLossSaleUntilEpochDay, fieldNumber: 4)
+    }
+    if !self.boughtIn.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.boughtIn, fieldNumber: 5)
+    }
+    if self.deferred.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.deferred, fieldNumber: 6)
+    }
+    if self.washedThisYear.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.washedThisYear, fieldNumber: 7)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_WashWatch, rhs: Equities_V1_WashWatch) -> Bool {
+    if lhs.security != rhs.security {return false}
+    if lhs.noBuyUntilEpochDay != rhs.noBuyUntilEpochDay {return false}
+    if lhs.recentLoss != rhs.recentLoss {return false}
+    if lhs.noLossSaleUntilEpochDay != rhs.noLossSaleUntilEpochDay {return false}
+    if lhs.boughtIn != rhs.boughtIn {return false}
+    if lhs.deferred != rhs.deferred {return false}
+    if lhs.washedThisYear != rhs.washedThisYear {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -101,21 +101,47 @@ fn main() -> Result<(), Box<dyn Error>> {
         cash.insert((r.get(0), r.get(1)), r.get(2));
     }
     println!("By year (taxable accounts; the carryover chained from {}):", if first_carry.is_empty() { "none before the first year".to_string() } else { format!("{:?} into the first", first_carry) });
-    println!("  {:4} {:>12} {:>12} | {:>10} {:>12} {:>12} | {:>12} {:>12} | {:>10} {:>9} {:>9} | {:>12}", "year", "short-term", "long-term",
-        "deducted", "carry ST", "carry LT", "taxed ST", "taxed LT", "dividends", "interest", "margin", "washed");
+    println!("  {:4} {:>12} {:>12} | {:>10} {:>12} {:>12} | {:>12} {:>12} | {:>10} {:>9} {:>9} | {:>12} {:>12}", "year", "short-term", "long-term",
+        "deducted", "carry ST", "carry LT", "taxed ST", "taxed LT", "dividends", "interest", "margin", "washed", "to the IRA");
     let all_washes = wash_sales(&b.realized, &everywhere);
     let mut washed: BTreeMap<i32, f64> = BTreeMap::new();
     for w in &all_washes { *washed.entry(w.sold.year()).or_default() += w.disallowed }
+    // Replaced in the IRA: the loss isn't deferred into a taxable lot but
+    // lost for good (Rev. Rul. 2008-5).
+    let mut to_ira: BTreeMap<i32, f64> = BTreeMap::new();
+    for w in all_washes.iter().filter(|w| w.by_account.contains("IRA")) { *to_ira.entry(w.sold.year()).or_default() += w.disallowed }
     let (mut cs, mut cl) = (first_carry.first().copied().unwrap_or(0.0), first_carry.get(1).copied().unwrap_or(0.0));
     for (y, [st, lt]) in &by_year {
         let n = equities::capital_gains::net(equities::capital_gains::Year { short_term: *st, long_term: *lt, short_carryover: cs, long_carryover: cl, limit });
         let c = |k: &str| cash.get(&(*y, k.to_string())).copied().unwrap_or(0.0);
-        println!("  {:4} {:>12.2} {:>12.2} | {:>10.2} {:>12.2} {:>12.2} | {:>12.2} {:>12.2} | {:>10.2} {:>9.2} {:>9.2} | {:>12.2}", y, st, lt,
-            n.deduction, n.short_carryover, n.long_carryover, n.short_term_taxed, n.long_term_taxed, c("dividend"), c("interest"), -c("margin expense"), washed.get(y).copied().unwrap_or(0.0));
+        println!("  {:4} {:>12.2} {:>12.2} | {:>10.2} {:>12.2} {:>12.2} | {:>12.2} {:>12.2} | {:>10.2} {:>9.2} {:>9.2} | {:>12.2} {:>12.2}", y, st, lt,
+            n.deduction, n.short_carryover, n.long_carryover, n.short_term_taxed, n.long_term_taxed, c("dividend"), c("interest"), -c("margin expense"),
+            washed.get(y).copied().unwrap_or(0.0), to_ira.get(y).copied().unwrap_or(0.0));
         cs = n.short_carryover;
         cl = n.long_carryover;
     }
     println!("  (carryover into {}: short-term {:.2}, long-term {:.2}, by these records alone)\n", today.year() + 1, cs, cl);
+    // Where the washed losses went (lib's lots::follow): claimed when the
+    // replacement was sold, lost to the IRA, or still riding in shares held.
+    let d = equities::lots::follow(&all_washes, &b.realized, &everywhere, |a| a.contains("IRA"));
+    let held: f64 = d.held.iter().map(|h| h.loss).sum();
+    let claimed: f64 = d.claimed.values().sum();
+    println!("Washed losses followed through their replacements: {:.2} washed, {:.2} claimed since, {:.2} lost to the IRA, {:.2} still in shares held.",
+        all_washes.iter().map(|w| w.disallowed).sum::<f64>(), claimed, d.lost, held);
+    println!("  claimed by year: {}", d.claimed.iter().map(|(y, v)| format!("{} {:.2}", y, v)).collect::<Vec<_>>().join(", "));
+    let mut by_security: BTreeMap<&str, (f64, f64)> = BTreeMap::new();
+    for h in &d.held {
+        let e = by_security.entry(h.security.as_str()).or_default();
+        e.0 += h.loss;
+        e.1 += h.shares;
+    }
+    let mut rows: Vec<_> = by_security.into_iter().collect();
+    rows.sort_by(|a, b| b.1 .0.total_cmp(&a.1 .0));
+    println!("  still held, largest first (claimable when these shares are sold, with no purchase 30 days either side):");
+    for (s, (loss, shares)) in rows.iter().take(25) {
+        println!("    {:<22} {:>10.2} in {:.4} shares", s, loss, shares);
+    }
+    println!();
     if let Some(i) = args.iter().position(|a| a == "--year-detail") {
         let y: i32 = args.get(i + 1).ok_or("--year-detail needs a year")?.parse()?;
         let mut per: BTreeMap<String, [f64; 3]> = BTreeMap::new();
