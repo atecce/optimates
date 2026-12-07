@@ -1,3 +1,4 @@
+import Equities
 import Foundation
 import SwiftUI
 
