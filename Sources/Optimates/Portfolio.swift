@@ -35,6 +35,7 @@ struct PortfolioView: View {
                         Text("Synced with the brokerage \(Date(timeIntervalSince1970: TimeInterval(reply.syncedUnix)).formatted(.relative(presentation: .named))). Pull to refresh.")
                     }
                 }
+                WashSales(watch: reply.washWatch)
                 ForEach(reply.accounts, id: \.name) { account in
                     Section {
                         Totals(positions: account.positions, balance: account.balance, baseline: reply.baseline, market: reply.market,
@@ -42,7 +43,7 @@ struct PortfolioView: View {
                         let positions = ordered(account.positions)
                         let all = expanded.contains(account.name)
                         ForEach(Array((all ? positions : Array(positions.prefix(Self.shownAtFirst))).enumerated()), id: \.offset) { _, p in
-                            PositionRow(position: p)
+                            PositionRow(position: p, wash: reply.washWatch.first { $0.security == p.ticker }?.flag)
                         }
                         if positions.count > Self.shownAtFirst {
                             Button(all ? "Show the largest \(Self.shownAtFirst)" : "Show all \(positions.count)") {
@@ -250,6 +251,8 @@ private struct Totals: View {
 
 private struct PositionRow: View {
     let position: Equities_V1_Position
+    /// Its open wash-sale windows, shortly (Washes.swift).
+    var wash: String? = nil
 
     private var note: String {
         switch position.kind {
@@ -266,6 +269,9 @@ private struct PositionRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(position.ticker.isEmpty ? position.name : position.ticker).font(.body.bold())
                 Text(note).font(.caption).foregroundStyle(.secondary)
+                if let wash {
+                    Label(wash, systemImage: "exclamationmark.triangle").font(.caption2).foregroundStyle(.orange)
+                }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
