@@ -99,3 +99,7 @@ path = "src/bin/metrics.rs"
 [[bin]]
 name = "load-insideairbnb"
 path = "src/bin/insideairbnb.rs"
+
+[[bin]]
+name = "load-hud"
+path = "src/bin/hud.rs"
