@@ -48,6 +48,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/equities.v1.Equities/Credentials", post(credentials))
         .route("/equities.v1.Equities/Macro", post(macro_series))
         .route("/equities.v1.Equities/Fund", post(fund))
+        .route("/equities.v1.Equities/Rents", post(rents))
         .route("/equities.v1.Equities/Valuation", post(valuation))
 }
 
@@ -924,4 +925,40 @@ mod tests {
     fn periods_and_fields_cover_the_store() {
         assert_eq!(PERIODS.map(|x| x.1), crate::PERIODS);
     }
+}
+
+/// Rents by market from every source in the store, each source's latest
+/// reading per market (RentsResponse); the devices key them by metro.
+async fn rents(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Result<Response, ConnectError> {
+    let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
+    let _req: pb::RentsRequest = codec.decode(&body)?;
+    let client = app.client().await?;
+    let mut rents = Vec::new();
+    // The landlords' tables: the latest quarter each reported each market.
+    for r in client.query(
+        "SELECT DISTINCT ON (ticker, market, metric) ticker, market, metric, period, value FROM market_metric
+         ORDER BY ticker, market, metric, filed DESC", &[]).await? {
+        rents.push(pb::MarketRent { source: r.get(0), market: r.get(1), metric: r.get(2), period: r.get(3), value: r.get(4) });
+    }
+    // HUD's two-bedroom Fair Market Rent for each metro, its latest year.
+    for r in client.query(
+        "SELECT DISTINCT ON (entity) area_name, year, two_bedroom FROM hud_fmr WHERE zip = '' AND two_bedroom IS NOT NULL
+         ORDER BY entity, year DESC", &[]).await? {
+        rents.push(pb::MarketRent { source: "HUD".into(), market: r.get(0), metric: "two_bedroom".into(),
+                                    period: r.get::<_, i32>(1).to_string(), value: r.get(2) });
+    }
+    // Inside Airbnb's cities, their latest snapshot: listings, the share
+    // asking 30 nights or more, the median price a night.
+    for r in client.query(
+        "WITH latest AS (SELECT state, city, max(snapshot) s FROM airbnb_listing GROUP BY 1, 2)
+         SELECT a.city, l.s::text, count(*)::float8, 100.0 * avg((a.minimum_nights >= 30)::int)::float8,
+                percentile_cont(0.5) WITHIN GROUP (ORDER BY a.price)::float8
+         FROM airbnb_listing a JOIN latest l ON l.state = a.state AND l.city = a.city AND l.s = a.snapshot
+         GROUP BY a.city, l.s", &[]).await? {
+        let (city, snapshot): (String, String) = (r.get(0), r.get(1));
+        for (metric, value) in [("listings", r.get::<_, f64>(2)), ("share_30_nights", r.get(3)), ("median_price", r.get::<_, Option<f64>>(4).unwrap_or(0.0))] {
+            rents.push(pb::MarketRent { source: "Inside Airbnb".into(), market: city.clone(), metric: metric.into(), period: snapshot.clone(), value });
+        }
+    }
+    Ok(codec.encode(&pb::RentsResponse { rents }))
 }

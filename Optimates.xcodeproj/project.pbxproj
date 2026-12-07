@@ -15,6 +15,7 @@
 		E0000000000000000000A00D /* Habits.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B00D /* Habits.swift */; };
 		E0000000000000000000A00E /* Companies.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B00E /* Companies.swift */; };
 		E0000000000000000000A00F /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B00F /* ReportView.swift */; };
+		E0000000000000000000A022 /* MetroRents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B022 /* MetroRents.swift */; };
 		E0000000000000000000A021 /* Washes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B021 /* Washes.swift */; };
 		E0000000000000000000A020 /* Brief.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B020 /* Brief.swift */; };
 		E0000000000000000000A00C /* Keybase in Frameworks */ = {isa = PBXBuildFile; productRef = E0000000000000000000C004 /* Keybase */; };
@@ -59,6 +60,7 @@
 		E0000000000000000000B00D /* Habits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Habits.swift; sourceTree = "<group>"; };
 		E0000000000000000000B00E /* Companies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Companies.swift; sourceTree = "<group>"; };
 		E0000000000000000000B00F /* ReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportView.swift; sourceTree = "<group>"; };
+		E0000000000000000000B022 /* MetroRents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetroRents.swift; sourceTree = "<group>"; };
 		E0000000000000000000B021 /* Washes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Washes.swift; sourceTree = "<group>"; };
 		E0000000000000000000B020 /* Brief.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brief.swift; sourceTree = "<group>"; };
 		E0000000000000000000B007 /* AccessLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessLogin.swift; sourceTree = "<group>"; };
@@ -125,6 +127,7 @@
 				E0000000000000000000B00D /* Habits.swift */,
 				E0000000000000000000B00E /* Companies.swift */,
 				E0000000000000000000B00F /* ReportView.swift */,
+				E0000000000000000000B022 /* MetroRents.swift */,
 				E0000000000000000000B021 /* Washes.swift */,
 				E0000000000000000000B020 /* Brief.swift */,
 				E0000000000000000000B007 /* AccessLogin.swift */,
@@ -282,6 +285,7 @@
 				E0000000000000000000A00D /* Habits.swift in Sources */,
 				E0000000000000000000A00E /* Companies.swift in Sources */,
 				E0000000000000000000A00F /* ReportView.swift in Sources */,
+				E0000000000000000000A022 /* MetroRents.swift in Sources */,
 				E0000000000000000000A021 /* Washes.swift in Sources */,
 				E0000000000000000000A020 /* Brief.swift in Sources */,
 				E0000000000000000000A007 /* AccessLogin.swift in Sources */,

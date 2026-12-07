@@ -33,6 +33,11 @@ service Equities {
   // holdings, and its net assets at each report. With no ticker, only the
   // funds there are.
   rpc Fund(FundRequest) returns (FundResponse);
+  // Rents by market from every source the store has: the landlords' own
+  // tables (market_metric), HUD's Fair Market Rents, Inside Airbnb's cities;
+  // each source's latest reading per market, for the devices to key by
+  // metro (lib's rent::metro_key) and lay side by side.
+  rpc Rents(RentsRequest) returns (RentsResponse);
   // How well valuation predicts market value, across every listing: the
   // latest day's price-to-book beside what the valuation model (Ohlson,
   // VALUATION.md) and naive baselines predict, and the typical error at
@@ -324,6 +329,25 @@ message MacroSeries {
   string title = 2;
   // In date order, in the series' own units (percent, index, $m, ...).
   repeated Point points = 3;
+}
+
+message RentsRequest {}
+
+message RentsResponse {
+  repeated MarketRent rents = 1;
+}
+
+// One source's reading for one market: a REIT's ("MAA", "average_rent"),
+// HUD's ("HUD", "two_bedroom"), Inside Airbnb's ("Inside Airbnb",
+// "listings", "share_30_nights", "median_price").
+message MarketRent {
+  string source = 1;
+  // As the source names it: "Atlanta, GA", "new-york-city".
+  string market = 2;
+  string metric = 3;
+  // "Q3 2026", "2026", "2026-09-14".
+  string period = 4;
+  double value = 5;
 }
 
 message FundRequest {
