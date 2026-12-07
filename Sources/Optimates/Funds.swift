@@ -133,6 +133,13 @@ struct FundsView: View {
                     .monospacedDigit()
                 }
             }
+            if let explainer = report(ticker: "SHARPE-RATIO") {
+                NavigationLink {
+                    ReportView(report: explainer)
+                } label: {
+                    Label(explainer.title, systemImage: "function")
+                }
+            }
         } header: {
             Text("Return and risk, a year")
         } footer: {
