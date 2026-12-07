@@ -632,6 +632,64 @@ struct Equities_V1_FundResponse: Sendable {
   /// Net assets at each report, in date order.
   var netAssetsHistory: [Equities_V1_Point] = []
 
+  /// What its stocks are: money-weighted percentiles among the listings
+  /// (market, the last 30 days), of the stocks matched to one.
+  var tilt: Equities_V1_FundTilt {
+    get {_tilt ?? Equities_V1_FundTilt()}
+    set {_tilt = newValue}
+  }
+  /// Returns true if `tilt` has been explicitly set.
+  var hasTilt: Bool {self._tilt != nil}
+  /// Clears the value of `tilt`. Subsequent reads from it will return its default value.
+  mutating func clearTilt() {self._tilt = nil}
+
+  /// Its total return, volatility and Sharpe ratio (over T-bills, SHV), from
+  /// month-end prices (Stooq), over the last 3 and 10 years it has.
+  var figures: [Equities_V1_FundFigures] = []
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+
+  fileprivate var _tilt: Equities_V1_FundTilt? = nil
+}
+
+struct Equities_V1_FundTilt: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Of its common stock, the share matched to a listing (0-100).
+  var matchedPercent: Double = 0
+
+  /// Percentiles, 0-100: 50 the middle listing.
+  var size: Double = 0
+
+  /// Book to market: high is value, low is growth.
+  var value: Double = 0
+
+  /// Return on equity.
+  var profitability: Double = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_FundFigures: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var years: Int32 = 0
+
+  /// A year, in percent.
+  var returnPercent: Double = 0
+
+  var volatilityPercent: Double = 0
+
+  var sharpe: Double = 0
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
@@ -1603,7 +1661,7 @@ extension Equities_V1_FundRequest: SwiftProtobuf.Message, SwiftProtobuf._Message
 
 extension Equities_V1_FundResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".FundResponse"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}funds\0\u{3}series_id\0\u{3}report_epoch_day\0\u{3}net_assets\0\u{1}holdings\0\u{3}net_assets_history\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}funds\0\u{3}series_id\0\u{3}report_epoch_day\0\u{3}net_assets\0\u{1}holdings\0\u{3}net_assets_history\0\u{1}tilt\0\u{1}figures\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1617,12 +1675,18 @@ extension Equities_V1_FundResponse: SwiftProtobuf.Message, SwiftProtobuf._Messag
       case 4: try { try decoder.decodeSingularDoubleField(value: &self.netAssets) }()
       case 5: try { try decoder.decodeRepeatedMessageField(value: &self.holdings) }()
       case 6: try { try decoder.decodeRepeatedMessageField(value: &self.netAssetsHistory) }()
+      case 7: try { try decoder.decodeSingularMessageField(value: &self._tilt) }()
+      case 8: try { try decoder.decodeRepeatedMessageField(value: &self.figures) }()
       default: break
       }
     }
   }
 
   func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.funds.isEmpty {
       try visitor.visitRepeatedStringField(value: self.funds, fieldNumber: 1)
     }
@@ -1641,6 +1705,12 @@ extension Equities_V1_FundResponse: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if !self.netAssetsHistory.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.netAssetsHistory, fieldNumber: 6)
     }
+    try { if let v = self._tilt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+    } }()
+    if !self.figures.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.figures, fieldNumber: 8)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1651,6 +1721,98 @@ extension Equities_V1_FundResponse: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if lhs.netAssets != rhs.netAssets {return false}
     if lhs.holdings != rhs.holdings {return false}
     if lhs.netAssetsHistory != rhs.netAssetsHistory {return false}
+    if lhs._tilt != rhs._tilt {return false}
+    if lhs.figures != rhs.figures {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_FundTilt: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".FundTilt"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}matched_percent\0\u{1}size\0\u{1}value\0\u{1}profitability\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularDoubleField(value: &self.matchedPercent) }()
+      case 2: try { try decoder.decodeSingularDoubleField(value: &self.size) }()
+      case 3: try { try decoder.decodeSingularDoubleField(value: &self.value) }()
+      case 4: try { try decoder.decodeSingularDoubleField(value: &self.profitability) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.matchedPercent.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.matchedPercent, fieldNumber: 1)
+    }
+    if self.size.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.size, fieldNumber: 2)
+    }
+    if self.value.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.value, fieldNumber: 3)
+    }
+    if self.profitability.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.profitability, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_FundTilt, rhs: Equities_V1_FundTilt) -> Bool {
+    if lhs.matchedPercent != rhs.matchedPercent {return false}
+    if lhs.size != rhs.size {return false}
+    if lhs.value != rhs.value {return false}
+    if lhs.profitability != rhs.profitability {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_FundFigures: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".FundFigures"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}years\0\u{3}return_percent\0\u{3}volatility_percent\0\u{1}sharpe\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt32Field(value: &self.years) }()
+      case 2: try { try decoder.decodeSingularDoubleField(value: &self.returnPercent) }()
+      case 3: try { try decoder.decodeSingularDoubleField(value: &self.volatilityPercent) }()
+      case 4: try { try decoder.decodeSingularDoubleField(value: &self.sharpe) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.years != 0 {
+      try visitor.visitSingularInt32Field(value: self.years, fieldNumber: 1)
+    }
+    if self.returnPercent.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.returnPercent, fieldNumber: 2)
+    }
+    if self.volatilityPercent.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.volatilityPercent, fieldNumber: 3)
+    }
+    if self.sharpe.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.sharpe, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_FundFigures, rhs: Equities_V1_FundFigures) -> Bool {
+    if lhs.years != rhs.years {return false}
+    if lhs.returnPercent != rhs.returnPercent {return false}
+    if lhs.volatilityPercent != rhs.volatilityPercent {return false}
+    if lhs.sharpe != rhs.sharpe {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

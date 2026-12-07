@@ -40,13 +40,15 @@ struct FundsView: View {
                 Picker("Fund", selection: $fund) {
                     ForEach(funds, id: \.self) { Text($0).tag($0) }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
             }
             if let error {
                 Text(error).foregroundStyle(.red).font(.callout)
             }
             if let reply, !reply.holdings.isEmpty {
                 summary(reply)
+                if !reply.figures.isEmpty { figures(reply.figures) }
+                if reply.hasTilt { tilt(reply.tilt) }
                 breakdown("Asset class", reply.holdings, by: { assetCategories[$0.assetCategory] ?? $0.assetCategory })
                 breakdown("Issuer", reply.holdings, by: { issuerTypes[$0.issuerType] ?? $0.issuerType })
                 breakdown("Country", reply.holdings, by: { $0.country.isEmpty ? "unknown" : $0.country }, top: 8)
@@ -93,6 +95,48 @@ struct FundsView: View {
             Text(fund)
         } footer: {
             Text("N-PORT, filed with the SEC each quarter. SPY and QQQ are unit investment trusts and file none: IVV and VOO hold the S&P 500.")
+        }
+    }
+
+    /// What its stocks are, as percentiles among the listings: 50 the
+    /// middle, each with what its ends mean.
+    private func tilt(_ t: Equities_V1_FundTilt) -> some View {
+        Section {
+            TiltRow(name: "Size", low: "small", high: "large", percentile: t.size)
+            TiltRow(name: "Value", low: "growth", high: "value", percentile: t.value)
+            TiltRow(name: "Profitability", low: "less", high: "more", percentile: t.profitability)
+        } header: {
+            Text("What its stocks are")
+        } footer: {
+            Text("Money-weighted percentiles among the listings in this app: size by market value, value by book to market, profitability by return on equity. Of \(t.matchedPercent.formatted(.number.precision(.fractionLength(0))))% of its stocks, those matched to a listing.")
+        }
+    }
+
+    /// Its return and risk over 3 and 10 years, and the Sharpe ratio.
+    private func figures(_ figures: [Equities_V1_FundFigures]) -> some View {
+        Section {
+            Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 6) {
+                GridRow {
+                    Text("").gridColumnAlignment(.leading)
+                    Text("Return")
+                    Text("Volatility")
+                    Text("Sharpe")
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                ForEach(figures, id: \.years) { f in
+                    GridRow {
+                        Text("\(f.years) years")
+                        Text("\(f.returnPercent.formatted(.number.precision(.fractionLength(1))))%")
+                        Text("\(f.volatilityPercent.formatted(.number.precision(.fractionLength(1))))%")
+                        Text(f.sharpe.formatted(.number.precision(.fractionLength(2)))).bold()
+                    }
+                    .monospacedDigit()
+                }
+            }
+        } header: {
+            Text("Return and risk, a year")
+        } footer: {
+            Text("From month-end prices with dividends reinvested (Stooq). Sharpe: return over T-bills' (SHV), per unit of volatility.")
         }
     }
 
@@ -209,4 +253,38 @@ private func epochDay(_ day: Int32) -> String {
     var style = Date.FormatStyle(date: .abbreviated, time: .omitted)
     style.timeZone = TimeZone(identifier: "UTC")!
     return Date(timeIntervalSince1970: TimeInterval(day) * 86_400).formatted(style)
+}
+
+/// One percentile on a bar from 0 to 100, its ends named.
+private struct TiltRow: View {
+    let name: String
+    let low: String
+    let high: String
+    let percentile: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(name)
+                Spacer()
+                Text(percentile.formatted(.number.precision(.fractionLength(0)))).monospacedDigit().bold()
+            }
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.quaternary)
+                    Rectangle().fill(.secondary).frame(width: 1).offset(x: g.size.width / 2)
+                    Circle().fill(.tint).frame(width: 10, height: 10)
+                        .offset(x: max(0, min(g.size.width - 10, g.size.width * percentile / 100 - 5)))
+                }
+            }
+            .frame(height: 10)
+            HStack {
+                Text(low)
+                Spacer()
+                Text(high)
+            }
+            .font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
+    }
 }

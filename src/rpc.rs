@@ -6,6 +6,7 @@
 //! Only unary calls, which is all the service has: no streaming, so no
 //! tonic, and nothing Cloudflare's tunnel and Access don't already pass.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::body::Bytes;
@@ -293,7 +294,69 @@ async fn fund(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> R
         maturity_epoch_day: r.get::<_, Option<NaiveDate>>(10).map(day), coupon_type: r.get(11), coupon: r.get(12),
         listing: r.get(13),
     }).collect();
+    response.tilt = fund_tilt(&client, &accession).await?;
+    response.figures = fund_figures(&client, &ticker).await?;
     Ok(codec.encode(&response))
+}
+
+/// What a report's stocks are (lookthrough.sql's for one fund): the
+/// money-weighted percentiles of size, book to market and return on equity
+/// among the listings priced in the last 30 days.
+async fn fund_tilt(client: &tokio_postgres::Client, accession: &str) -> Result<Option<pb::FundTilt>, ConnectError> {
+    let r = client.query_one(
+        "WITH mk AS (SELECT DISTINCT ON (ticker) ticker, market_cap, book, return_on_equity FROM market
+                     WHERE date >= current_date - 30 AND market_cap > 0 ORDER BY ticker, date DESC),
+         pct AS (SELECT ticker, percent_rank() OVER (ORDER BY market_cap) size_p,
+                        percent_rank() OVER (ORDER BY book / market_cap) bm_p,
+                        percent_rank() OVER (ORDER BY return_on_equity) prof_p
+                 FROM mk WHERE book > 0 AND return_on_equity IS NOT NULL),
+         h AS (SELECT h.asset_category, h.value_usd, p.size_p, p.bm_p, p.prof_p FROM fund_holding h
+               LEFT JOIN security_isin si ON si.isin = h.isin
+               LEFT JOIN pct p ON p.ticker = translate(upper(coalesce(h.ticker, si.ticker)), '/.', '--')
+               WHERE h.accession = $1)
+         SELECT 100 * sum(value_usd) FILTER (WHERE size_p IS NOT NULL) / nullif(sum(value_usd) FILTER (WHERE asset_category = 'EC'), 0),
+                100 * sum(value_usd * size_p) / nullif(sum(value_usd) FILTER (WHERE size_p IS NOT NULL), 0),
+                100 * sum(value_usd * bm_p) / nullif(sum(value_usd) FILTER (WHERE size_p IS NOT NULL), 0),
+                100 * sum(value_usd * prof_p) / nullif(sum(value_usd) FILTER (WHERE size_p IS NOT NULL), 0)
+         FROM h", &[&accession]).await?;
+    let get = |i: usize| r.get::<_, Option<f64>>(i);
+    Ok(match (get(0), get(1), get(2), get(3)) {
+        (Some(matched_percent), Some(size), Some(value), Some(profitability)) =>
+            Some(pb::FundTilt { matched_percent, size, value, profitability }),
+        _ => None,
+    })
+}
+
+/// A fund's return, volatility and Sharpe ratio over its last 3 and 10
+/// years of month-end prices (stooq_month), T-bills (SHV) over the same
+/// months the risk-free rate.
+async fn fund_figures(client: &tokio_postgres::Client, ticker: &str) -> Result<Vec<pb::FundFigures>, ConnectError> {
+    use backtest::portfolio::{annualized, figures, sharpe, Returns};
+    let mut closes: BTreeMap<String, Vec<(NaiveDate, f64)>> = BTreeMap::new();
+    for r in client.query(
+        "SELECT upper(symbol), date, close FROM stooq_month WHERE upper(symbol) IN ($1, 'SHV') AND close > 0 ORDER BY date",
+        &[&ticker]).await? {
+        closes.entry(r.get(0)).or_default().push((r.get(1), r.get(2)));
+    }
+    let (Some(fund), Some(bills)) = (closes.get(ticker), closes.get("SHV")) else { return Ok(vec![]) };
+    let bills: BTreeMap<NaiveDate, f64> = bills.iter().copied().collect();
+    let mut out = Vec::new();
+    for years in [3, 10] {
+        let months = years as usize * 12;
+        if fund.len() < months + 1 { continue }
+        let window = &fund[fund.len() - months - 1..];
+        if !window.iter().all(|(d, _)| bills.contains_key(d)) { continue }
+        let r: Vec<f64> = window.windows(2).map(|w| w[1].1 / w[0].1 - 1.0).collect();
+        let rf: Vec<f64> = window.windows(2).map(|w| bills[&w[1].0] / bills[&w[0].0] - 1.0).collect();
+        let rows = vec![r];
+        let ret = Returns(&rows);
+        let f = annualized(&figures(&[1.0], &ret.means(), &ret.covariance()));
+        let risk_free = rf.iter().sum::<f64>() / rf.len() as f64 * 12.0;
+        out.push(pb::FundFigures {
+            years, return_percent: f.mean * 100.0, volatility_percent: f.volatility * 100.0, sharpe: sharpe(&f, risk_free),
+        });
+    }
+    Ok(out)
 }
 
 /// Predicted against actual price-to-book across the listings: the latest
