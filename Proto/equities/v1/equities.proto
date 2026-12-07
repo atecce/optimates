@@ -283,6 +283,31 @@ message FundResponse {
   repeated FundHolding holdings = 5;
   // Net assets at each report, in date order.
   repeated Point net_assets_history = 6;
+  // What its stocks are: money-weighted percentiles among the listings
+  // (market, the last 30 days), of the stocks matched to one.
+  FundTilt tilt = 7;
+  // Its total return, volatility and Sharpe ratio (over T-bills, SHV), from
+  // month-end prices (Stooq), over the last 3 and 10 years it has.
+  repeated FundFigures figures = 8;
+}
+
+message FundTilt {
+  // Of its common stock, the share matched to a listing (0-100).
+  double matched_percent = 1;
+  // Percentiles, 0-100: 50 the middle listing.
+  double size = 2;
+  // Book to market: high is value, low is growth.
+  double value = 3;
+  // Return on equity.
+  double profitability = 4;
+}
+
+message FundFigures {
+  int32 years = 1;
+  // A year, in percent.
+  double return_percent = 2;
+  double volatility_percent = 3;
+  double sharpe = 4;
 }
 
 message FundHolding {
