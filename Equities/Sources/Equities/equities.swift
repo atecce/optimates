@@ -2825,6 +2825,11 @@ public struct Report: Equatable, Hashable {
      * As written ("2026-12-06").
      */
     public var date: String
+    /**
+     * The companies it's about, beyond its own ticker (a pair's, a
+     * thesis's): a "Companies: ANT, INTU" line under the date.
+     */
+    public var companies: [String]
     public var blocks: [Block]
 
     // Default memberwise initializers are never public by default, so we
@@ -2832,10 +2837,15 @@ public struct Report: Equatable, Hashable {
     public init(ticker: String, title: String, 
         /**
          * As written ("2026-12-06").
-         */date: String, blocks: [Block]) {
+         */date: String, 
+        /**
+         * The companies it's about, beyond its own ticker (a pair's, a
+         * thesis's): a "Companies: ANT, INTU" line under the date.
+         */companies: [String], blocks: [Block]) {
         self.ticker = ticker
         self.title = title
         self.date = date
+        self.companies = companies
         self.blocks = blocks
     }
 
@@ -2858,6 +2868,7 @@ public struct FfiConverterTypeReport: FfiConverterRustBuffer {
                 ticker: FfiConverterString.read(from: &buf), 
                 title: FfiConverterString.read(from: &buf), 
                 date: FfiConverterString.read(from: &buf), 
+                companies: FfiConverterSequenceString.read(from: &buf), 
                 blocks: FfiConverterSequenceTypeBlock.read(from: &buf)
         )
     }
@@ -2866,6 +2877,7 @@ public struct FfiConverterTypeReport: FfiConverterRustBuffer {
         FfiConverterString.write(value.ticker, into: &buf)
         FfiConverterString.write(value.title, into: &buf)
         FfiConverterString.write(value.date, into: &buf)
+        FfiConverterSequenceString.write(value.companies, into: &buf)
         FfiConverterSequenceTypeBlock.write(value.blocks, into: &buf)
     }
 }

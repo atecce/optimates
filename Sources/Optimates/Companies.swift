@@ -33,9 +33,14 @@ extension CompanyPage {
     var tagline: String? { nil }
     var panels: [CompanyPanel] { [] }
 
-    /// By default: its report, if one's been written (lib's reports).
+    /// By default: its report, if one's been written (lib's reports), then
+    /// every report that names it (a pair, a thesis).
     var branches: [CompanyBranch] {
-        report(ticker: ticker).map { [.report($0)] } ?? []
+        let t = ticker.uppercased()
+        return CompanyPages.reports
+            .filter { $0.ticker == t || $0.companies.contains(t) }
+            .sorted { ($0.ticker != t ? 1 : 0, $0.ticker) < ($1.ticker != t ? 1 : 0, $1.ticker) }
+            .map { .report($0) }
     }
 }
 
@@ -115,6 +120,15 @@ enum CompanyPages {
     private static let special: [String: CompanyPage] = [
         "INTU": IntuitPage(),
     ]
+
+    /// Every report there is (lib's, compiled in).
+    static let reports: [Report] = reportTickers().compactMap { report(ticker: $0) }
+
+    /// The tickers the view model knows that the data model may not: a
+    /// report's own (when it's a ticker) and every company a report names.
+    static let reportedTickers: [String] = Array(Set(reports.flatMap { r in
+        r.companies + (r.ticker.contains("-") ? [] : [r.ticker])
+    })).sorted()
 
     static func page(for ticker: String) -> CompanyPage {
         special[ticker.uppercased()] ?? DefaultPage(ticker: ticker.uppercased())
