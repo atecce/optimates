@@ -1024,14 +1024,19 @@ async fn leases(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) ->
     let day = |d: NaiveDate| (d - epoch).num_days() as i32;
     let db = app.client().await?;
     let mut listings: Vec<pb::LeaseListing> = db.query(
+        // Each unit once (furnished or not): at the longest term up to
+        // `max_months`, moving in soonest.
         "WITH latest AS (SELECT url, max(snapshot) AS snapshot FROM lease_quote GROUP BY url)
-         SELECT q.source, p.name, p.address, p.city, p.latitude, p.longitude, q.url, q.unit, q.bedrooms, q.sqft, q.available,
-                q.months, q.price, coalesce(y.price, 0), q.furnished, q.snapshot
-         FROM lease_quote q JOIN latest USING (url, snapshot) JOIN lease_property p USING (source, url)
-         LEFT JOIN lease_quote y ON y.source = q.source AND y.url = q.url AND y.snapshot = q.snapshot AND y.unit = q.unit
-              AND y.available = q.available AND y.furnished = q.furnished AND y.months = 12
-         WHERE p.state = $1 AND q.months <= $2
-         ORDER BY q.price", &[&state, &max]).await?
+         SELECT * FROM (
+           SELECT DISTINCT ON (q.url, q.unit, q.furnished)
+                  q.source, p.name, p.address, p.city, p.latitude, p.longitude, q.url, q.unit, q.bedrooms, q.sqft, q.available,
+                  q.months, q.price, coalesce(y.price, 0) AS year_price, q.furnished, q.snapshot
+           FROM lease_quote q JOIN latest USING (url, snapshot) JOIN lease_property p USING (source, url)
+           LEFT JOIN lease_quote y ON y.source = q.source AND y.url = q.url AND y.snapshot = q.snapshot AND y.unit = q.unit
+                AND y.available = q.available AND y.furnished = q.furnished AND y.months = 12
+           WHERE p.state = $1 AND q.months <= $2
+           ORDER BY q.url, q.unit, q.furnished, q.months DESC, q.available) one
+         ORDER BY price", &[&state, &max]).await?
         .iter().map(|r| {
             let (source, url, unit): (String, String, String) = (r.get(0), r.get(6), r.get(7));
             // AvalonBay's quotes are each a unit's own page.
