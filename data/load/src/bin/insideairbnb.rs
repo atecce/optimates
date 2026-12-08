@@ -1,7 +1,7 @@
 //! Inside Airbnb's listings into Postgres (airbnb_listing): every snapshot
 //! data/insideairbnb/fetch.sh has cached (cache/<state>/<city>/<date>/
-//! listings.csv.gz), one row per listing, as scraped. A snapshot already
-//! loaded is skipped.
+//! listings.csv.gz), one row per listing, as scraped, and where each is
+//! (airbnb_location), for the map. A snapshot already loaded is skipped.
 //!
 //!     load-insideairbnb [CACHE]      # default: data/insideairbnb/cache
 
@@ -40,7 +40,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     drop(store);
     let mut db = Client::connect(&load::default_url(), NoTls)?;
     for (state, city, snapshot, file) in snapshots(&dir) {
-        if db.query_opt("SELECT 1 FROM airbnb_listing WHERE snapshot = $1 AND state = $2 AND city = $3 LIMIT 1", &[&snapshot, &state, &city])?.is_some() {
+        let mut loaded = |table: &str| -> Result<bool, postgres::Error> {
+            Ok(db.query_opt(&format!("SELECT 1 FROM {} WHERE snapshot = $1 AND state = $2 AND city = $3 LIMIT 1", table), &[&snapshot, &state, &city])?.is_some())
+        };
+        let (listings, locations) = (!loaded("airbnb_listing")?, !loaded("airbnb_location")?);
+        if !listings && !locations {
             continue;
         }
         let mut text = String::new();
@@ -50,6 +54,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let col = |n: &str| header.iter().position(|h| h == n);
         let (id, room, price, min, max, avail, reviews, occ, license) = (col("id"), col("room_type"), col("price"), col("minimum_nights"),
             col("maximum_nights"), col("availability_365"), col("number_of_reviews_ltm"), col("estimated_occupancy_l365d"), col("license"));
+        let (name, lat, lon) = (col("name"), col("latitude"), col("longitude"));
         let Some(id) = id else { eprintln!("{}: no id column", file.display()); continue };
         let mut tx = db.transaction()?;
         let mut n = 0;
@@ -59,9 +64,15 @@ fn main() -> Result<(), Box<dyn Error>> {
             let Ok(listing) = get(Some(id)).parse::<i64>() else { continue };
             let price = get(price).replace(['$', ','], "").parse::<f64>().ok();
             let licensed = !get(license).is_empty();
-            tx.execute("INSERT INTO airbnb_listing (snapshot, state, city, id, room_type, price, minimum_nights, maximum_nights, availability_365, reviews_ltm, occupancy_l365d, licensed)
-                        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT DO NOTHING",
-                &[&snapshot, &state, &city, &listing, &get(room), &price, &int(min), &int(max), &int(avail), &int(reviews), &int(occ), &licensed])?;
+            if listings {
+                tx.execute("INSERT INTO airbnb_listing (snapshot, state, city, id, room_type, price, minimum_nights, maximum_nights, availability_365, reviews_ltm, occupancy_l365d, licensed)
+                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT DO NOTHING",
+                    &[&snapshot, &state, &city, &listing, &get(room), &price, &int(min), &int(max), &int(avail), &int(reviews), &int(occ), &licensed])?;
+            }
+            if let (true, Ok(la), Ok(lo)) = (locations, get(lat).parse::<f64>(), get(lon).parse::<f64>()) {
+                tx.execute("INSERT INTO airbnb_location (snapshot, state, city, id, name, latitude, longitude) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING",
+                    &[&snapshot, &state, &city, &listing, &get(name), &la, &lo])?;
+            }
             n += 1;
         }
         tx.commit()?;
