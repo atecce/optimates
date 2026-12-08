@@ -748,14 +748,11 @@ async fn wash_watch(db: &tokio_postgres::Client) -> Result<Vec<pb::WashWatch>, C
          WHERE t.security_id IS NOT NULL", &[]).await?
         .iter().map(|r| lots::Row { account: r.get(0), security: r.get(1), kind: r.get(2), date: r.get(3), ty: r.get(4),
                                     quantity: r.get(5), amount: r.get(6), ira: r.get(7) }).collect();
-    let (taxable, everywhere) = lots::trades(&rows);
-    let book = lots::book(&taxable);
-    let washes = lots::wash_sales(&book.realized, &everywhere);
-    let deferred = lots::follow(&washes, &book.realized, &everywhere, |a| a.contains("IRA"));
     let today = chrono::Local::now().date_naive();
     let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
     let day = |d: Option<NaiveDate>| d.map(|d| (d - epoch).num_days() as i32).unwrap_or(0);
-    Ok(lots::watch(today, &book.realized, &everywhere, &washes, &deferred).into_iter().map(|w| pb::WashWatch {
+    // The phone runs the same, from the rows mirrored in iCloud (Washes.swift).
+    Ok(lots::wash_watch(today, rows).into_iter().map(|w| pb::WashWatch {
         security: w.security, no_buy_until_epoch_day: day(w.no_buy_until), recent_loss: w.recent_loss,
         no_loss_sale_until_epoch_day: day(w.no_loss_sale_until), bought_in: w.bought_in,
         deferred: w.deferred, washed_this_year: w.washed_this_year,
