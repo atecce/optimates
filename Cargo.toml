@@ -52,6 +52,9 @@ members = [
     "data/bea",
     # Daily prices for every US stock and fund, adjusted (Stooq's bulk file).
     "data/stooq",
+    # Public data as files in iCloud: CloudKit's public database (Web
+    # Services, a server-to-server key).
+    "data/cloudkit",
     # ISINs to US tickers (OpenFIGI): funds' holdings to listings.
     "data/figi",
     # The portfolio, read-only, through Plaid.
