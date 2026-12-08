@@ -1032,11 +1032,16 @@ async fn leases(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) ->
               AND y.available = q.available AND y.furnished = q.furnished AND y.months = 12
          WHERE p.state = $1 AND q.months <= $2
          ORDER BY q.price", &[&state, &max]).await?
-        .iter().map(|r| pb::LeaseListing {
-            source: r.get(0), name: r.get(1), address: r.get(2), city: r.get(3), latitude: r.get(4), longitude: r.get(5),
-            url: r.get(6), unit: r.get(7), bedrooms: r.get(8), sqft: r.get(9), available_epoch_day: day(r.get(10)),
-            months: r.get(11), price: r.get(12), year_price: r.get(13), furnished: r.get(14), snapshot_epoch_day: day(r.get(15)),
-            ..Default::default()
+        .iter().map(|r| {
+            let (source, url, unit): (String, String, String) = (r.get(0), r.get(6), r.get(7));
+            // AvalonBay's quotes are each a unit's own page.
+            let url = if source == "avb" { format!("{}apartment/{}/", url, unit) } else { url };
+            pb::LeaseListing {
+                source, name: r.get(1), address: r.get(2), city: r.get(3), latitude: r.get(4), longitude: r.get(5),
+                url, unit, bedrooms: r.get(8), sqft: r.get(9), available_epoch_day: day(r.get(10)),
+                months: r.get(11), price: r.get(12), year_price: r.get(13), furnished: r.get(14), snapshot_epoch_day: day(r.get(15)),
+                ..Default::default()
+            }
         }).collect();
     let nights = max * 31;
     listings.extend(db.query(

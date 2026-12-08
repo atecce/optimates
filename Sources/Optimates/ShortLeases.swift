@@ -3,7 +3,7 @@ import SwiftUI
 
 // Places to live on a short lease, on a map (the API's Leases): landlords'
 // units quoted at three months or less, each beside the same unit's
-// 12-month rent (Equity Residential's pages, read weekly), and Airbnb's
+// 12-month rent (Equity Residential's and AvalonBay's pages), and Airbnb's
 // listings taking stays of a month to three (Inside Airbnb's snapshots).
 // The cheapest in the area shown, and a list of them below, each linking
 // to its page to apply.
@@ -56,7 +56,7 @@ struct ShortLeasesView: View {
             List {
                 if let error { Text(error).foregroundStyle(.red).font(.callout) }
                 Section {
-                    Toggle("Landlords' units, 3 months or less", isOn: $landlords)
+                    Toggle("Landlords' units (Equity Residential, AvalonBay), 3 months or less", isOn: $landlords)
                     Toggle("Airbnb, monthly stays", isOn: $airbnb)
                     if airbnb { Toggle("Airbnb: entire homes only", isOn: $entireHomes) }
                     VStack(alignment: .leading) {
@@ -103,6 +103,7 @@ struct ShortLeasesView: View {
 }
 
 private struct LeaseRow: View {
+    static let site = ["airbnb": "Airbnb", "eqr": "Equity Residential's site", "avb": "AvalonBay's site"]
     let listing: Equities_V1_LeaseListing
     let isSelected: Bool
 
@@ -121,7 +122,7 @@ private struct LeaseRow: View {
                     .font(.caption).foregroundStyle(premium > 0.005 ? .orange : .green)
             }
             if let url = URL(string: l.url) {
-                Link(l.source == "airbnb" ? "On Airbnb" : "On Equity Residential's site", destination: url).font(.caption)
+                Link(Self.site[l.source].map { "On " + $0 } ?? "Its page", destination: url).font(.caption)
             }
         }
         .padding(.vertical, 2)

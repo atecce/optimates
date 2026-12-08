@@ -1,6 +1,7 @@
 //! Landlords' asking rents by lease term into Postgres (lease_property,
 //! lease_quote): every property page data/leases/fetch.sh has cached
-//! (cache/eqr/<date>/<market>/<neighborhood>/<property>.html), read by
+//! (cache/eqr/<date>/<market>/<neighborhood>/<property>.html) and
+//! fetch-avb.sh (cache/avb/<date>/<state>/<city>/<community>/<unit>.html), read by
 //! lib's equities::leases. Insert-only: a snapshot's quotes, once loaded,
 //! stay as they were read.
 //!
@@ -30,30 +31,44 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     drop(store);
     let mut db = Client::connect(&load::default_url(), NoTls)?;
-    let eqr = dir.join("eqr");
-    for day in std::fs::read_dir(&eqr)?.flatten() {
-        let Ok(snapshot) = NaiveDate::parse_from_str(&day.file_name().to_string_lossy(), "%Y-%m-%d") else { continue };
-        let mut files = Vec::new();
-        pages(&day.path(), &mut files);
-        files.sort();
-        let (mut properties, mut quotes) = (0, 0);
-        let mut tx = db.transaction()?;
-        for file in files {
-            let rel = file.strip_prefix(day.path())?.with_extension("");
-            let url = format!("https://www.equityapartments.com/{}", rel.to_string_lossy());
-            let html = std::fs::read_to_string(&file).unwrap_or_default();
-            let Some(p) = leases::eqr_property(&html) else { continue };
-            properties += tx.execute("INSERT INTO lease_property (source, url, name, address, city, state, zip, latitude, longitude)
-                                      VALUES ('eqr', $1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING",
-                &[&url, &p.name, &p.address, &p.city, &p.state, &p.zip, &p.latitude, &p.longitude])?;
-            for q in leases::eqr_page(&html) {
-                quotes += tx.execute("INSERT INTO lease_quote (source, url, snapshot, unit, bedrooms, sqft, available, months, price, furnished)
-                                      VALUES ('eqr', $1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING",
-                    &[&url, &snapshot, &q.unit, &(q.bedrooms as i32), &q.sqft, &q.available, &(q.months as i32), &q.price, &q.furnished])?;
+    for source in ["eqr", "avb"] {
+        for day in std::fs::read_dir(dir.join(source)).into_iter().flatten().flatten() {
+            let Ok(snapshot) = NaiveDate::parse_from_str(&day.file_name().to_string_lossy(), "%Y-%m-%d") else { continue };
+            let mut files = Vec::new();
+            pages(&day.path(), &mut files);
+            files.sort();
+            let (mut properties, mut quotes) = (0, 0);
+            let mut tx = db.transaction()?;
+            for file in files {
+                let rel = file.strip_prefix(day.path())?.with_extension("");
+                let html = std::fs::read_to_string(&file).unwrap_or_default();
+                // The property's page, and its quotes, each named by unit.
+                let (url, property, page_quotes) = match source {
+                    // <market>/<neighborhood>/<property>.html: a property page.
+                    "eqr" => (format!("https://www.equityapartments.com/{}", rel.to_string_lossy()),
+                              leases::eqr_property(&html), leases::eqr_page(&html)),
+                    // <state>/<city>/<community>/<unit>.html: a unit's page,
+                    // the unit named as its page is (…/apartment/<unit>/).
+                    _ => {
+                        let unit = rel.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                        let community = rel.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+                        let quotes = leases::avb_unit(&html).into_iter().map(|q| leases::Quote { unit: unit.clone(), ..q }).collect();
+                        (format!("https://www.avaloncommunities.com/{}/", community), leases::avb_property(&html), quotes)
+                    }
+                };
+                let Some(p) = property else { continue };
+                properties += tx.execute("INSERT INTO lease_property (source, url, name, address, city, state, zip, latitude, longitude)
+                                          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING",
+                    &[&source, &url, &p.name, &p.address, &p.city, &p.state, &p.zip, &p.latitude, &p.longitude])?;
+                for q in page_quotes {
+                    quotes += tx.execute("INSERT INTO lease_quote (source, url, snapshot, unit, bedrooms, sqft, available, months, price, furnished)
+                                          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT DO NOTHING",
+                        &[&source, &url, &snapshot, &q.unit, &(q.bedrooms as i32), &q.sqft, &q.available, &(q.months as i32), &q.price, &q.furnished])?;
+                }
             }
+            tx.commit()?;
+            eprintln!("{} {}: {} new properties, {} quotes", source, snapshot, properties, quotes);
         }
-        tx.commit()?;
-        eprintln!("eqr {}: {} new properties, {} quotes", snapshot, properties, quotes);
     }
     Ok(())
 }
