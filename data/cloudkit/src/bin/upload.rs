@@ -37,7 +37,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         let sha = Sha256::digest(&bytes).iter().map(|b| format!("{:02x}", b)).collect::<String>();
         let key = format!("{}/{}", source, name);
         if manifest.get(&key) == Some(&sha) { kept += 1; continue }
-        match client.put_file(&source, &name, &period, &bytes) {
+        // Once more after a pause: the network after wake, a refused burst.
+        let put = client.put_file(&source, &name, &period, &bytes)
+            .or_else(|_| { std::thread::sleep(std::time::Duration::from_secs(30)); client.put_file(&source, &name, &period, &bytes) });
+        match put {
             Ok(()) => {
                 manifest.insert(key, sha);
                 sent += 1;
