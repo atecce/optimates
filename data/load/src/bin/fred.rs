@@ -4,7 +4,7 @@
 //!     load-fred                  # every series in the cache
 //!     load-fred GS10 DGS3MO      # just these
 //!
-//! Titles come from the comments in `fred/rates.txt`, `macro.txt`, `realestate.txt` and `wages.txt`. Applies the
+//! Titles come from the comments in `fred/rates.txt`, `macro.txt`, `realestate.txt`, `wages.txt`, `commodities.txt` and `labor.txt`. Applies the
 //! migrations first, as `lib --postgres` does. Run after `fred-fetch`; only
 //! new and revised observations are written.
 
