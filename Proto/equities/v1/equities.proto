@@ -41,6 +41,10 @@ service Equities {
   // Daily closes (Stooq's, adjusted: stooq_day) for the symbols asked, as
   // records: commodities, shipping, funds the store has days for.
   rpc Prices(PricesRequest) returns (PricesResponse);
+  // Only for the owner, like Holdings: the brokerage transactions and the
+  // latest holdings as the store keeps them, as records, for the devices to
+  // mirror into the owner's private iCloud database and compute from.
+  rpc Transactions(TransactionsRequest) returns (TransactionsResponse);
   // How well valuation predicts market value, across every listing: the
   // latest day's price-to-book beside what the valuation model (Ohlson,
   // VALUATION.md) and naive baselines predict, and the typical error at
@@ -332,6 +336,44 @@ message MacroSeries {
   string title = 2;
   // In date order, in the series' own units (percent, index, $m, ...).
   repeated Point points = 3;
+}
+
+message TransactionsRequest {
+  // From this day (days since 1970); 0: all.
+  int32 since_epoch_day = 1;
+}
+
+message TransactionsResponse {
+  repeated PortfolioTransaction transactions = 1;
+  // The latest day's.
+  repeated PortfolioHolding holdings = 2;
+}
+
+// A brokerage transaction as the store keeps it (portfolio_transaction).
+message PortfolioTransaction {
+  // The store's id: the record's name wherever it's mirrored.
+  string id = 1;
+  string account = 2;
+  // The ticker, else the security's name.
+  string security = 3;
+  // "equity", "etf", "derivative", "cash", ...
+  string kind = 4;
+  int32 epoch_day = 5;
+  string type = 6;
+  string subtype = 7;
+  double quantity = 8;
+  double price = 9;
+  double amount = 10;
+  bool ira = 11;
+}
+
+message PortfolioHolding {
+  string account = 1;
+  string security = 2;
+  string kind = 3;
+  int32 as_of_epoch_day = 4;
+  double quantity = 5;
+  double price = 6;
 }
 
 message PricesRequest {

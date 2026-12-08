@@ -50,6 +50,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/equities.v1.Equities/Fund", post(fund))
         .route("/equities.v1.Equities/Rents", post(rents))
         .route("/equities.v1.Equities/Prices", post(prices))
+        .route("/equities.v1.Equities/Transactions", post(transactions))
         .route("/equities.v1.Equities/Valuation", post(valuation))
 }
 
@@ -980,4 +981,34 @@ async fn prices(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) ->
         }
     }
     Ok(codec.encode(&pb::PricesResponse { series }))
+}
+
+/// The owner's transactions and latest holdings, as the store keeps them.
+async fn transactions(State(app): State<Arc<App>>, who: Option<Extension<crate::access::Identity>>, headers: HeaderMap, body: Bytes)
+    -> Result<Response, ConnectError>
+{
+    let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
+    let req: pb::TransactionsRequest = codec.decode(&body)?;
+    owner_only(&app, who.as_deref(), "the portfolio")?;
+    let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+    let since = epoch + chrono::Days::new(req.since_epoch_day.max(0) as u64);
+    let day = |d: NaiveDate| (d - epoch).num_days() as i32;
+    let db = app.client().await?;
+    let transactions = db.query(
+        "SELECT t.transaction_id, a.name, coalesce(s.ticker, s.name, t.security_id, ''), coalesce(s.type, ''), t.date, coalesce(t.type, ''),
+                coalesce(t.subtype, ''), coalesce(t.quantity, 0), coalesce(t.price, 0), coalesce(t.amount, 0), coalesce(a.subtype = 'ira', false)
+         FROM portfolio_transaction t JOIN portfolio_account a USING (account_id) LEFT JOIN portfolio_security s USING (security_id)
+         WHERE t.date >= $1 ORDER BY t.date, t.transaction_id", &[&since]).await?
+        .iter().map(|r| pb::PortfolioTransaction {
+            id: r.get(0), account: r.get(1), security: r.get(2), kind: r.get(3), epoch_day: day(r.get(4)), r#type: r.get(5),
+            subtype: r.get(6), quantity: r.get(7), price: r.get(8), amount: r.get(9), ira: r.get(10),
+        }).collect();
+    let holdings = db.query(
+        "SELECT a.name, coalesce(s.ticker, s.name, h.security_id, ''), coalesce(s.type, ''), h.as_of, coalesce(h.quantity, 0), coalesce(h.price, 0)
+         FROM portfolio_holding h JOIN portfolio_account a USING (account_id) LEFT JOIN portfolio_security s USING (security_id)
+         WHERE h.as_of = (SELECT max(as_of) FROM portfolio_holding)", &[]).await?
+        .iter().map(|r| pb::PortfolioHolding {
+            account: r.get(0), security: r.get(1), kind: r.get(2), as_of_epoch_day: day(r.get(3)), quantity: r.get(4), price: r.get(5),
+        }).collect();
+    Ok(codec.encode(&pb::TransactionsResponse { transactions, holdings }))
 }
