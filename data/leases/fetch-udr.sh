@@ -9,7 +9,8 @@
 cd ${0:A:h} || exit 1
 day=${1:-$(date +%F)}
 shift 2>/dev/null
-markets=(${@:-san-francisco-bay-area-apartments orange-county-apartments los-angeles-apartments salinas-apartments})
+markets=($@)
+(( $#markets )) || markets=(san-francisco-bay-area-apartments orange-county-apartments los-angeles-apartments salinas-apartments)
 UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 14_4) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15"
 base=https://www.udr.com
 sitemap=$(curl -sf -A "$UA" $base/sitemap.xml) || { echo "sitemap: failed" >&2; exit 1 }
