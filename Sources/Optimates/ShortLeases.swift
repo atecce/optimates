@@ -1,3 +1,4 @@
+import Equities
 import MapKit
 import SwiftUI
 
@@ -65,6 +66,13 @@ struct ShortLeasesView: View {
                     }
                 } footer: {
                     Text("The \(shown.count) cheapest in the area shown\(listings.isEmpty ? "" : ", of \(listings.count) in California"). Move the map to look elsewhere.")
+                }
+                if let explainer = report(ticker: "LEASES") {
+                    NavigationLink {
+                        ReportView(report: explainer)
+                    } label: {
+                        Label(explainer.title, systemImage: "doc.text")
+                    }
                 }
                 LeaseTermsSections(state: "CA")
                 Section {
