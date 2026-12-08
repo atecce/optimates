@@ -50,6 +50,11 @@ service Equities {
   // each Airbnb listing taking stays of a month or more, with where it is,
   // for the map.
   rpc Leases(LeasesRequest) returns (LeasesResponse);
+  // The term structure of rents in a state, each weekly reading: the
+  // premium of short leases over a year's by term, split into the term's
+  // and the season's (the month the lease ends), the forward rent, and
+  // the cheapest 3-month leases.
+  rpc LeaseTerms(LeaseTermsRequest) returns (LeaseTermsResponse);
   // How well valuation predicts market value, across every listing: the
   // latest day's price-to-book beside what the valuation model (Ohlson,
   // VALUATION.md) and naive baselines predict, and the typical error at
@@ -341,6 +346,43 @@ message MacroSeries {
   string title = 2;
   // In date order, in the series' own units (percent, index, $m, ...).
   repeated Point points = 3;
+}
+
+message LeaseTermsRequest {
+  // "CA"
+  string state = 1;
+}
+
+message LeaseTermsResponse {
+  // Oldest first.
+  repeated LeaseSnapshot snapshots = 1;
+}
+
+// One reading of the landlords' pages.
+message LeaseSnapshot {
+  int32 snapshot_epoch_day = 1;
+  // The median premium over the same unit's 12-month rent, by term (months).
+  repeated TermPoint curve = 2;
+  // Fitted: each term's premium in a month of average season.
+  repeated TermPoint terms = 3;
+  // Fitted: ending in each month (1–12), over the average month.
+  repeated TermPoint months = 4;
+  int32 quotes = 5;
+  // How many months the quotes move in: the season and the term separate
+  // only as this grows.
+  int32 move_in_months = 6;
+  // Months 4–12 as a 3-month and a 12-month lease price them, over the
+  // 12-month rent: the median.
+  double forward_discount = 7;
+  // The ten cheapest 3-month leases (unfurnished), and the median.
+  repeated LeaseListing cheapest = 8;
+  double median_three_month = 9;
+}
+
+message TermPoint {
+  int32 months = 1;
+  double value = 2;
+  int32 count = 3;
 }
 
 message LeasesRequest {

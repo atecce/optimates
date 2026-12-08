@@ -66,6 +66,7 @@ struct ShortLeasesView: View {
                 } footer: {
                     Text("The \(shown.count) cheapest in the area shown\(listings.isEmpty ? "" : ", of \(listings.count) in California"). Move the map to look elsewhere.")
                 }
+                LeaseTermsSections(state: "CA")
                 Section {
                     ForEach(selectedFirst(shown), id: \.key) { l in
                         LeaseRow(listing: l, isSelected: l.key == selected)

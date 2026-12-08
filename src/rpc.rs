@@ -52,6 +52,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/equities.v1.Equities/Prices", post(prices))
         .route("/equities.v1.Equities/Transactions", post(transactions))
         .route("/equities.v1.Equities/Leases", post(leases))
+        .route("/equities.v1.Equities/LeaseTerms", post(lease_terms))
         .route("/equities.v1.Equities/Valuation", post(valuation))
 }
 
@@ -1064,4 +1065,77 @@ async fn leases(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) ->
             }
         }));
     Ok(codec.encode(&pb::LeasesResponse { listings }))
+}
+
+/// The term structure of rents in a state, each reading (lib's leases:
+/// premiums, season, forward_rent), and its cheapest 3-month leases.
+async fn lease_terms(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Result<Response, ConnectError> {
+    use equities::leases::{self, Quote};
+    use std::collections::BTreeMap;
+    let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
+    let req: pb::LeaseTermsRequest = codec.decode(&body)?;
+    let state = req.state.to_uppercase();
+    let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+    let day = |d: NaiveDate| (d - epoch).num_days() as i32;
+    let db = app.client().await?;
+    let rows = db.query(
+        "SELECT q.snapshot, q.source, q.url, p.name, p.address, p.city, p.latitude, p.longitude,
+                q.unit, q.bedrooms, q.sqft, q.available, q.months, q.price, q.furnished
+         FROM lease_quote q JOIN lease_property p USING (source, url)
+         WHERE p.state = $1 ORDER BY q.snapshot", &[&state]).await?;
+    // By reading, then property: units are named within a property.
+    let mut by: BTreeMap<NaiveDate, BTreeMap<(String, String), Vec<Quote>>> = BTreeMap::new();
+    let mut places: BTreeMap<(String, String), &tokio_postgres::Row> = BTreeMap::new();
+    for r in &rows {
+        let key = (r.get::<_, String>(1), r.get::<_, String>(2));
+        places.entry(key.clone()).or_insert(r);
+        by.entry(r.get(0)).or_default().entry(key).or_default().push(Quote {
+            unit: r.get(8), bedrooms: r.get::<_, i32>(9) as u32, sqft: r.get(10), available: r.get(11),
+            months: r.get::<_, i32>(12) as u32, price: r.get(13), furnished: r.get(14),
+        });
+    }
+    let median = |xs: Vec<f64>| leases::median(xs).unwrap_or(0.0);
+    let mut snapshots = Vec::new();
+    for (snapshot, properties) in by {
+        let (mut premiums, mut forwards, mut threes) = (Vec::new(), Vec::new(), Vec::new());
+        for ((source, url), quotes) in &properties {
+            premiums.extend(leases::premiums(quotes));
+            let year: BTreeMap<(&str, NaiveDate, bool), f64> = quotes.iter().filter(|q| q.months == 12)
+                .map(|q| ((q.unit.as_str(), q.available, q.furnished), q.price)).collect();
+            // Each unit's earliest 3-month quote, unfurnished.
+            let mut seen = std::collections::BTreeSet::new();
+            let mut three: Vec<&Quote> = quotes.iter().filter(|q| q.months == 3 && !q.furnished).collect();
+            three.sort_by_key(|q| q.available);
+            for q in three {
+                let y = year.get(&(q.unit.as_str(), q.available, false)).copied();
+                if let Some(f) = y.and_then(|y| leases::forward_rent(3, q.price, 12, y).map(|f| f / y - 1.0)) { forwards.push(f) }
+                if seen.insert(q.unit.clone()) { threes.push((source.clone(), url.clone(), q.clone(), y.unwrap_or(0.0))) }
+            }
+        }
+        let mut curve: BTreeMap<u32, Vec<f64>> = BTreeMap::new();
+        for p in &premiums { curve.entry(p.months).or_default().push(p.premium) }
+        let fit = leases::season(&premiums);
+        threes.sort_by(|a, b| a.2.price.total_cmp(&b.2.price));
+        let cheapest = threes.iter().take(10).map(|(source, url, q, year)| {
+            let p = places[&(source.clone(), url.clone())];
+            let url = if source == "avb" { format!("{}apartment/{}/", url, q.unit) } else { url.clone() };
+            pb::LeaseListing {
+                source: source.clone(), name: p.get(3), address: p.get(4), city: p.get(5), latitude: p.get(6), longitude: p.get(7),
+                url, unit: q.unit.clone(), bedrooms: q.bedrooms as i32, sqft: q.sqft, available_epoch_day: day(q.available),
+                months: 3, price: q.price, year_price: *year, snapshot_epoch_day: day(snapshot), ..Default::default()
+            }
+        }).collect();
+        snapshots.push(pb::LeaseSnapshot {
+            snapshot_epoch_day: day(snapshot),
+            curve: curve.into_iter().map(|(m, xs)| pb::TermPoint { months: m as i32, count: xs.len() as i32, value: median(xs) }).collect(),
+            terms: fit.as_ref().map(|s| s.terms.iter().map(|(m, v)| pb::TermPoint { months: *m as i32, value: *v, count: 0 }).collect()).unwrap_or_default(),
+            months: fit.as_ref().map(|s| s.months.iter().map(|(m, v)| pb::TermPoint { months: *m as i32, value: *v, count: 0 }).collect()).unwrap_or_default(),
+            quotes: premiums.len() as i32,
+            move_in_months: fit.as_ref().map(|s| s.move_in_months as i32).unwrap_or(0),
+            forward_discount: median(forwards),
+            median_three_month: median(threes.iter().map(|t| t.2.price).collect()),
+            cheapest,
+        });
+    }
+    Ok(codec.encode(&pb::LeaseTermsResponse { snapshots }))
 }
