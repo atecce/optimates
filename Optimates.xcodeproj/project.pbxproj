@@ -15,6 +15,7 @@
 		E0000000000000000000A00D /* Habits.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B00D /* Habits.swift */; };
 		E0000000000000000000A00E /* Companies.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B00E /* Companies.swift */; };
 		E0000000000000000000A00F /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B00F /* ReportView.swift */; };
+		E0000000000000000000A025 /* Labor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B025 /* Labor.swift */; };
 		E0000000000000000000A024 /* PortfolioMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B024 /* PortfolioMirror.swift */; };
 		E0000000000000000000A023 /* Commodities.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B023 /* Commodities.swift */; };
 		E0000000000000000000A022 /* MetroRents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B022 /* MetroRents.swift */; };
@@ -62,6 +63,7 @@
 		E0000000000000000000B00D /* Habits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Habits.swift; sourceTree = "<group>"; };
 		E0000000000000000000B00E /* Companies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Companies.swift; sourceTree = "<group>"; };
 		E0000000000000000000B00F /* ReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportView.swift; sourceTree = "<group>"; };
+		E0000000000000000000B025 /* Labor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Labor.swift; sourceTree = "<group>"; };
 		E0000000000000000000B024 /* PortfolioMirror.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioMirror.swift; sourceTree = "<group>"; };
 		E0000000000000000000B023 /* Commodities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Commodities.swift; sourceTree = "<group>"; };
 		E0000000000000000000B022 /* MetroRents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetroRents.swift; sourceTree = "<group>"; };
@@ -131,6 +133,7 @@
 				E0000000000000000000B00D /* Habits.swift */,
 				E0000000000000000000B00E /* Companies.swift */,
 				E0000000000000000000B00F /* ReportView.swift */,
+				E0000000000000000000B025 /* Labor.swift */,
 				E0000000000000000000B024 /* PortfolioMirror.swift */,
 				E0000000000000000000B023 /* Commodities.swift */,
 				E0000000000000000000B022 /* MetroRents.swift */,
@@ -291,6 +294,7 @@
 				E0000000000000000000A00D /* Habits.swift in Sources */,
 				E0000000000000000000A00E /* Companies.swift in Sources */,
 				E0000000000000000000A00F /* ReportView.swift in Sources */,
+				E0000000000000000000A025 /* Labor.swift in Sources */,
 				E0000000000000000000A024 /* PortfolioMirror.swift in Sources */,
 				E0000000000000000000A023 /* Commodities.swift in Sources */,
 				E0000000000000000000A022 /* MetroRents.swift in Sources */,

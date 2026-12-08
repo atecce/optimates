@@ -24,6 +24,7 @@ struct ContentView: View {
                     Label("Portfolio", systemImage: "chart.pie").tag(PortfolioView.tag)
                     Label("Money", systemImage: "banknote").tag(MoneyView.tag)
                     Label("π and r", systemImage: "percent").tag(MacroView.tag)
+                    Label("Labor", systemImage: "person.3").tag(LaborView.tag)
                     Label("Real estate", systemImage: "house").tag(RealEstateView.tag)
                     Label("Auto", systemImage: "car").tag(AutoView.tag)
                     Label("Semiconductors", systemImage: "cpu").tag(SemisView.tag)
@@ -59,6 +60,8 @@ struct ContentView: View {
                 MoneyView()
             } else if ticker == MacroView.tag {
                 MacroView()
+            } else if ticker == LaborView.tag {
+                LaborView()
             } else if ticker == RealEstateView.tag {
                 RealEstateView()
             } else if ticker == AutoView.tag {
@@ -115,6 +118,7 @@ struct ContentView: View {
         case "PORTFOLIO": ticker = PortfolioView.tag
         case "MONEY": ticker = MoneyView.tag
         case "MACRO": ticker = MacroView.tag
+        case "LABOR": ticker = LaborView.tag
         case "REALESTATE": ticker = RealEstateView.tag
         case "AUTO": ticker = AutoView.tag
         case "SEMIS": ticker = SemisView.tag
