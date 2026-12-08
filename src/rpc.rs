@@ -1041,7 +1041,7 @@ async fn leases(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) ->
         .iter().map(|r| {
             let (source, url, unit): (String, String, String) = (r.get(0), r.get(6), r.get(7));
             // AvalonBay's quotes are each a unit's own page.
-            let url = if source == "avb" { format!("{}apartment/{}/", url, unit) } else { url };
+            let url = listing_url(&source, url, &unit);
             pb::LeaseListing {
                 source, name: r.get(1), address: r.get(2), city: r.get(3), latitude: r.get(4), longitude: r.get(5),
                 url, unit, bedrooms: r.get(8), sqft: r.get(9), available_epoch_day: day(r.get(10)),
@@ -1118,7 +1118,7 @@ async fn lease_terms(State(app): State<Arc<App>>, headers: HeaderMap, body: Byte
         threes.sort_by(|a, b| a.2.price.total_cmp(&b.2.price));
         let cheapest = threes.iter().take(10).map(|(source, url, q, year)| {
             let p = places[&(source.clone(), url.clone())];
-            let url = if source == "avb" { format!("{}apartment/{}/", url, q.unit) } else { url.clone() };
+            let url = listing_url(source, url.clone(), &q.unit);
             pb::LeaseListing {
                 source: source.clone(), name: p.get(3), address: p.get(4), city: p.get(5), latitude: p.get(6), longitude: p.get(7),
                 url, unit: q.unit.clone(), bedrooms: q.bedrooms as i32, sqft: q.sqft, available_epoch_day: day(q.available),
@@ -1138,4 +1138,14 @@ async fn lease_terms(State(app): State<Arc<App>>, headers: HeaderMap, body: Byte
         });
     }
     Ok(codec.encode(&pb::LeaseTermsResponse { snapshots }))
+}
+
+/// Where to see and apply for a landlord's quote: AvalonBay's unit's own
+/// page, UDR's property's pricing page, else the property's page.
+fn listing_url(source: &str, property: String, unit: &str) -> String {
+    match source {
+        "avb" => format!("{}apartment/{}/", property, unit),
+        "udr" => format!("{}apartments-pricing/", property),
+        _ => property,
+    }
 }

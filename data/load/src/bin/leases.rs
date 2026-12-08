@@ -1,7 +1,8 @@
 //! Landlords' asking rents by lease term into Postgres (lease_property,
 //! lease_quote): every property page data/leases/fetch.sh has cached
 //! (cache/eqr/<date>/<market>/<neighborhood>/<property>.html) and
-//! fetch-avb.sh (cache/avb/<date>/<state>/<city>/<community>/<unit>.html), read by
+//! fetch-avb.sh (cache/avb/<date>/<state>/<city>/<community>/<unit>.html)
+//! and fetch-udr.sh (cache/udr/<date>/<market>/<city>/<property>/), read by
 //! lib's equities::leases. Insert-only: a snapshot's quotes, once loaded,
 //! stay as they were read.
 //!
@@ -31,7 +32,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     drop(store);
     let mut db = Client::connect(&load::default_url(), NoTls)?;
-    for source in ["eqr", "avb"] {
+    for source in ["eqr", "avb", "udr"] {
         for day in std::fs::read_dir(dir.join(source)).into_iter().flatten().flatten() {
             let Ok(snapshot) = NaiveDate::parse_from_str(&day.file_name().to_string_lossy(), "%Y-%m-%d") else { continue };
             let mut files = Vec::new();
@@ -47,6 +48,14 @@ fn main() -> Result<(), Box<dyn Error>> {
                     // <market>/<neighborhood>/<property>.html: a property page.
                     "eqr" => (format!("https://www.equityapartments.com/{}", rel.to_string_lossy()),
                               leases::eqr_property(&html), leases::eqr_page(&html)),
+                    // <market>/<city>/<property>/pricing.html, read with its
+                    // main.html beside it (where the property is).
+                    "udr" => {
+                        if rel.file_name().is_none_or(|n| n != "pricing") { continue }
+                        let property = rel.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+                        let main = std::fs::read_to_string(file.with_file_name("main.html")).unwrap_or_default();
+                        (format!("https://www.udr.com/{}/", property), leases::udr_property(&html, &main), leases::udr_page(&html))
+                    }
                     // <state>/<city>/<community>/<unit>.html: a unit's page,
                     // the unit named as its page is (…/apartment/<unit>/).
                     _ => {
