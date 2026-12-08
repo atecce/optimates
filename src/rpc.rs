@@ -51,6 +51,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/equities.v1.Equities/Rents", post(rents))
         .route("/equities.v1.Equities/Prices", post(prices))
         .route("/equities.v1.Equities/Transactions", post(transactions))
+        .route("/equities.v1.Equities/Leases", post(leases))
         .route("/equities.v1.Equities/Valuation", post(valuation))
 }
 
@@ -1008,4 +1009,49 @@ async fn transactions(State(app): State<Arc<App>>, who: Option<Extension<crate::
             account: r.get(0), security: r.get(1), kind: r.get(2), as_of_epoch_day: day(r.get(3)), quantity: r.get(4), price: r.get(5),
         }).collect();
     Ok(codec.encode(&pb::TransactionsResponse { transactions, holdings }))
+}
+
+/// Places to live on a short lease in a state: the landlords' units quoted
+/// at up to `max_months` (their latest reading), beside the same unit's
+/// 12-month rent; and Airbnb's listings taking stays of a month up to
+/// that many months (each city's latest snapshot).
+async fn leases(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Result<Response, ConnectError> {
+    let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
+    let req: pb::LeasesRequest = codec.decode(&body)?;
+    let state = req.state.to_uppercase();
+    let max = if req.max_months > 0 { req.max_months } else { 3 };
+    let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+    let day = |d: NaiveDate| (d - epoch).num_days() as i32;
+    let db = app.client().await?;
+    let mut listings: Vec<pb::LeaseListing> = db.query(
+        "WITH latest AS (SELECT url, max(snapshot) AS snapshot FROM lease_quote GROUP BY url)
+         SELECT q.source, p.name, p.address, p.city, p.latitude, p.longitude, q.url, q.unit, q.bedrooms, q.sqft, q.available,
+                q.months, q.price, coalesce(y.price, 0), q.furnished, q.snapshot
+         FROM lease_quote q JOIN latest USING (url, snapshot) JOIN lease_property p USING (source, url)
+         LEFT JOIN lease_quote y ON y.source = q.source AND y.url = q.url AND y.snapshot = q.snapshot AND y.unit = q.unit
+              AND y.available = q.available AND y.furnished = q.furnished AND y.months = 12
+         WHERE p.state = $1 AND q.months <= $2
+         ORDER BY q.price", &[&state, &max]).await?
+        .iter().map(|r| pb::LeaseListing {
+            source: r.get(0), name: r.get(1), address: r.get(2), city: r.get(3), latitude: r.get(4), longitude: r.get(5),
+            url: r.get(6), unit: r.get(7), bedrooms: r.get(8), sqft: r.get(9), available_epoch_day: day(r.get(10)),
+            months: r.get(11), price: r.get(12), year_price: r.get(13), furnished: r.get(14), snapshot_epoch_day: day(r.get(15)),
+            ..Default::default()
+        }).collect();
+    let nights = max * 31;
+    listings.extend(db.query(
+        "WITH latest AS (SELECT state, city, max(snapshot) AS snapshot FROM airbnb_listing GROUP BY state, city)
+         SELECT l.name, a.city, l.latitude, l.longitude, a.id, a.room_type, a.minimum_nights, a.price, a.snapshot
+         FROM airbnb_listing a JOIN latest USING (state, city, snapshot) JOIN airbnb_location l USING (snapshot, state, city, id)
+         WHERE a.state = lower($1) AND a.minimum_nights BETWEEN 28 AND $2 AND a.price > 0", &[&state, &nights]).await?
+        .iter().map(|r| {
+            let min: i32 = r.get(6);
+            pb::LeaseListing {
+                source: "airbnb".into(), name: r.get(0), city: r.get(1), latitude: r.get(2), longitude: r.get(3),
+                url: format!("https://www.airbnb.com/rooms/{}", r.get::<_, i64>(4)), room_type: r.get(5), minimum_nights: min,
+                months: (min + 29) / 30, price: r.get::<_, f64>(7) * 30.0, furnished: true, snapshot_epoch_day: day(r.get(8)),
+                ..Default::default()
+            }
+        }));
+    Ok(codec.encode(&pb::LeasesResponse { listings }))
 }

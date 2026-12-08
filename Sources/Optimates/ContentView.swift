@@ -26,6 +26,7 @@ struct ContentView: View {
                     Label("π and r", systemImage: "percent").tag(MacroView.tag)
                     Label("Labor", systemImage: "person.3").tag(LaborView.tag)
                     Label("Real estate", systemImage: "house").tag(RealEstateView.tag)
+                    Label("Short leases", systemImage: "map").tag(ShortLeasesView.tag)
                     Label("Auto", systemImage: "car").tag(AutoView.tag)
                     Label("Semiconductors", systemImage: "cpu").tag(SemisView.tag)
                     Label("Funds", systemImage: "square.stack.3d.up").tag(FundsView.tag)
@@ -64,6 +65,8 @@ struct ContentView: View {
                 LaborView()
             } else if ticker == RealEstateView.tag {
                 RealEstateView()
+            } else if ticker == ShortLeasesView.tag {
+                ShortLeasesView()
             } else if ticker == AutoView.tag {
                 AutoView()
             } else if ticker == SemisView.tag {
@@ -120,6 +123,7 @@ struct ContentView: View {
         case "MACRO": ticker = MacroView.tag
         case "LABOR": ticker = LaborView.tag
         case "REALESTATE": ticker = RealEstateView.tag
+        case "LEASES": ticker = ShortLeasesView.tag
         case "AUTO": ticker = AutoView.tag
         case "SEMIS": ticker = SemisView.tag
         case "YIELDCURVE": ticker = MacroView.tag   // folded into π and r

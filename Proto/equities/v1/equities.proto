@@ -45,6 +45,11 @@ service Equities {
   // latest holdings as the store keeps them, as records, for the devices to
   // mirror into the owner's private iCloud database and compute from.
   rpc Transactions(TransactionsRequest) returns (TransactionsResponse);
+  // Places to live on a short lease in a state: each landlord's unit quoted
+  // at a term of up to `max_months` (with its 12-month price beside it), and
+  // each Airbnb listing taking stays of a month or more, with where it is,
+  // for the map.
+  rpc Leases(LeasesRequest) returns (LeasesResponse);
   // How well valuation predicts market value, across every listing: the
   // latest day's price-to-book beside what the valuation model (Ohlson,
   // VALUATION.md) and naive baselines predict, and the typical error at
@@ -336,6 +341,48 @@ message MacroSeries {
   string title = 2;
   // In date order, in the series' own units (percent, index, $m, ...).
   repeated Point points = 3;
+}
+
+message LeasesRequest {
+  // "CA"
+  string state = 1;
+  // The longest term wanted, in months: 3.
+  int32 max_months = 2;
+}
+
+message LeasesResponse {
+  repeated LeaseListing listings = 1;
+}
+
+// A place to live on a short lease.
+message LeaseListing {
+  // "eqr" (Equity Residential), "airbnb"
+  string source = 1;
+  string name = 2;
+  string address = 3;
+  string city = 4;
+  double latitude = 5;
+  double longitude = 6;
+  // Where to look at it and apply.
+  string url = 7;
+  string unit = 8;
+  int32 bedrooms = 9;
+  double sqft = 10;
+  // The move-in day quoted; 0 when not known (Airbnb).
+  int32 available_epoch_day = 11;
+  // The term quoted (a landlord's), or the shortest stay in months (Airbnb).
+  int32 months = 12;
+  // A month's rent at that term. Airbnb's: the nightly price times 30,
+  // before any monthly discount.
+  double price = 13;
+  // The same unit's 12-month rent, moving in the same day; 0 when none.
+  double year_price = 14;
+  bool furnished = 15;
+  // Airbnb's: "Entire home/apt", "Private room"; its minimum nights.
+  string room_type = 16;
+  int32 minimum_nights = 17;
+  // The day it was read (days since 1970).
+  int32 snapshot_epoch_day = 18;
 }
 
 message TransactionsRequest {

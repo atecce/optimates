@@ -729,6 +729,146 @@ struct Equities_V1_MacroSeries: Sendable {
   init() {}
 }
 
+struct Equities_V1_LeasesRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// "CA"
+  var state: String = String()
+
+  /// The longest term wanted, in months: 3.
+  var maxMonths: Int32 = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_LeasesResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var listings: [Equities_V1_LeaseListing] = []
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+/// A place to live on a short lease.
+struct Equities_V1_LeaseListing: @unchecked Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// "eqr" (Equity Residential), "airbnb"
+  var source: String {
+    get {_storage._source}
+    set {_uniqueStorage()._source = newValue}
+  }
+
+  var name: String {
+    get {_storage._name}
+    set {_uniqueStorage()._name = newValue}
+  }
+
+  var address: String {
+    get {_storage._address}
+    set {_uniqueStorage()._address = newValue}
+  }
+
+  var city: String {
+    get {_storage._city}
+    set {_uniqueStorage()._city = newValue}
+  }
+
+  var latitude: Double {
+    get {_storage._latitude}
+    set {_uniqueStorage()._latitude = newValue}
+  }
+
+  var longitude: Double {
+    get {_storage._longitude}
+    set {_uniqueStorage()._longitude = newValue}
+  }
+
+  /// Where to look at it and apply.
+  var url: String {
+    get {_storage._url}
+    set {_uniqueStorage()._url = newValue}
+  }
+
+  var unit: String {
+    get {_storage._unit}
+    set {_uniqueStorage()._unit = newValue}
+  }
+
+  var bedrooms: Int32 {
+    get {_storage._bedrooms}
+    set {_uniqueStorage()._bedrooms = newValue}
+  }
+
+  var sqft: Double {
+    get {_storage._sqft}
+    set {_uniqueStorage()._sqft = newValue}
+  }
+
+  /// The move-in day quoted; 0 when not known (Airbnb).
+  var availableEpochDay: Int32 {
+    get {_storage._availableEpochDay}
+    set {_uniqueStorage()._availableEpochDay = newValue}
+  }
+
+  /// The term quoted (a landlord's), or the shortest stay in months (Airbnb).
+  var months: Int32 {
+    get {_storage._months}
+    set {_uniqueStorage()._months = newValue}
+  }
+
+  /// A month's rent at that term. Airbnb's: the nightly price times 30,
+  /// before any monthly discount.
+  var price: Double {
+    get {_storage._price}
+    set {_uniqueStorage()._price = newValue}
+  }
+
+  /// The same unit's 12-month rent, moving in the same day; 0 when none.
+  var yearPrice: Double {
+    get {_storage._yearPrice}
+    set {_uniqueStorage()._yearPrice = newValue}
+  }
+
+  var furnished: Bool {
+    get {_storage._furnished}
+    set {_uniqueStorage()._furnished = newValue}
+  }
+
+  /// Airbnb's: "Entire home/apt", "Private room"; its minimum nights.
+  var roomType: String {
+    get {_storage._roomType}
+    set {_uniqueStorage()._roomType = newValue}
+  }
+
+  var minimumNights: Int32 {
+    get {_storage._minimumNights}
+    set {_uniqueStorage()._minimumNights = newValue}
+  }
+
+  /// The day it was read (days since 1970).
+  var snapshotEpochDay: Int32 {
+    get {_storage._snapshotEpochDay}
+    set {_uniqueStorage()._snapshotEpochDay = newValue}
+  }
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
+}
+
 struct Equities_V1_TransactionsRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -2139,6 +2279,256 @@ extension Equities_V1_MacroSeries: SwiftProtobuf.Message, SwiftProtobuf._Message
     if lhs.id != rhs.id {return false}
     if lhs.title != rhs.title {return false}
     if lhs.points != rhs.points {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_LeasesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".LeasesRequest"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}state\0\u{3}max_months\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.state) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.maxMonths) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.state.isEmpty {
+      try visitor.visitSingularStringField(value: self.state, fieldNumber: 1)
+    }
+    if self.maxMonths != 0 {
+      try visitor.visitSingularInt32Field(value: self.maxMonths, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_LeasesRequest, rhs: Equities_V1_LeasesRequest) -> Bool {
+    if lhs.state != rhs.state {return false}
+    if lhs.maxMonths != rhs.maxMonths {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_LeasesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".LeasesResponse"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}listings\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.listings) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.listings.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.listings, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_LeasesResponse, rhs: Equities_V1_LeasesResponse) -> Bool {
+    if lhs.listings != rhs.listings {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_LeaseListing: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".LeaseListing"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}source\0\u{1}name\0\u{1}address\0\u{1}city\0\u{1}latitude\0\u{1}longitude\0\u{1}url\0\u{1}unit\0\u{1}bedrooms\0\u{1}sqft\0\u{3}available_epoch_day\0\u{1}months\0\u{1}price\0\u{3}year_price\0\u{1}furnished\0\u{3}room_type\0\u{3}minimum_nights\0\u{3}snapshot_epoch_day\0")
+
+  fileprivate class _StorageClass {
+    var _source: String = String()
+    var _name: String = String()
+    var _address: String = String()
+    var _city: String = String()
+    var _latitude: Double = 0
+    var _longitude: Double = 0
+    var _url: String = String()
+    var _unit: String = String()
+    var _bedrooms: Int32 = 0
+    var _sqft: Double = 0
+    var _availableEpochDay: Int32 = 0
+    var _months: Int32 = 0
+    var _price: Double = 0
+    var _yearPrice: Double = 0
+    var _furnished: Bool = false
+    var _roomType: String = String()
+    var _minimumNights: Int32 = 0
+    var _snapshotEpochDay: Int32 = 0
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _source = source._source
+      _name = source._name
+      _address = source._address
+      _city = source._city
+      _latitude = source._latitude
+      _longitude = source._longitude
+      _url = source._url
+      _unit = source._unit
+      _bedrooms = source._bedrooms
+      _sqft = source._sqft
+      _availableEpochDay = source._availableEpochDay
+      _months = source._months
+      _price = source._price
+      _yearPrice = source._yearPrice
+      _furnished = source._furnished
+      _roomType = source._roomType
+      _minimumNights = source._minimumNights
+      _snapshotEpochDay = source._snapshotEpochDay
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._source) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._name) }()
+        case 3: try { try decoder.decodeSingularStringField(value: &_storage._address) }()
+        case 4: try { try decoder.decodeSingularStringField(value: &_storage._city) }()
+        case 5: try { try decoder.decodeSingularDoubleField(value: &_storage._latitude) }()
+        case 6: try { try decoder.decodeSingularDoubleField(value: &_storage._longitude) }()
+        case 7: try { try decoder.decodeSingularStringField(value: &_storage._url) }()
+        case 8: try { try decoder.decodeSingularStringField(value: &_storage._unit) }()
+        case 9: try { try decoder.decodeSingularInt32Field(value: &_storage._bedrooms) }()
+        case 10: try { try decoder.decodeSingularDoubleField(value: &_storage._sqft) }()
+        case 11: try { try decoder.decodeSingularInt32Field(value: &_storage._availableEpochDay) }()
+        case 12: try { try decoder.decodeSingularInt32Field(value: &_storage._months) }()
+        case 13: try { try decoder.decodeSingularDoubleField(value: &_storage._price) }()
+        case 14: try { try decoder.decodeSingularDoubleField(value: &_storage._yearPrice) }()
+        case 15: try { try decoder.decodeSingularBoolField(value: &_storage._furnished) }()
+        case 16: try { try decoder.decodeSingularStringField(value: &_storage._roomType) }()
+        case 17: try { try decoder.decodeSingularInt32Field(value: &_storage._minimumNights) }()
+        case 18: try { try decoder.decodeSingularInt32Field(value: &_storage._snapshotEpochDay) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      if !_storage._source.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._source, fieldNumber: 1)
+      }
+      if !_storage._name.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._name, fieldNumber: 2)
+      }
+      if !_storage._address.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._address, fieldNumber: 3)
+      }
+      if !_storage._city.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._city, fieldNumber: 4)
+      }
+      if _storage._latitude.bitPattern != 0 {
+        try visitor.visitSingularDoubleField(value: _storage._latitude, fieldNumber: 5)
+      }
+      if _storage._longitude.bitPattern != 0 {
+        try visitor.visitSingularDoubleField(value: _storage._longitude, fieldNumber: 6)
+      }
+      if !_storage._url.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._url, fieldNumber: 7)
+      }
+      if !_storage._unit.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._unit, fieldNumber: 8)
+      }
+      if _storage._bedrooms != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._bedrooms, fieldNumber: 9)
+      }
+      if _storage._sqft.bitPattern != 0 {
+        try visitor.visitSingularDoubleField(value: _storage._sqft, fieldNumber: 10)
+      }
+      if _storage._availableEpochDay != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._availableEpochDay, fieldNumber: 11)
+      }
+      if _storage._months != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._months, fieldNumber: 12)
+      }
+      if _storage._price.bitPattern != 0 {
+        try visitor.visitSingularDoubleField(value: _storage._price, fieldNumber: 13)
+      }
+      if _storage._yearPrice.bitPattern != 0 {
+        try visitor.visitSingularDoubleField(value: _storage._yearPrice, fieldNumber: 14)
+      }
+      if _storage._furnished != false {
+        try visitor.visitSingularBoolField(value: _storage._furnished, fieldNumber: 15)
+      }
+      if !_storage._roomType.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._roomType, fieldNumber: 16)
+      }
+      if _storage._minimumNights != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._minimumNights, fieldNumber: 17)
+      }
+      if _storage._snapshotEpochDay != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._snapshotEpochDay, fieldNumber: 18)
+      }
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_LeaseListing, rhs: Equities_V1_LeaseListing) -> Bool {
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._source != rhs_storage._source {return false}
+        if _storage._name != rhs_storage._name {return false}
+        if _storage._address != rhs_storage._address {return false}
+        if _storage._city != rhs_storage._city {return false}
+        if _storage._latitude != rhs_storage._latitude {return false}
+        if _storage._longitude != rhs_storage._longitude {return false}
+        if _storage._url != rhs_storage._url {return false}
+        if _storage._unit != rhs_storage._unit {return false}
+        if _storage._bedrooms != rhs_storage._bedrooms {return false}
+        if _storage._sqft != rhs_storage._sqft {return false}
+        if _storage._availableEpochDay != rhs_storage._availableEpochDay {return false}
+        if _storage._months != rhs_storage._months {return false}
+        if _storage._price != rhs_storage._price {return false}
+        if _storage._yearPrice != rhs_storage._yearPrice {return false}
+        if _storage._furnished != rhs_storage._furnished {return false}
+        if _storage._roomType != rhs_storage._roomType {return false}
+        if _storage._minimumNights != rhs_storage._minimumNights {return false}
+        if _storage._snapshotEpochDay != rhs_storage._snapshotEpochDay {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
