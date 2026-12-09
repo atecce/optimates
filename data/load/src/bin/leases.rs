@@ -32,6 +32,27 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     drop(store);
     let mut db = Client::connect(&load::default_url(), NoTls)?;
+    // Essex: cache/ess/<date>/essex.tsv, what a browser read from its API
+    // (lib's essex_lines); the listings link to each property's pricing.
+    for day in std::fs::read_dir(dir.join("ess")).into_iter().flatten().flatten() {
+        let Ok(snapshot) = NaiveDate::parse_from_str(&day.file_name().to_string_lossy(), "%Y-%m-%d") else { continue };
+        let Ok(text) = std::fs::read_to_string(day.path().join("essex.tsv")) else { continue };
+        let (mut properties, mut quotes) = (0, 0);
+        let mut tx = db.transaction()?;
+        for (path, p, page_quotes) in leases::essex_lines(&text) {
+            let url = format!("https://www.essexapartmenthomes.com{}/", path);
+            properties += tx.execute("INSERT INTO lease_property (source, url, name, address, city, state, zip, latitude, longitude)
+                                      VALUES ('ess', $1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING",
+                &[&url, &p.name, &p.address, &p.city, &p.state, &p.zip, &p.latitude, &p.longitude])?;
+            for q in page_quotes {
+                quotes += tx.execute("INSERT INTO lease_quote (source, url, snapshot, unit, bedrooms, sqft, available, months, price, furnished)
+                                      VALUES ('ess', $1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING",
+                    &[&url, &snapshot, &q.unit, &(q.bedrooms as i32), &q.sqft, &q.available, &(q.months as i32), &q.price, &q.furnished])?;
+            }
+        }
+        tx.commit()?;
+        eprintln!("ess {}: {} new properties, {} quotes", snapshot, properties, quotes);
+    }
     for source in ["eqr", "avb", "udr"] {
         for day in std::fs::read_dir(dir.join(source)).into_iter().flatten().flatten() {
             let Ok(snapshot) = NaiveDate::parse_from_str(&day.file_name().to_string_lossy(), "%Y-%m-%d") else { continue };

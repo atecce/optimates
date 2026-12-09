@@ -47,6 +47,7 @@ fn shorts(db: &mut Client, state: &str, snapshot: NaiveDate) -> Result<Vec<Short
             let link = match source.as_str() {
                 "avb" => format!("{}apartment/{}/", url, unit),
                 "udr" => format!("{}apartments-pricing/", url),
+                "ess" => format!("{}floor-plans-and-pricing", url),
                 _ => url.clone(),
             };
             Short { key: (url, unit), name: r.get(3), city: r.get(4), bedrooms: r.get(5), price: r.get(6), year: r.get(7), url: link }

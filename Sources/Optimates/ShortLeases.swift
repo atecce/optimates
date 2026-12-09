@@ -57,7 +57,7 @@ struct ShortLeasesView: View {
             List {
                 if let error { Text(error).foregroundStyle(.red).font(.callout) }
                 Section {
-                    Toggle("Landlords' units (Equity Residential, AvalonBay, UDR), 3 months or less", isOn: $landlords)
+                    Toggle("Landlords' units (Equity Residential, AvalonBay, UDR, Essex), 3 months or less", isOn: $landlords)
                     Toggle("Airbnb, monthly stays", isOn: $airbnb)
                     if airbnb { Toggle("Airbnb: entire homes only", isOn: $entireHomes) }
                     VStack(alignment: .leading) {
@@ -112,7 +112,7 @@ struct ShortLeasesView: View {
 }
 
 private struct LeaseRow: View {
-    static let site = ["airbnb": "Airbnb", "eqr": "Equity Residential's site", "avb": "AvalonBay's site", "udr": "UDR's site"]
+    static let site = ["airbnb": "Airbnb", "eqr": "Equity Residential's site", "avb": "AvalonBay's site", "udr": "UDR's site", "ess": "Essex's site"]
     let listing: Equities_V1_LeaseListing
     let isSelected: Bool
 

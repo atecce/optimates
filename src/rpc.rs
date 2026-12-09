@@ -1146,6 +1146,7 @@ fn listing_url(source: &str, property: String, unit: &str) -> String {
     match source {
         "avb" => format!("{}apartment/{}/", property, unit),
         "udr" => format!("{}apartments-pricing/", property),
+        "ess" => format!("{}floor-plans-and-pricing", property),
         _ => property,
     }
 }
