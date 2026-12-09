@@ -145,12 +145,55 @@ struct RobinhoodPage: CompanyPage {
     ]}
 }
 
+/// Duolingo: a free app paid for by the few who subscribe (its report).
+/// Its users and subscribers lead, from its shareholder letters: daily
+/// against monthly users is how habitual the app is, subscribers against
+/// users how many pay; then what it books, what it spends building, and
+/// the cash.
+struct DuolingoPage: CompanyPage {
+    let ticker = "DUOL"
+    var tagline: String? { "A free language app, paid for by its subscribers" }
+
+    var metricPanels: [MetricPanel] {[
+        MetricPanel(title: "users: daily and monthly active (millions)", lines: [
+            ("daily active users", "daily_active_users"),
+            ("monthly active users", "monthly_active_users"),
+        ]),
+        MetricPanel(title: "paid subscribers, at the quarter's end (millions)", lines: [
+            ("paid subscribers", "paid_subscribers"),
+        ]),
+        MetricPanel(title: "bookings ($ millions)", lines: [
+            ("total bookings", "total_bookings"),
+            ("subscription bookings", "subscription_bookings"),
+        ]),
+    ]}
+
+    var panels: [CompanyPanel] {[
+        CompanyPanel(title: "revenue, gross profit and what's spent building it", kind: .flow, lines: [
+            ("revenue", .revenue),
+            ("gross profit", .grossProfit),
+            ("research and development", .researchAndDevelopment),
+            ("stock-based compensation", .stockBasedCompensationExpense),
+        ]),
+        CompanyPanel(title: "earnings and cash: net income (a tax benefit in 2025) against operating cash flow", kind: .flow, lines: [
+            ("net income", .netIncome),
+            ("operating income", .operatingIncome),
+            ("operating cash flow", .netCashProvidedByOperatingActivities),
+        ]),
+        CompanyPanel(title: "cash, and subscriptions paid ahead (deferred revenue)", kind: .stock, lines: [
+            ("cash", .cashAndCashEquivalents),
+            ("deferred revenue", .deferredRevenue),
+        ]),
+    ]}
+}
+
 enum CompanyPages {
     /// The companies with a page of their own.
     private static let special: [String: CompanyPage] = [
         "INTU": IntuitPage(),
         "HOOD": RobinhoodPage(),
         "ABNB": AirbnbPage(),
+        "DUOL": DuolingoPage(),
     ]
 
     /// Every report there is (lib's, compiled in).
