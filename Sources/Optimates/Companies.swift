@@ -21,6 +21,13 @@ protocol CompanyPage {
     /// first of all on the Flows tab: what the company is about, by its own
     /// account, when no statement carries it.
     var metricPanels: [MetricPanel] { get }
+    /// What Apple's on-device model is told the company is before it reads
+    /// the figures (the brief, Brief.swift): its business, and what matters
+    /// in its numbers.
+    var briefContext: String? { get }
+    /// The brief's figures beyond the statements and the market: the
+    /// company's own operating metrics, each its latest and a year before.
+    func briefExtras(_ lines: [Source: [Point]]) -> [String]
 }
 
 /// A chart of one company's: its lines by item, each a stock (balance
@@ -33,10 +40,28 @@ struct CompanyPanel {
     var log = false
 }
 
+// The defaults every page has (Swift's way of an abstract base: a protocol
+// whose extension implements it; a page overrides only what's its own).
 extension CompanyPage {
     var tagline: String? { nil }
     var panels: [CompanyPanel] { [] }
     var metricPanels: [MetricPanel] { [] }
+    var briefContext: String? { tagline }
+
+    /// By default: every line of its metric panels, the latest reading and
+    /// the one about a year before it.
+    func briefExtras(_ lines: [Source: [Point]]) -> [String] {
+        metricPanels.flatMap(\.lines).compactMap { name, metric in
+            guard let points = lines[.metric(metric)], let last = points.last else { return nil }
+            let value = last.value.formatted(.number.precision(.fractionLength(0...1)))
+            var line = "\(name): \(value) (\(last.time.formatted(.dateTime.year().quarter())))"
+            if let before = points.last(where: { $0.time <= last.time.addingTimeInterval(-330 * 86_400) }), before.value != 0 {
+                let change = (last.value / before.value - 1) * 100
+                line += ", against \(before.value.formatted(.number.precision(.fractionLength(0...1)))) a year before (\(change >= 0 ? "+" : "")\(change.formatted(.number.precision(.fractionLength(0))))%)"
+            }
+            return line
+        }
+    }
 
     /// By default: its report, if one's been written (lib's reports), then
     /// every report that names it (a pair, a thesis).
@@ -126,6 +151,7 @@ struct IntuitPage: CompanyPage {
 struct RobinhoodPage: CompanyPage {
     let ticker = "HOOD"
     var tagline: String? { "A broker-dealer: order flow, interest, crypto, prediction markets" }
+    var briefContext: String? { "A retail broker-dealer paid per trade (order flow on options, equities, crypto, event contracts) and in interest on customers' cash and margin loans: what matters is the mix between them and the customers' money." }
 
     var panels: [CompanyPanel] {[
         CompanyPanel(title: "revenue: interest against everything else (order flow, crypto, subscriptions)", kind: .flow, lines: [
@@ -153,6 +179,7 @@ struct RobinhoodPage: CompanyPage {
 struct DuolingoPage: CompanyPage {
     let ticker = "DUOL"
     var tagline: String? { "A free language app, paid for by its subscribers" }
+    var briefContext: String? { "A free language-learning app paid for by the minority who subscribe: what matters is daily users against paid subscribers and bookings, and whether money keeps up with users." }
 
     var metricPanels: [MetricPanel] {[
         MetricPanel(title: "users: daily and monthly active (millions)", lines: [

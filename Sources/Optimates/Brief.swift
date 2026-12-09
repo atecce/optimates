@@ -11,7 +11,8 @@ import FoundationModels
 
 /// The figures the brief is written from, as lines of text: each item's
 /// last two fiscal years and the change, then the market's latest.
-func briefFacts(_ ticker: String, _ data: CompanyData?) -> String? {
+func briefFacts(_ page: CompanyPage, _ data: CompanyData?) -> String? {
+    let ticker = page.ticker
     guard let data, let currency = data["USD"] != nil ? "USD" : data.keys.sorted().first,
           let lines = data[currency] else { return nil }
     let year = Calendar(identifier: .gregorian)
@@ -51,20 +52,24 @@ func briefFacts(_ ticker: String, _ data: CompanyData?) -> String? {
             : last.value.formatted(.number.precision(.fractionLength(1)))
         facts.append("\(name): \(value) (\(last.time.formatted(date: .abbreviated, time: .omitted)))")
     }
-    return facts.count < 2 ? nil : "Company: \(ticker.uppercased())\n" + facts.joined(separator: "\n")
+    // The company's own: its operating metrics (the page's briefExtras).
+    facts += page.briefExtras(lines)
+    let about = page.briefContext.map { "What it is: \($0)\n" } ?? ""
+    return facts.count < 2 ? nil : "Company: \(ticker.uppercased())\n" + about + facts.joined(separator: "\n")
 }
 
 /// The brief's row, under the company's branches: on a device with the
 /// model, a button that writes it; elsewhere, nothing.
 struct CompanyBrief: View {
-    let ticker: String
+    /// The company's page (Companies.swift): what it is, and its own figures.
+    let page: CompanyPage
     let data: CompanyData?
 
     var body: some View {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *), SystemLanguageModel.default.isAvailable,
-           let facts = briefFacts(ticker, data) {
-            BriefWriter(ticker: ticker, facts: facts)
+           let facts = briefFacts(page, data) {
+            BriefWriter(ticker: page.ticker, facts: facts)
         }
         #endif
     }

@@ -446,7 +446,7 @@ struct Dashboard: View {
                 // What this company's page adds: its report, its own views
                 // (Companies.swift).
                 CompanyBranches(page: CompanyPages.page(for: ticker))
-                CompanyBrief(ticker: ticker, data: data)
+                CompanyBrief(page: CompanyPages.page(for: ticker), data: data)
                 // Every company's (Companies.swift): what sets it apart,
                 // and which models value it best.
                 StandoutsView(standouts: standoutList)
