@@ -1303,6 +1303,112 @@ public func FfiConverterTypeKeybaseTransport_lower(_ value: KeybaseTransport) ->
 
 
 /**
+ * A company on a day: what its history said then, and (for training)
+ * whether it was opened within the horizon after.
+ */
+public struct AttentionRow: Equatable, Hashable {
+    public var ticker: String
+    /**
+     * Days since 1970.
+     */
+    public var day: Int32
+    public var visits7: UInt32
+    public var visits30: UInt32
+    public var visits90: UInt32
+    /**
+     * Days since the last visit before the day, 365 at most (never).
+     */
+    public var daysSince: UInt32
+    /**
+     * Marked to keep.
+     */
+    public var marked: Bool
+    /**
+     * Opened within the horizon after the day; false for today's rows.
+     */
+    public var opened: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ticker: String, 
+        /**
+         * Days since 1970.
+         */day: Int32, visits7: UInt32, visits30: UInt32, visits90: UInt32, 
+        /**
+         * Days since the last visit before the day, 365 at most (never).
+         */daysSince: UInt32, 
+        /**
+         * Marked to keep.
+         */marked: Bool, 
+        /**
+         * Opened within the horizon after the day; false for today's rows.
+         */opened: Bool) {
+        self.ticker = ticker
+        self.day = day
+        self.visits7 = visits7
+        self.visits30 = visits30
+        self.visits90 = visits90
+        self.daysSince = daysSince
+        self.marked = marked
+        self.opened = opened
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AttentionRow: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAttentionRow: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AttentionRow {
+        return
+            try AttentionRow(
+                ticker: FfiConverterString.read(from: &buf), 
+                day: FfiConverterInt32.read(from: &buf), 
+                visits7: FfiConverterUInt32.read(from: &buf), 
+                visits30: FfiConverterUInt32.read(from: &buf), 
+                visits90: FfiConverterUInt32.read(from: &buf), 
+                daysSince: FfiConverterUInt32.read(from: &buf), 
+                marked: FfiConverterBool.read(from: &buf), 
+                opened: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AttentionRow, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ticker, into: &buf)
+        FfiConverterInt32.write(value.day, into: &buf)
+        FfiConverterUInt32.write(value.visits7, into: &buf)
+        FfiConverterUInt32.write(value.visits30, into: &buf)
+        FfiConverterUInt32.write(value.visits90, into: &buf)
+        FfiConverterUInt32.write(value.daysSince, into: &buf)
+        FfiConverterBool.write(value.marked, into: &buf)
+        FfiConverterBool.write(value.opened, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAttentionRow_lift(_ buf: RustBuffer) throws -> AttentionRow {
+    return try FfiConverterTypeAttentionRow.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAttentionRow_lower(_ value: AttentionRow) -> RustBuffer {
+    return FfiConverterTypeAttentionRow.lower(value)
+}
+
+
+/**
  * One date's cross-section: each characteristic's distribution across the
  * companies with it (size in dollars only, across currencies otherwise
  * incomparable). What the batch publishes, a few kilobytes a date.
@@ -3362,6 +3468,63 @@ public func FfiConverterTypeValuationModel_lower(_ value: ValuationModel) -> Rus
 
 
 /**
+ * One visit to a company's screen: seconds since 1970.
+ */
+public struct Visit: Equatable, Hashable {
+    public var ticker: String
+    public var at: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ticker: String, at: Int64) {
+        self.ticker = ticker
+        self.at = at
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Visit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeVisit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Visit {
+        return
+            try Visit(
+                ticker: FfiConverterString.read(from: &buf), 
+                at: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Visit, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ticker, into: &buf)
+        FfiConverterInt64.write(value.at, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeVisit_lift(_ buf: RustBuffer) throws -> Visit {
+    return try FfiConverterTypeVisit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeVisit_lower(_ value: Visit) -> RustBuffer {
+    return FfiConverterTypeVisit.lower(value)
+}
+
+
+/**
  * What to watch about one security today, for wash sales.
  */
 public struct Watch: Equatable, Hashable {
@@ -5044,6 +5207,31 @@ fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeAttentionRow: FfiConverterRustBuffer {
+    typealias SwiftType = [AttentionRow]
+
+    public static func write(_ value: [AttentionRow], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeAttentionRow.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AttentionRow] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [AttentionRow]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeAttentionRow.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeBreakpoints: FfiConverterRustBuffer {
     typealias SwiftType = [Breakpoints]
 
@@ -5394,6 +5582,31 @@ fileprivate struct FfiConverterSequenceTypeValuationModel: FfiConverterRustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeVisit: FfiConverterRustBuffer {
+    typealias SwiftType = [Visit]
+
+    public static func write(_ value: [Visit], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeVisit.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Visit] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Visit]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeVisit.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeWatch: FfiConverterRustBuffer {
     typealias SwiftType = [Watch]
 
@@ -5715,6 +5928,33 @@ private func uniffiForeignFutureDroppedCallback(handle: UInt64) {
 // For testing
 public func uniffiForeignFutureHandleCountEquities() -> Int {
     UNIFFI_FOREIGN_FUTURE_HANDLE_MAP.count
+}
+/**
+ * The training rows: for every company visited, every day from its first
+ * visit to `horizon` days before `today` (so each label is known), one
+ * row. `marked` names the companies marked to keep.
+ */
+public func attentionSamples(visits: [Visit], marked: [String], today: Int32, horizon: Int32) -> [AttentionRow]  {
+    return try!  FfiConverterSequenceTypeAttentionRow.lift(try! rustCall() {
+    uniffi_equities_fn_func_attention_samples(
+        FfiConverterSequenceTypeVisit.lower(visits),
+        FfiConverterSequenceString.lower(marked),
+        FfiConverterInt32.lower(today),
+        FfiConverterInt32.lower(horizon),$0
+    )
+})
+}
+/**
+ * Today's rows, to score: one for each company visited or marked.
+ */
+public func attentionToday(visits: [Visit], marked: [String], today: Int32) -> [AttentionRow]  {
+    return try!  FfiConverterSequenceTypeAttentionRow.lift(try! rustCall() {
+    uniffi_equities_fn_func_attention_today(
+        FfiConverterSequenceTypeVisit.lower(visits),
+        FfiConverterSequenceString.lower(marked),
+        FfiConverterInt32.lower(today),$0
+    )
+})
 }
 /**
  * A company's characteristics from the latest points of its series, as an
@@ -6154,6 +6394,12 @@ private let initializationResult: InitializationResult = {
     let scaffolding_contract_version = ffi_equities_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
+    }
+    if (uniffi_equities_checksum_func_attention_samples() != 33774) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_attention_today() != 39615) {
+        return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_characteristics_from_series() != 38257) {
         return InitializationResult.apiChecksumMismatch

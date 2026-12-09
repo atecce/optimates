@@ -658,6 +658,12 @@ public protocol LocalStoreProtocol: AnyObject, Sendable {
      */
     func habits() throws  -> [Habit]
     
+    /**
+     * Every visit this device keeps, by ticker (all of them, not a habit's
+     * last few): what lib's attention rows are made from.
+     */
+    func visitLog() throws  -> [Visit]
+    
 }
 /**
  * The device's store of companies: a SQLite file in the app's container.
@@ -986,6 +992,18 @@ open func habit(ticker: String)throws  -> Habit?  {
 open func habits()throws  -> [Habit]  {
     return try  FfiConverterSequenceTypeHabit.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
     uniffi_equities_apple_fn_method_localstore_habits(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * Every visit this device keeps, by ticker (all of them, not a habit's
+     * last few): what lib's attention rows are made from.
+     */
+open func visitLog()throws  -> [Visit]  {
+    return try  FfiConverterSequenceTypeVisit.lift(try rustCallWithError(FfiConverterTypeLocalError_lift) {
+    uniffi_equities_apple_fn_method_localstore_visit_log(
             self.uniffiCloneHandle(),$0
     )
 })
@@ -1755,6 +1773,31 @@ fileprivate struct FfiConverterSequenceTypeMarket: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeVisit: FfiConverterRustBuffer {
+    typealias SwiftType = [Visit]
+
+    public static func write(_ value: [Visit], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeVisit.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Visit] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Visit]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeVisit.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeModelValue: FfiConverterRustBuffer {
     typealias SwiftType = [ModelValue]
 
@@ -1902,6 +1945,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_method_localstore_habits() != 44795) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_method_localstore_visit_log() != 22231) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_method_syncprogress_line() != 30203) {

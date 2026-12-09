@@ -28,6 +28,10 @@ protocol CompanyPage {
     /// The brief's figures beyond the statements and the market: the
     /// company's own operating metrics, each its latest and a year before.
     func briefExtras(_ lines: [Source: [Point]]) -> [String]
+    /// What the page says about the company that might draw the owner to it,
+    /// as features for the attention model learned on the device
+    /// (Attention.swift), by name: the same names for every company.
+    var attentionSignals: [String: Double] { get }
 }
 
 /// A chart of one company's: its lines by item, each a stock (balance
@@ -47,6 +51,12 @@ extension CompanyPage {
     var panels: [CompanyPanel] { [] }
     var metricPanels: [MetricPanel] { [] }
     var briefContext: String? { tagline }
+
+    /// By default: whether a report is written about it, and whether it has
+    /// a page of its own.
+    var attentionSignals: [String: Double] {
+        ["report": branches.isEmpty ? 0 : 1, "ownPage": CompanyPages.hasOwnPage(ticker) ? 1 : 0]
+    }
 
     /// By default: every line of its metric panels, the latest reading and
     /// the one about a year before it.
@@ -235,6 +245,9 @@ enum CompanyPages {
     static func page(for ticker: String) -> CompanyPage {
         special[ticker.uppercased()] ?? DefaultPage(ticker: ticker.uppercased())
     }
+
+    /// Whether the company has a page of its own, beyond the default.
+    static func hasOwnPage(_ ticker: String) -> Bool { special[ticker.uppercased()] != nil }
 }
 
 /// A company's branches as rows, at the top of its view.

@@ -13,6 +13,8 @@ struct ContentView: View {
     /// the top of the list, never in a sheet over it. The app keeps working
     /// from what's on the device.
     @State private var needsSignIn = false
+    /// What the device has learned the owner opens (Attention.swift).
+    @State private var attention: AttentionModel?
     /// Bumped after the settings change, to load the companies again.
     @State private var loads = 0
 
@@ -52,6 +54,9 @@ struct ContentView: View {
                     Label("Semiconductors", systemImage: "cpu").tag(SemisView.tag)
                     Label("Funds", systemImage: "square.stack.3d.up").tag(FundsView.tag)
                     Label("Commodities", systemImage: "drop").tag(CommoditiesView.tag)
+                }
+                if search.isEmpty, let attention, !attention.ranked.isEmpty {
+                    LikelyNext(model: attention)
                 }
                 ForEach(filtered, id: \.self) { Text($0.uppercased()).tag($0) }
             }
@@ -94,6 +99,7 @@ struct ContentView: View {
                 Text("Choose a company").foregroundStyle(.secondary)
             }
         }
+        .task { attention = await Attention.fit() }
         .sheet(isPresented: $showSettings) {
             SettingsView { loads += 1 }
         }
