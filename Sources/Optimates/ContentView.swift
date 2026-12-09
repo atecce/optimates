@@ -9,6 +9,10 @@ struct ContentView: View {
     @State private var error: String?
     @State private var loading = true
     @State private var showSettings = false
+    /// The server couldn't be reached, or wants a sign-in: said in a line at
+    /// the top of the list, never in a sheet over it. The app keeps working
+    /// from what's on the device.
+    @State private var needsSignIn = false
     /// Bumped after the settings change, to load the companies again.
     @State private var loads = 0
 
@@ -20,6 +24,23 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $ticker) {
+                if let error {
+                    // Offline or signed out: a line, not a wall.
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: needsSignIn ? "person.crop.circle.badge.exclamationmark" : "wifi.slash")
+                            .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(needsSignIn ? "Signed out of the server: showing what's on this device" : "Server unreachable: showing what's on this device")
+                                .font(.caption)
+                            Text(error).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                        if needsSignIn {
+                            Spacer()
+                            Button("Sign in") { showSettings = true }.font(.caption).buttonStyle(.borderless)
+                        }
+                    }
+                    .selectionDisabled()
+                }
                 if search.isEmpty {
                     Label("Portfolio", systemImage: "chart.pie").tag(PortfolioView.tag)
                     Label("Money", systemImage: "banknote").tag(MoneyView.tag)
@@ -39,15 +60,7 @@ struct ContentView: View {
                 // In the list, so a phone shows it too (its detail pane is
                 // hidden until a company is picked).
                 .overlay {
-                    if loading {
-                        ProgressView()
-                    } else if let error {
-                        VStack(spacing: 12) {
-                            Text(error).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                            Button("Server settings") { showSettings = true }
-                        }
-                        .padding()
-                    }
+                    if loading && tickers.isEmpty { ProgressView() }
                 }
                 .toolbar {
                     ToolbarItem {
@@ -85,36 +98,44 @@ struct ContentView: View {
             SettingsView { loads += 1 }
         }
         .task(id: loads) {
-            // The list kept from last time, at once; then the API's.
-            if tickers.isEmpty, let (kept, _) = ReplyCache.shared.get(Equities_V1_TickersResponse.self, "tickers") {
-                tickers = kept.tickers
+            // The read layers: the device first (the companies it keeps, and
+            // the list kept from last time), at once; then the API's.
+            if tickers.isEmpty {
+                tickers = Self.onDevice()
                 openFromEnvironment()
             }
             loading = tickers.isEmpty
             defer { loading = false }
             do {
                 let reply = try await ReplyCache.shared.fetch("tickers", .tickers, Equities_V1_TickersRequest())
-                tickers = reply.tickers
-                error = nil
+                tickers = reply.tickers + Self.onDevice().filter { !reply.tickers.contains($0) }
+                (error, needsSignIn) = (nil, false)
                 openFromEnvironment()
                 // Through to the API: bring the pinned replies up to date.
                 await ReplyCache.shared.refreshPinned()
             } catch where isCancellation(error) {
                 // A newer load replaces this one.
             } catch {
-                // With a kept list, keep showing it (offline, say).
-                if tickers.isEmpty { self.error = describe(error) }
-                // Nothing configured, as on a new phone: ask.
-                switch error {
-                case APIError.signIn: showSettings = true
-                default: break
-                }
+                // Said in a line at the top; the list stays what the device
+                // has. The settings open only when asked (the line's button).
+                self.error = describe(error)
+                if case APIError.signIn = error { needsSignIn = true } else { needsSignIn = false }
             }
         }
     }
 
     /// EQUITIES_TICKER=aapl opens a company at launch (simulator.sh), and
     /// EQUITIES_TICKER=portfolio the portfolio, EQUITIES_TICKER=macro π and r.
+    /// The companies this device has without the server: the list kept from
+    /// the last reply, and every company it keeps or has visited (its
+    /// habits, in its own store, synced across the owner's devices).
+    @MainActor static func onDevice() -> [String] {
+        var all = ReplyCache.shared.get(Equities_V1_TickersResponse.self, "tickers")?.0.tickers ?? []
+        let visited = ((try? LocalCompanies.store?.habits()) ?? []).map { $0.ticker.uppercased() }
+        for t in visited where !all.contains(t) { all.append(t) }
+        return all
+    }
+
     private func openFromEnvironment() {
         guard ticker == nil, let t = ProcessInfo.processInfo.environment["EQUITIES_TICKER"]?.uppercased() else { return }
         switch t {
