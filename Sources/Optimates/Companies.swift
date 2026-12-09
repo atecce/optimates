@@ -32,6 +32,21 @@ protocol CompanyPage {
     /// as features for the attention model learned on the device
     /// (Attention.swift), by name: the same names for every company.
     var attentionSignals: [String: Double] { get }
+    /// Models fitted on the device to this company's own series
+    /// (Learners.swift): each a target predicted from features a quarter
+    /// or more before it.
+    var learners: [CompanyLearner] { get }
+}
+
+/// What a model learned on the device predicts, and from what: the target
+/// series, the features, how many quarters the features lead it.
+struct CompanyLearner {
+    let title: String
+    let target: (String, Source)
+    let features: [(String, Source)]
+    var lag: UInt32 = 1
+
+    var sources: [Source] { [target.1] + features.map(\.1) }
 }
 
 /// A chart of one company's: its lines by item, each a stock (balance
@@ -51,6 +66,18 @@ extension CompanyPage {
     var panels: [CompanyPanel] { [] }
     var metricPanels: [MetricPanel] { [] }
     var briefContext: String? { tagline }
+
+    /// By default: next quarter's revenue, from this quarter's revenue,
+    /// operating cash flow and research and development.
+    var learners: [CompanyLearner] { [Self.revenueLearner] }
+
+    static var revenueLearner: CompanyLearner {
+        CompanyLearner(title: "revenue next quarter, from this quarter's revenue, cash flow and R&D",
+                       target: ("revenue", .reported(.revenue, .quarter)),
+                       features: [("revenue", .reported(.revenue, .quarter)),
+                                  ("operating cash flow", .reported(.netCashProvidedByOperatingActivities, .quarter)),
+                                  ("R&D", .reported(.researchAndDevelopment, .quarter))])
+    }
 
     /// By default: whether a report is written about it, and whether it has
     /// a page of its own.
@@ -190,6 +217,12 @@ struct DuolingoPage: CompanyPage {
     let ticker = "DUOL"
     var tagline: String? { "A free language app, paid for by its subscribers" }
     var briefContext: String? { "A free language-learning app paid for by the minority who subscribe: what matters is daily users against paid subscribers and bookings, and whether money keeps up with users." }
+    var learners: [CompanyLearner] {[
+        CompanyLearner(title: "bookings next quarter, from this quarter's daily users and paid subscribers",
+                       target: ("total bookings", .metric("total_bookings")),
+                       features: [("daily active users", .metric("daily_active_users")), ("paid subscribers", .metric("paid_subscribers"))]),
+        Self.revenueLearner,
+    ]}
 
     var metricPanels: [MetricPanel] {[
         MetricPanel(title: "users: daily and monthly active (millions)", lines: [

@@ -256,10 +256,13 @@ struct Dashboard: View {
 
     /// Every line of both tabs, for both flow periods: what to fetch.
     private var allSources: [Source] {
-        (stocks + flows).flatMap { $0.lines.map(\.1) }
+        // What the page's learners read (Learners.swift).
+        let learned: [Source] = CompanyPages.page(for: ticker).learners.flatMap(\.sources)
+        return (stocks + flows).flatMap { $0.lines.map(\.1) }
             // Every model's market values come together, so the menu switches
             // without a fetch.
             + [.valuation(chosenModel)]
+            + learned
             + flows.flatMap { $0.lines.map(\.1) }.compactMap {
                 if case let .reported(item, _) = $0 { return .reported(item, .year) }
                 return nil
@@ -453,6 +456,7 @@ struct Dashboard: View {
                 // (Companies.swift).
                 CompanyBranches(page: CompanyPages.page(for: ticker))
                 CompanyBrief(page: CompanyPages.page(for: ticker), data: data)
+                LearnersView(page: CompanyPages.page(for: ticker), data: data)
                 // Every company's (Companies.swift): what sets it apart,
                 // and which models value it best.
                 StandoutsView(standouts: standoutList)

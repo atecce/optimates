@@ -2245,6 +2245,147 @@ public func FfiConverterTypeHttpReply_lower(_ value: HttpReply) -> RustBuffer {
 }
 
 
+public struct Lagged: Equatable, Hashable {
+    /**
+     * Oldest first: every quarter with the target and all the features.
+     */
+    public var rows: [LaggedRow]
+    /**
+     * The quarter after the latest with all the features, to predict:
+     * None when its target is already known, or a feature is missing.
+     */
+    public var next: LaggedRow?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Oldest first: every quarter with the target and all the features.
+         */rows: [LaggedRow], 
+        /**
+         * The quarter after the latest with all the features, to predict:
+         * None when its target is already known, or a feature is missing.
+         */next: LaggedRow?) {
+        self.rows = rows
+        self.next = next
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Lagged: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeLagged: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Lagged {
+        return
+            try Lagged(
+                rows: FfiConverterSequenceTypeLaggedRow.read(from: &buf), 
+                next: FfiConverterOptionTypeLaggedRow.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Lagged, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeLaggedRow.write(value.rows, into: &buf)
+        FfiConverterOptionTypeLaggedRow.write(value.next, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLagged_lift(_ buf: RustBuffer) throws -> Lagged {
+    return try FfiConverterTypeLagged.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLagged_lower(_ value: Lagged) -> RustBuffer {
+    return FfiConverterTypeLagged.lower(value)
+}
+
+
+/**
+ * One quarter's target and the features `lag` quarters before it.
+ */
+public struct LaggedRow: Equatable, Hashable {
+    /**
+     * The target's quarter: year × 4 + (quarter − 1).
+     */
+    public var quarter: Int32
+    /**
+     * NaN for the quarter to come.
+     */
+    public var target: Double
+    public var features: [Double]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The target's quarter: year × 4 + (quarter − 1).
+         */quarter: Int32, 
+        /**
+         * NaN for the quarter to come.
+         */target: Double, features: [Double]) {
+        self.quarter = quarter
+        self.target = target
+        self.features = features
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension LaggedRow: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeLaggedRow: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> LaggedRow {
+        return
+            try LaggedRow(
+                quarter: FfiConverterInt32.read(from: &buf), 
+                target: FfiConverterDouble.read(from: &buf), 
+                features: FfiConverterSequenceDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: LaggedRow, into buf: inout [UInt8]) {
+        FfiConverterInt32.write(value.quarter, into: &buf)
+        FfiConverterDouble.write(value.target, into: &buf)
+        FfiConverterSequenceDouble.write(value.features, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLaggedRow_lift(_ buf: RustBuffer) throws -> LaggedRow {
+    return try FfiConverterTypeLaggedRow.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLaggedRow_lower(_ value: LaggedRow) -> RustBuffer {
+    return FfiConverterTypeLaggedRow.lower(value)
+}
+
+
 public struct ListItem: Equatable, Hashable {
     public var text: String
     /**
@@ -5035,6 +5176,30 @@ fileprivate struct FfiConverterOptionTypeDistribution: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeLaggedRow: FfiConverterRustBuffer {
+    typealias SwiftType = LaggedRow?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeLaggedRow.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeLaggedRow.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeMove: FfiConverterRustBuffer {
     typealias SwiftType = Move?
 
@@ -5407,6 +5572,31 @@ fileprivate struct FfiConverterSequenceTypeHeld: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeLaggedRow: FfiConverterRustBuffer {
+    typealias SwiftType = [LaggedRow]
+
+    public static func write(_ value: [LaggedRow], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeLaggedRow.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [LaggedRow] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [LaggedRow]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeLaggedRow.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeListItem: FfiConverterRustBuffer {
     typealias SwiftType = [ListItem]
 
@@ -5699,6 +5889,31 @@ fileprivate struct FfiConverterSequenceSequenceString: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterSequenceString.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceSequenceTypeObservation: FfiConverterRustBuffer {
+    typealias SwiftType = [[Observation]]
+
+    public static func write(_ value: [[Observation]], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterSequenceTypeObservation.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [[Observation]] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [[Observation]]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterSequenceTypeObservation.read(from: &buf))
         }
         return seq
     }
@@ -6037,6 +6252,18 @@ public func moveAround(dates: [String], closes: [Double], date: String, after: U
         FfiConverterSequenceDouble.lower(closes),
         FfiConverterString.lower(date),
         FfiConverterUInt32.lower(after),$0
+    )
+})
+}
+/**
+ * The target and features lined up, the features `lag` quarters earlier.
+ */
+public func lagged(target: [Observation], features: [[Observation]], lag: UInt32) -> Lagged  {
+    return try!  FfiConverterTypeLagged_lift(try! rustCall() {
+    uniffi_equities_fn_func_lagged(
+        FfiConverterSequenceTypeObservation.lower(target),
+        FfiConverterSequenceSequenceTypeObservation.lower(features),
+        FfiConverterUInt32.lower(lag),$0
     )
 })
 }
@@ -6420,6 +6647,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_move_around() != 40126) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_lagged() != 16877) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_wash_watch() != 30392) {
