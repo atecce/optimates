@@ -3382,6 +3382,67 @@ public func FfiConverterTypeRow_lower(_ value: Row) -> RustBuffer {
 
 
 /**
+ * Friedman's first benchmark (Friedman 1991; Breiman 1996): ten features
+ * uniform on [0, 1], five of which matter, y = 10 sin(π x₁ x₂) + 20 (x₃ −
+ * ½)² + 10 x₄ + 5 x₅ + noise (standard normal). Rows by a seeded
+ * generator, so every device makes the same table. With `classify`, the
+ * label is y above its median (14.4).
+ */
+public struct Table: Equatable, Hashable {
+    public var x: [[Double]]
+    public var y: [Double]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(x: [[Double]], y: [Double]) {
+        self.x = x
+        self.y = y
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Table: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeTable: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Table {
+        return
+            try Table(
+                x: FfiConverterSequenceSequenceDouble.read(from: &buf), 
+                y: FfiConverterSequenceDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Table, into buf: inout [UInt8]) {
+        FfiConverterSequenceSequenceDouble.write(value.x, into: &buf)
+        FfiConverterSequenceDouble.write(value.y, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTable_lift(_ buf: RustBuffer) throws -> Table {
+    return try FfiConverterTypeTable.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTable_lower(_ value: Table) -> RustBuffer {
+    return FfiConverterTypeTable.lower(value)
+}
+
+
+/**
  * One company at a date: what the models value it from. The fields of
  * `valuation::Company`.
  */
@@ -4897,6 +4958,99 @@ public func FfiConverterTypeKeybaseError_lower(_ value: KeybaseError) -> RustBuf
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Which learner, and its settings.
+ */
+
+public enum Learner: Equatable, Hashable {
+    
+    /**
+     * Least squares, with a constant (stats::least_squares).
+     */
+    case linear
+    /**
+     * Logistic regression, with a constant, by Newton's method.
+     */
+    case logistic
+    /**
+     * Gradient-boosted trees: `classify` for log loss (the chance of the
+     * positive class), else squared loss.
+     */
+    case boostedTrees(rounds: UInt32, depth: UInt32, learningRate: Double, classify: Bool
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Learner: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeLearner: FfiConverterRustBuffer {
+    typealias SwiftType = Learner
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Learner {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .linear
+        
+        case 2: return .logistic
+        
+        case 3: return .boostedTrees(rounds: try FfiConverterUInt32.read(from: &buf), depth: try FfiConverterUInt32.read(from: &buf), learningRate: try FfiConverterDouble.read(from: &buf), classify: try FfiConverterBool.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: Learner, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .linear:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .logistic:
+            writeInt(&buf, Int32(2))
+        
+        
+        case let .boostedTrees(rounds,depth,learningRate,classify):
+            writeInt(&buf, Int32(3))
+            FfiConverterUInt32.write(rounds, into: &buf)
+            FfiConverterUInt32.write(depth, into: &buf)
+            FfiConverterDouble.write(learningRate, into: &buf)
+            FfiConverterBool.write(classify, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLearner_lift(_ buf: RustBuffer) throws -> Learner {
+    return try FfiConverterTypeLearner.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLearner_lower(_ value: Learner) -> RustBuffer {
+    return FfiConverterTypeLearner.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
 public enum Period: Equatable, Hashable {
     
@@ -5872,6 +6026,31 @@ fileprivate struct FfiConverterSequenceOptionDouble: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceSequenceDouble: FfiConverterRustBuffer {
+    typealias SwiftType = [[Double]]
+
+    public static func write(_ value: [[Double]], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterSequenceDouble.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [[Double]] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [[Double]]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterSequenceDouble.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceSequenceString: FfiConverterRustBuffer {
     typealias SwiftType = [[String]]
 
@@ -6252,6 +6431,30 @@ public func moveAround(dates: [String], closes: [Double], date: String, after: U
         FfiConverterSequenceDouble.lower(closes),
         FfiConverterString.lower(date),
         FfiConverterUInt32.lower(after),$0
+    )
+})
+}
+/**
+ * `train_x` rows of features (each the same length), `train_y` targets
+ * (0 or 1 for a classifier); the predictions for `test_x`. Empty when it
+ * can't be fitted (too few rows, a singular system).
+ */
+public func fitPredict(learner: Learner, trainX: [[Double]], trainY: [Double], testX: [[Double]]) -> [Double]  {
+    return try!  FfiConverterSequenceDouble.lift(try! rustCall() {
+    uniffi_equities_fn_func_fit_predict(
+        FfiConverterTypeLearner_lower(learner),
+        FfiConverterSequenceSequenceDouble.lower(trainX),
+        FfiConverterSequenceDouble.lower(trainY),
+        FfiConverterSequenceSequenceDouble.lower(testX),$0
+    )
+})
+}
+public func friedman(rows: UInt32, seed: UInt64, classify: Bool) -> Table  {
+    return try!  FfiConverterTypeTable_lift(try! rustCall() {
+    uniffi_equities_fn_func_friedman(
+        FfiConverterUInt32.lower(rows),
+        FfiConverterUInt64.lower(seed),
+        FfiConverterBool.lower(classify),$0
     )
 })
 }
@@ -6647,6 +6850,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_move_around() != 40126) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_fit_predict() != 616) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_friedman() != 4501) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_lagged() != 16877) {

@@ -54,6 +54,7 @@ struct ContentView: View {
                     Label("Semiconductors", systemImage: "cpu").tag(SemisView.tag)
                     Label("Funds", systemImage: "square.stack.3d.up").tag(FundsView.tag)
                     Label("Commodities", systemImage: "drop").tag(CommoditiesView.tag)
+                    Label("Apple against Rust", systemImage: "gauge.with.dots.needle.50percent").tag(BenchmarkView.tag)
                 }
                 if search.isEmpty, let attention, !attention.ranked.isEmpty {
                     LikelyNext(model: attention)
@@ -91,6 +92,8 @@ struct ContentView: View {
                 SemisView()
             } else if ticker == CommoditiesView.tag {
                 CommoditiesView()
+            } else if ticker == BenchmarkView.tag {
+                BenchmarkView()
             } else if ticker == FundsView.tag {
                 FundsView { listing in ticker = listing }
             } else if let ticker {
