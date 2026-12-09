@@ -21,4 +21,4 @@ for day in $($PSQL -At financials -c "SELECT DISTINCT snapshot FROM lease_quote 
     $KEYBASE fs cp $f $dest/$day.csv.gz
   fi
 done
-../../target/release/cloudkit-upload --environment production --source leases --period weekly mirror/*.csv.gz
+for env in development production; do ../../target/release/cloudkit-upload --environment $env --source leases --period weekly mirror/*.csv.gz; done

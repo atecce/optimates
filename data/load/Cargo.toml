@@ -7,6 +7,7 @@ edition = "2024"
 # sources. See README.md.
 
 [dependencies]
+cloudkit = { path = "../cloudkit" }
 edgar = { path = "../edgar", default-features = false }
 edinet = { path = "../edinet", default-features = false }
 mops = { path = "../mops", default-features = false }
@@ -107,3 +108,7 @@ path = "src/bin/hud.rs"
 [[bin]]
 name = "load-leases"
 path = "src/bin/leases.rs"
+
+[[bin]]
+name = "lease-alerts"
+path = "src/bin/lease_alerts.rs"

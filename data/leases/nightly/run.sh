@@ -14,4 +14,5 @@ wait_for "/opt/homebrew/opt/postgresql@17/bin/pg_isready -q" 600 || exit 1
 ./leases/fetch-udr.sh >> $log 2>&1
 ./target/release/load-leases leases/cache >> $log 2>&1 || exit 1
 ./leases/mirror.sh >> $log 2>&1
+./target/release/lease-alerts >> $log 2>&1
 mark_ok pub.atec.leases

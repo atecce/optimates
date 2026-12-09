@@ -116,4 +116,29 @@ impl Client {
         }
         Ok(())
     }
+
+    /// An alert for the owner's devices: an Alert record, which the apps'
+    /// subscription turns into a push notification (on the phone, and the
+    /// watch beside it) when it's created. `name` keeps it from being sent
+    /// twice: one already there is left alone (Ok(false)).
+    pub fn alert(&self, name: &str, kind: &str, title: &str, body: &str, url: &str) -> Result<bool, Box<dyn Error>> {
+        let now = chrono::Utc::now().timestamp();
+        let reply = self.post("records/modify", &json!({
+            "operations": [{
+                "operationType": "create",
+                "record": {
+                    "recordName": name, "recordType": "Alert",
+                    "fields": {
+                        "kind": { "value": kind }, "title": { "value": title }, "body": { "value": body },
+                        "url": { "value": url }, "sentAt": { "value": now },
+                    }
+                }
+            }]
+        }))?;
+        match reply["records"][0].get("serverErrorCode").and_then(|e| e.as_str()) {
+            None => Ok(true),
+            Some("CONFLICT") => Ok(false),
+            Some(err) => Err(format!("{}: {} {}", name, err, reply["records"][0]["reason"]).into()),
+        }
+    }
 }

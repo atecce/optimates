@@ -1972,6 +1972,7 @@ dependencies = [
  "bea",
  "calamine 0.38.0",
  "chrono",
+ "cloudkit",
  "csv",
  "edgar",
  "edinet",
