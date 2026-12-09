@@ -30,6 +30,8 @@ extension Equities_V1_WashWatch {
 /// still claimable, then this year's total.
 struct WashSales: View {
     let watch: [Equities_V1_WashWatch]
+    /// Computed on this device, from the records mirrored in iCloud.
+    var onDevice = false
     @State private var showDeferred = false
 
     var body: some View {
@@ -70,7 +72,7 @@ struct WashSales: View {
             } header: {
                 Text("Wash sales")
             } footer: {
-                Text("A loss is washed by a purchase of the same security 30 days either side, in any account (the IRA and the managed account too); washed, it rides in the new shares until they're sold clean. Washed this year: \(money(washed)). From the brokerage records; the 1099-B is the record.")
+                Text("A loss is washed by a purchase of the same security 30 days either side, in any account (the IRA and the managed account too); washed, it rides in the new shares until they're sold clean. Washed this year: \(money(washed)). From the brokerage records\(onDevice ? ", computed on this device" : ""); the 1099-B is the record.")
             }
         }
     }

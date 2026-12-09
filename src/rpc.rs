@@ -48,6 +48,11 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/equities.v1.Equities/Credentials", post(credentials))
         .route("/equities.v1.Equities/Macro", post(macro_series))
         .route("/equities.v1.Equities/Fund", post(fund))
+        .route("/equities.v1.Equities/Rents", post(rents))
+        .route("/equities.v1.Equities/Prices", post(prices))
+        .route("/equities.v1.Equities/Transactions", post(transactions))
+        .route("/equities.v1.Equities/Leases", post(leases))
+        .route("/equities.v1.Equities/LeaseTerms", post(lease_terms))
         .route("/equities.v1.Equities/Valuation", post(valuation))
 }
 
@@ -215,7 +220,37 @@ async fn dashboard(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes)
             });
         }
     }
-    Ok(codec.encode(&pb::DashboardResponse { series, valuation_models, market }))
+    // What the company says about its people: each filing's reading, by the
+    // listing's issuer (or the ticker it was read under).
+    let mut labor = Vec::new();
+    if req.labor {
+        let rows = app.client().await?.query(
+            "SELECT accession, form, report_date, filed, employees, median_pay, pay_ratio, sentence FROM labor
+             WHERE ticker = upper($1) OR cik = (SELECT i.cik FROM listing l JOIN issuer i ON i.id = l.issuer_id WHERE l.ticker = upper($1) LIMIT 1)
+             ORDER BY filed", &[&req.ticker]).await?;
+        let day = |d: Option<NaiveDate>| d.map(|d| (d - epoch).num_days() as i32).unwrap_or(0);
+        for r in rows {
+            labor.push(pb::LaborFact {
+                accession: r.get(0), form: r.get(1), report_epoch_day: day(r.get(2)), filed_epoch_day: day(Some(r.get(3))),
+                employees: r.get(4), median_pay: r.get(5), pay_ratio: r.get(6), sentence: r.get(7),
+            });
+        }
+    }
+    // The operating metrics it reports in prose, by ticker or issuer.
+    let mut metrics = Vec::new();
+    if req.metrics {
+        let rows = app.client().await?.query(
+            "SELECT accession, metric, period, value, filed, sentence FROM company_metric
+             WHERE ticker = upper($1) OR cik = (SELECT i.cik FROM listing l JOIN issuer i ON i.id = l.issuer_id WHERE l.ticker = upper($1) LIMIT 1)
+             ORDER BY filed", &[&req.ticker]).await?;
+        for r in rows {
+            metrics.push(pb::CompanyMetric {
+                accession: r.get(0), metric: r.get(1), period: r.get(2), value: r.get(3),
+                filed_epoch_day: (r.get::<_, NaiveDate>(4) - epoch).num_days() as i32, sentence: r.get(5),
+            });
+        }
+    }
+    Ok(codec.encode(&pb::DashboardResponse { series, valuation_models, market, labor, metrics }))
 }
 
 /// The most FRED series one Macro call may ask for.
@@ -715,14 +750,11 @@ async fn wash_watch(db: &tokio_postgres::Client) -> Result<Vec<pb::WashWatch>, C
          WHERE t.security_id IS NOT NULL", &[]).await?
         .iter().map(|r| lots::Row { account: r.get(0), security: r.get(1), kind: r.get(2), date: r.get(3), ty: r.get(4),
                                     quantity: r.get(5), amount: r.get(6), ira: r.get(7) }).collect();
-    let (taxable, everywhere) = lots::trades(&rows);
-    let book = lots::book(&taxable);
-    let washes = lots::wash_sales(&book.realized, &everywhere);
-    let deferred = lots::follow(&washes, &book.realized, &everywhere, |a| a.contains("IRA"));
     let today = chrono::Local::now().date_naive();
     let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
     let day = |d: Option<NaiveDate>| d.map(|d| (d - epoch).num_days() as i32).unwrap_or(0);
-    Ok(lots::watch(today, &book.realized, &everywhere, &washes, &deferred).into_iter().map(|w| pb::WashWatch {
+    // The phone runs the same, from the rows mirrored in iCloud (Washes.swift).
+    Ok(lots::wash_watch(today, rows).into_iter().map(|w| pb::WashWatch {
         security: w.security, no_buy_until_epoch_day: day(w.no_buy_until), recent_loss: w.recent_loss,
         no_loss_sale_until_epoch_day: day(w.no_loss_sale_until), bought_in: w.bought_in,
         deferred: w.deferred, washed_this_year: w.washed_this_year,
@@ -805,6 +837,8 @@ mod tests {
             periods: vec![pb::Period::Quarter as i32],
             valuation_models: false,
             market_days: true,
+            labor: false,
+            metrics: false,
         };
         let response = pb::DashboardResponse {
             series: vec![
@@ -819,6 +853,8 @@ mod tests {
                 ticker: "7203.T".into(), date: 1, currency: records::v1::Currency::Jpy as i32, close: 0.25, market_cap: 2.0,
                 book: Some(1.0), income: None, average_book: None, cost_of_equity: None, persistence: None,
             }],
+            labor: vec![],
+            metrics: vec![],
         };
         (request, response)
     }
@@ -889,5 +925,228 @@ mod tests {
     #[test]
     fn periods_and_fields_cover_the_store() {
         assert_eq!(PERIODS.map(|x| x.1), crate::PERIODS);
+    }
+}
+
+/// Rents by market from every source in the store, each source's latest
+/// reading per market (RentsResponse); the devices key them by metro.
+async fn rents(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Result<Response, ConnectError> {
+    let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
+    let _req: pb::RentsRequest = codec.decode(&body)?;
+    let client = app.client().await?;
+    let mut rents = Vec::new();
+    // The landlords' tables: the latest quarter each reported each market.
+    for r in client.query(
+        "SELECT DISTINCT ON (ticker, market, metric) ticker, market, metric, period, value FROM market_metric
+         ORDER BY ticker, market, metric, filed DESC", &[]).await? {
+        rents.push(pb::MarketRent { source: r.get(0), market: r.get(1), metric: r.get(2), period: r.get(3), value: r.get(4) });
+    }
+    // HUD's two-bedroom Fair Market Rent for each metro, its latest year.
+    for r in client.query(
+        "SELECT DISTINCT ON (entity) area_name, year, two_bedroom FROM hud_fmr WHERE zip = '' AND two_bedroom IS NOT NULL
+         ORDER BY entity, year DESC", &[]).await? {
+        rents.push(pb::MarketRent { source: "HUD".into(), market: r.get(0), metric: "two_bedroom".into(),
+                                    period: r.get::<_, i32>(1).to_string(), value: r.get(2) });
+    }
+    // Inside Airbnb's cities, their latest snapshot: listings, the share
+    // asking 30 nights or more, the median price a night.
+    for r in client.query(
+        "WITH latest AS (SELECT state, city, max(snapshot) s FROM airbnb_listing GROUP BY 1, 2)
+         SELECT a.city, l.s::text, count(*)::float8, 100.0 * avg((a.minimum_nights >= 30)::int)::float8,
+                percentile_cont(0.5) WITHIN GROUP (ORDER BY a.price)::float8
+         FROM airbnb_listing a JOIN latest l ON l.state = a.state AND l.city = a.city AND l.s = a.snapshot
+         GROUP BY a.city, l.s", &[]).await? {
+        let (city, snapshot): (String, String) = (r.get(0), r.get(1));
+        for (metric, value) in [("listings", r.get::<_, f64>(2)), ("share_30_nights", r.get(3)), ("median_price", r.get::<_, Option<f64>>(4).unwrap_or(0.0))] {
+            rents.push(pb::MarketRent { source: "Inside Airbnb".into(), market: city.clone(), metric: metric.into(), period: snapshot.clone(), value });
+        }
+    }
+    Ok(codec.encode(&pb::RentsResponse { rents }))
+}
+
+/// Daily closes for the symbols asked (stooq_day), as records.
+async fn prices(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Result<Response, ConnectError> {
+    let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
+    let req: pb::PricesRequest = codec.decode(&body)?;
+    let symbols: Vec<String> = req.symbols.iter().map(|s| s.trim().to_uppercase()).filter(|s| !s.is_empty()).take(50).collect();
+    let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+    let since = epoch + chrono::Days::new(req.since_epoch_day.max(0) as u64);
+    let client = app.client().await?;
+    let mut series: Vec<pb::PriceSeries> = symbols.iter().map(|s| pb::PriceSeries { symbol: s.clone(), closes: vec![] }).collect();
+    for r in client.query("SELECT symbol, date, close FROM stooq_day WHERE symbol = ANY($1) AND date >= $2 ORDER BY symbol, date", &[&symbols, &since]).await? {
+        let symbol: String = r.get(0);
+        if let Some(s) = series.iter_mut().find(|s| s.symbol == symbol) {
+            s.closes.push(pb::Point { epoch_day: (r.get::<_, NaiveDate>(1) - epoch).num_days() as i32, value: r.get(2) });
+        }
+    }
+    Ok(codec.encode(&pb::PricesResponse { series }))
+}
+
+/// The owner's transactions and latest holdings, as the store keeps them.
+async fn transactions(State(app): State<Arc<App>>, who: Option<Extension<crate::access::Identity>>, headers: HeaderMap, body: Bytes)
+    -> Result<Response, ConnectError>
+{
+    let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
+    let req: pb::TransactionsRequest = codec.decode(&body)?;
+    owner_only(&app, who.as_deref(), "the portfolio")?;
+    let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+    let since = epoch + chrono::Days::new(req.since_epoch_day.max(0) as u64);
+    let day = |d: NaiveDate| (d - epoch).num_days() as i32;
+    let db = app.client().await?;
+    let transactions = db.query(
+        "SELECT t.transaction_id, a.name, coalesce(s.ticker, s.name, t.security_id, ''), coalesce(s.type, ''), t.date, coalesce(t.type, ''),
+                coalesce(t.subtype, ''), coalesce(t.quantity, 0), coalesce(t.price, 0), coalesce(t.amount, 0), coalesce(a.subtype = 'ira', false)
+         FROM portfolio_transaction t JOIN portfolio_account a USING (account_id) LEFT JOIN portfolio_security s USING (security_id)
+         WHERE t.date >= $1 ORDER BY t.date, t.transaction_id", &[&since]).await?
+        .iter().map(|r| pb::PortfolioTransaction {
+            id: r.get(0), account: r.get(1), security: r.get(2), kind: r.get(3), epoch_day: day(r.get(4)), r#type: r.get(5),
+            subtype: r.get(6), quantity: r.get(7), price: r.get(8), amount: r.get(9), ira: r.get(10),
+        }).collect();
+    let holdings = db.query(
+        "SELECT a.name, coalesce(s.ticker, s.name, h.security_id, ''), coalesce(s.type, ''), h.as_of, coalesce(h.quantity, 0), coalesce(h.price, 0)
+         FROM portfolio_holding h JOIN portfolio_account a USING (account_id) LEFT JOIN portfolio_security s USING (security_id)
+         WHERE h.as_of = (SELECT max(as_of) FROM portfolio_holding)", &[]).await?
+        .iter().map(|r| pb::PortfolioHolding {
+            account: r.get(0), security: r.get(1), kind: r.get(2), as_of_epoch_day: day(r.get(3)), quantity: r.get(4), price: r.get(5),
+        }).collect();
+    Ok(codec.encode(&pb::TransactionsResponse { transactions, holdings }))
+}
+
+/// Places to live on a short lease in a state: the landlords' units quoted
+/// at up to `max_months` (their latest reading), beside the same unit's
+/// 12-month rent; and Airbnb's listings taking stays of a month up to
+/// that many months (each city's latest snapshot).
+async fn leases(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Result<Response, ConnectError> {
+    let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
+    let req: pb::LeasesRequest = codec.decode(&body)?;
+    let state = req.state.to_uppercase();
+    let max = if req.max_months > 0 { req.max_months } else { 3 };
+    let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+    let day = |d: NaiveDate| (d - epoch).num_days() as i32;
+    let db = app.client().await?;
+    let mut listings: Vec<pb::LeaseListing> = db.query(
+        // Each unit once (furnished or not): at the longest term up to
+        // `max_months`, moving in soonest.
+        "WITH latest AS (SELECT url, max(snapshot) AS snapshot FROM lease_quote GROUP BY url)
+         SELECT * FROM (
+           SELECT DISTINCT ON (q.url, q.unit, q.furnished)
+                  q.source, p.name, p.address, p.city, p.latitude, p.longitude, q.url, q.unit, q.bedrooms, q.sqft, q.available,
+                  q.months, q.price, coalesce(y.price, 0) AS year_price, q.furnished, q.snapshot
+           FROM lease_quote q JOIN latest USING (url, snapshot) JOIN lease_property p USING (source, url)
+           LEFT JOIN lease_quote y ON y.source = q.source AND y.url = q.url AND y.snapshot = q.snapshot AND y.unit = q.unit
+                AND y.available = q.available AND y.furnished = q.furnished AND y.months = 12
+           WHERE p.state = $1 AND q.months <= $2
+           ORDER BY q.url, q.unit, q.furnished, q.months DESC, q.available) one
+         ORDER BY price", &[&state, &max]).await?
+        .iter().map(|r| {
+            let (source, url, unit): (String, String, String) = (r.get(0), r.get(6), r.get(7));
+            // AvalonBay's quotes are each a unit's own page.
+            let url = listing_url(&source, url, &unit);
+            pb::LeaseListing {
+                source, name: r.get(1), address: r.get(2), city: r.get(3), latitude: r.get(4), longitude: r.get(5),
+                url, unit, bedrooms: r.get(8), sqft: r.get(9), available_epoch_day: day(r.get(10)),
+                months: r.get(11), price: r.get(12), year_price: r.get(13), furnished: r.get(14), snapshot_epoch_day: day(r.get(15)),
+                ..Default::default()
+            }
+        }).collect();
+    let nights = max * 31;
+    listings.extend(db.query(
+        "WITH latest AS (SELECT state, city, max(snapshot) AS snapshot FROM airbnb_listing GROUP BY state, city)
+         SELECT l.name, a.city, l.latitude, l.longitude, a.id, a.room_type, a.minimum_nights, a.price, a.snapshot
+         FROM airbnb_listing a JOIN latest USING (state, city, snapshot) JOIN airbnb_location l USING (snapshot, state, city, id)
+         WHERE a.state = lower($1) AND a.minimum_nights BETWEEN 28 AND $2 AND a.price > 0", &[&state, &nights]).await?
+        .iter().map(|r| {
+            let min: i32 = r.get(6);
+            pb::LeaseListing {
+                source: "airbnb".into(), name: r.get(0), city: r.get(1), latitude: r.get(2), longitude: r.get(3),
+                url: format!("https://www.airbnb.com/rooms/{}", r.get::<_, i64>(4)), room_type: r.get(5), minimum_nights: min,
+                months: (min + 29) / 30, price: r.get::<_, f64>(7) * 30.0, furnished: true, snapshot_epoch_day: day(r.get(8)),
+                ..Default::default()
+            }
+        }));
+    Ok(codec.encode(&pb::LeasesResponse { listings }))
+}
+
+/// The term structure of rents in a state, each reading (lib's leases:
+/// premiums, season, forward_rent), and its cheapest 3-month leases.
+async fn lease_terms(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Result<Response, ConnectError> {
+    use equities::leases::{self, Quote};
+    use std::collections::BTreeMap;
+    let codec = match Codec::of(&headers) { Ok(c) => c, Err(refusal) => return Ok(refusal) };
+    let req: pb::LeaseTermsRequest = codec.decode(&body)?;
+    let state = req.state.to_uppercase();
+    let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+    let day = |d: NaiveDate| (d - epoch).num_days() as i32;
+    let db = app.client().await?;
+    let rows = db.query(
+        "SELECT q.snapshot, q.source, q.url, p.name, p.address, p.city, p.latitude, p.longitude,
+                q.unit, q.bedrooms, q.sqft, q.available, q.months, q.price, q.furnished
+         FROM lease_quote q JOIN lease_property p USING (source, url)
+         WHERE p.state = $1 ORDER BY q.snapshot", &[&state]).await?;
+    // By reading, then property: units are named within a property.
+    let mut by: BTreeMap<NaiveDate, BTreeMap<(String, String), Vec<Quote>>> = BTreeMap::new();
+    let mut places: BTreeMap<(String, String), &tokio_postgres::Row> = BTreeMap::new();
+    for r in &rows {
+        let key = (r.get::<_, String>(1), r.get::<_, String>(2));
+        places.entry(key.clone()).or_insert(r);
+        by.entry(r.get(0)).or_default().entry(key).or_default().push(Quote {
+            unit: r.get(8), bedrooms: r.get::<_, i32>(9) as u32, sqft: r.get(10), available: r.get(11),
+            months: r.get::<_, i32>(12) as u32, price: r.get(13), furnished: r.get(14),
+        });
+    }
+    let median = |xs: Vec<f64>| leases::median(xs).unwrap_or(0.0);
+    let mut snapshots = Vec::new();
+    for (snapshot, properties) in by {
+        let (mut premiums, mut forwards, mut threes) = (Vec::new(), Vec::new(), Vec::new());
+        for ((source, url), quotes) in &properties {
+            premiums.extend(leases::premiums(quotes));
+            let year: BTreeMap<(&str, NaiveDate, bool), f64> = quotes.iter().filter(|q| q.months == 12)
+                .map(|q| ((q.unit.as_str(), q.available, q.furnished), q.price)).collect();
+            // Each unit's earliest 3-month quote, unfurnished.
+            let mut seen = std::collections::BTreeSet::new();
+            let mut three: Vec<&Quote> = quotes.iter().filter(|q| q.months == 3 && !q.furnished).collect();
+            three.sort_by_key(|q| q.available);
+            for q in three {
+                let y = year.get(&(q.unit.as_str(), q.available, false)).copied();
+                if let Some(f) = y.and_then(|y| leases::forward_rent(3, q.price, 12, y).map(|f| f / y - 1.0)) { forwards.push(f) }
+                if seen.insert(q.unit.clone()) { threes.push((source.clone(), url.clone(), q.clone(), y.unwrap_or(0.0))) }
+            }
+        }
+        let mut curve: BTreeMap<u32, Vec<f64>> = BTreeMap::new();
+        for p in &premiums { curve.entry(p.months).or_default().push(p.premium) }
+        let fit = leases::season(&premiums);
+        threes.sort_by(|a, b| a.2.price.total_cmp(&b.2.price));
+        let cheapest = threes.iter().take(10).map(|(source, url, q, year)| {
+            let p = places[&(source.clone(), url.clone())];
+            let url = listing_url(source, url.clone(), &q.unit);
+            pb::LeaseListing {
+                source: source.clone(), name: p.get(3), address: p.get(4), city: p.get(5), latitude: p.get(6), longitude: p.get(7),
+                url, unit: q.unit.clone(), bedrooms: q.bedrooms as i32, sqft: q.sqft, available_epoch_day: day(q.available),
+                months: 3, price: q.price, year_price: *year, snapshot_epoch_day: day(snapshot), ..Default::default()
+            }
+        }).collect();
+        snapshots.push(pb::LeaseSnapshot {
+            snapshot_epoch_day: day(snapshot),
+            curve: curve.into_iter().map(|(m, xs)| pb::TermPoint { months: m as i32, count: xs.len() as i32, value: median(xs) }).collect(),
+            terms: fit.as_ref().map(|s| s.terms.iter().map(|(m, v)| pb::TermPoint { months: *m as i32, value: *v, count: 0 }).collect()).unwrap_or_default(),
+            months: fit.as_ref().map(|s| s.months.iter().map(|(m, v)| pb::TermPoint { months: *m as i32, value: *v, count: 0 }).collect()).unwrap_or_default(),
+            quotes: premiums.len() as i32,
+            move_in_months: fit.as_ref().map(|s| s.move_in_months as i32).unwrap_or(0),
+            forward_discount: median(forwards),
+            median_three_month: median(threes.iter().map(|t| t.2.price).collect()),
+            cheapest,
+        });
+    }
+    Ok(codec.encode(&pb::LeaseTermsResponse { snapshots }))
+}
+
+/// Where to see and apply for a landlord's quote: AvalonBay's unit's own
+/// page, UDR's property's pricing page, else the property's page.
+fn listing_url(source: &str, property: String, unit: &str) -> String {
+    match source {
+        "avb" => format!("{}apartment/{}/", property, unit),
+        "udr" => format!("{}apartments-pricing/", property),
+        "ess" => format!("{}floor-plans-and-pricing", property),
+        _ => property,
     }
 }

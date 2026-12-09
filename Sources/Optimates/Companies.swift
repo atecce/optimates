@@ -17,6 +17,36 @@ protocol CompanyPage {
     /// tab (a stock's on Stocks, a flow's on Flows): the dashboard's panels
     /// for everyone come after.
     var panels: [CompanyPanel] { get }
+    /// Charts of the operating metrics it reports in prose (company_metric),
+    /// first of all on the Flows tab: what the company is about, by its own
+    /// account, when no statement carries it.
+    var metricPanels: [MetricPanel] { get }
+    /// What Apple's on-device model is told the company is before it reads
+    /// the figures (the brief, Brief.swift): its business, and what matters
+    /// in its numbers.
+    var briefContext: String? { get }
+    /// The brief's figures beyond the statements and the market: the
+    /// company's own operating metrics, each its latest and a year before.
+    func briefExtras(_ lines: [Source: [Point]]) -> [String]
+    /// What the page says about the company that might draw the owner to it,
+    /// as features for the attention model learned on the device
+    /// (Attention.swift), by name: the same names for every company.
+    var attentionSignals: [String: Double] { get }
+    /// Models fitted on the device to this company's own series
+    /// (Learners.swift): each a target predicted from features a quarter
+    /// or more before it.
+    var learners: [CompanyLearner] { get }
+}
+
+/// What a model learned on the device predicts, and from what: the target
+/// series, the features, how many quarters the features lead it.
+struct CompanyLearner {
+    let title: String
+    let target: (String, Source)
+    let features: [(String, Source)]
+    var lag: UInt32 = 1
+
+    var sources: [Source] { [target.1] + features.map(\.1) }
 }
 
 /// A chart of one company's: its lines by item, each a stock (balance
@@ -29,9 +59,46 @@ struct CompanyPanel {
     var log = false
 }
 
+// The defaults every page has (Swift's way of an abstract base: a protocol
+// whose extension implements it; a page overrides only what's its own).
 extension CompanyPage {
     var tagline: String? { nil }
     var panels: [CompanyPanel] { [] }
+    var metricPanels: [MetricPanel] { [] }
+    var briefContext: String? { tagline }
+
+    /// By default: next quarter's revenue, from this quarter's revenue,
+    /// operating cash flow and research and development.
+    var learners: [CompanyLearner] { [Self.revenueLearner] }
+
+    static var revenueLearner: CompanyLearner {
+        CompanyLearner(title: "revenue next quarter, from this quarter's revenue, cash flow and R&D",
+                       target: ("revenue", .reported(.revenue, .quarter)),
+                       features: [("revenue", .reported(.revenue, .quarter)),
+                                  ("operating cash flow", .reported(.netCashProvidedByOperatingActivities, .quarter)),
+                                  ("R&D", .reported(.researchAndDevelopment, .quarter))])
+    }
+
+    /// By default: whether a report is written about it, and whether it has
+    /// a page of its own.
+    var attentionSignals: [String: Double] {
+        ["report": branches.isEmpty ? 0 : 1, "ownPage": CompanyPages.hasOwnPage(ticker) ? 1 : 0]
+    }
+
+    /// By default: every line of its metric panels, the latest reading and
+    /// the one about a year before it.
+    func briefExtras(_ lines: [Source: [Point]]) -> [String] {
+        metricPanels.flatMap(\.lines).compactMap { name, metric in
+            guard let points = lines[.metric(metric)], let last = points.last else { return nil }
+            let value = last.value.formatted(.number.precision(.fractionLength(0...1)))
+            var line = "\(name): \(value) (\(last.time.formatted(.dateTime.year().quarter())))"
+            if let before = points.last(where: { $0.time <= last.time.addingTimeInterval(-330 * 86_400) }), before.value != 0 {
+                let change = (last.value / before.value - 1) * 100
+                line += ", against \(before.value.formatted(.number.precision(.fractionLength(0...1)))) a year before (\(change >= 0 ? "+" : "")\(change.formatted(.number.precision(.fractionLength(0))))%)"
+            }
+            return line
+        }
+    }
 
     /// By default: its report, if one's been written (lib's reports), then
     /// every report that names it (a pair, a thesis).
@@ -121,6 +188,7 @@ struct IntuitPage: CompanyPage {
 struct RobinhoodPage: CompanyPage {
     let ticker = "HOOD"
     var tagline: String? { "A broker-dealer: order flow, interest, crypto, prediction markets" }
+    var briefContext: String? { "A retail broker-dealer paid per trade (order flow on options, equities, crypto, event contracts) and in interest on customers' cash and margin loans: what matters is the mix between them and the customers' money." }
 
     var panels: [CompanyPanel] {[
         CompanyPanel(title: "revenue: interest against everything else (order flow, crypto, subscriptions)", kind: .flow, lines: [
@@ -140,11 +208,62 @@ struct RobinhoodPage: CompanyPage {
     ]}
 }
 
+/// Duolingo: a free app paid for by the few who subscribe (its report).
+/// Its users and subscribers lead, from its shareholder letters: daily
+/// against monthly users is how habitual the app is, subscribers against
+/// users how many pay; then what it books, what it spends building, and
+/// the cash.
+struct DuolingoPage: CompanyPage {
+    let ticker = "DUOL"
+    var tagline: String? { "A free language app, paid for by its subscribers" }
+    var briefContext: String? { "A free language-learning app paid for by the minority who subscribe: what matters is daily users against paid subscribers and bookings, and whether money keeps up with users." }
+    var learners: [CompanyLearner] {[
+        CompanyLearner(title: "bookings next quarter, from this quarter's daily users and paid subscribers",
+                       target: ("total bookings", .metric("total_bookings")),
+                       features: [("daily active users", .metric("daily_active_users")), ("paid subscribers", .metric("paid_subscribers"))]),
+        Self.revenueLearner,
+    ]}
+
+    var metricPanels: [MetricPanel] {[
+        MetricPanel(title: "users: daily and monthly active (millions)", lines: [
+            ("daily active users", "daily_active_users"),
+            ("monthly active users", "monthly_active_users"),
+        ]),
+        MetricPanel(title: "paid subscribers, at the quarter's end (millions)", lines: [
+            ("paid subscribers", "paid_subscribers"),
+        ]),
+        MetricPanel(title: "bookings ($ millions)", lines: [
+            ("total bookings", "total_bookings"),
+            ("subscription bookings", "subscription_bookings"),
+        ]),
+    ]}
+
+    var panels: [CompanyPanel] {[
+        CompanyPanel(title: "revenue, gross profit and what's spent building it", kind: .flow, lines: [
+            ("revenue", .revenue),
+            ("gross profit", .grossProfit),
+            ("research and development", .researchAndDevelopment),
+            ("stock-based compensation", .stockBasedCompensationExpense),
+        ]),
+        CompanyPanel(title: "earnings and cash: net income (a tax benefit in 2025) against operating cash flow", kind: .flow, lines: [
+            ("net income", .netIncome),
+            ("operating income", .operatingIncome),
+            ("operating cash flow", .netCashProvidedByOperatingActivities),
+        ]),
+        CompanyPanel(title: "cash, and subscriptions paid ahead (deferred revenue)", kind: .stock, lines: [
+            ("cash", .cashAndCashEquivalents),
+            ("deferred revenue", .deferredRevenue),
+        ]),
+    ]}
+}
+
 enum CompanyPages {
     /// The companies with a page of their own.
     private static let special: [String: CompanyPage] = [
         "INTU": IntuitPage(),
         "HOOD": RobinhoodPage(),
+        "ABNB": AirbnbPage(),
+        "DUOL": DuolingoPage(),
     ]
 
     /// Every report there is (lib's, compiled in).
@@ -159,6 +278,9 @@ enum CompanyPages {
     static func page(for ticker: String) -> CompanyPage {
         special[ticker.uppercased()] ?? DefaultPage(ticker: ticker.uppercased())
     }
+
+    /// Whether the company has a page of its own, beyond the default.
+    static func hasOwnPage(_ ticker: String) -> Bool { special[ticker.uppercased()] != nil }
 }
 
 /// A company's branches as rows, at the top of its view.
@@ -312,4 +434,23 @@ struct ModelFitsView: View {
         if abs(f.bias) < 0.05 { return "no lean" }
         return m < 1 ? "values it \(Int(((1 - m) * 100).rounded()))% below the market" : "values it \(Int(((m - 1) * 100).rounded()))% above the market"
     }
+}
+
+/// A chart of a company's operating metrics, its lines by metric name.
+struct MetricPanel {
+    let title: String
+    let lines: [(String, String)]
+}
+
+/// Airbnb: a marketplace taking a fee on each booking. Its long-term stays
+/// (28 nights or more) lead: the share of nights they make up, from its
+/// shareholder letters, says whether short lets are becoming leases.
+struct AirbnbPage: CompanyPage {
+    let ticker = "ABNB"
+    var tagline: String? { "A marketplace for stays, paid a fee on each booking" }
+    var metricPanels: [MetricPanel] {[
+        MetricPanel(title: "long-term stays: share of nights booked from stays of 28 nights or more (%)", lines: [
+            ("long-term stays", "long_term_stay_share"),
+        ]),
+    ]}
 }

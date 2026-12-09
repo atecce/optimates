@@ -32,70 +32,53 @@ struct RealEstateView: View {
 
     var body: some View {
         FREDScreen(title: "Real estate", cacheKey: "realestate",
-                   series: ["MORTGAGE30US", "MORTGAGE15US", "GS10",
-                            "CSUSHPISA", "CUSR0000SEHA", "CUSR0000SEHC", "MSPUS",
-                            "HOUST", "PERMIT", "HSN1F", "MSACSR",
+                   series: ["MORTGAGE30US", "GS10",
+                            "CSUSHPISA", "CUSR0000SEHA", "MSPUS",
+                            "HOUST", "PERMIT",
                             "DRSFRMACBS", "TDSP", "RHORUSQ156N", "RRVRUSQ156N",
-                            "ASTMA", "HHMSDODNS", "BOGZ1FL155035015Q", "GDP"],
+                            "HHMSDODNS", "BOGZ1FL155035015Q", "GDP"],
                    source: "Freddie Mac, S&P CoreLogic Case-Shiller, the Census Bureau, BLS, BEA, the Fed (Financial Accounts, Z.1)",
                    // Housing beside stocks: by metro, and since 1870 (Housing.swift).
-                   header: { _ in AnyView(HousingComparison()) }) { d in
+                   header: { _ in AnyView(VStack(alignment: .leading, spacing: 16) { MetroRents(); HousingComparison() }) }) { d in
             let s = { (id: String) in d[id] ?? [] }
             let yield = netRentYield(prices: s("CSUSHPISA"), rents: s("CUSR0000SEHA"))
+            // Seven charts, a question each; the metros are in the table
+            // above them (HousingComparison).
             return [
-                FREDPanel(title: "mortgage rates and the 10-year (%)", lines: [
-                    Series(name: "30-year fixed", points: s("MORTGAGE30US")),
-                    Series(name: "15-year fixed", points: s("MORTGAGE15US")),
+                FREDPanel(title: "what money costs (%)", lines: [
+                    Series(name: "30-year mortgage", points: s("MORTGAGE30US")),
                     Series(name: "10-year Treasury", points: s("GS10")),
-                    Series(name: "spread, 30-year over 10-year", points: difference(s("MORTGAGE30US"), s("GS10"))),
+                    Series(name: "spread, mortgage over Treasury", points: difference(s("MORTGAGE30US"), s("GS10"))),
                 ]),
-                FREDPanel(title: "house prices and rents, over a year (%)", lines: [
-                    Series(name: "house prices (Case-Shiller)", points: yearOverYear(s("CSUSHPISA"))),
-                    Series(name: "rent", points: yearOverYear(s("CUSR0000SEHA"))),
-                    Series(name: "owners' equivalent rent", points: yearOverYear(s("CUSR0000SEHC"))),
+                // Housing as an asset against its r: does renting a house out
+                // pay for the money it takes?
+                FREDPanel(title: "the landlord's arithmetic (%)", lines: [
+                    Series(name: "house prices, over a year", points: yearOverYear(s("CSUSHPISA"))),
+                    Series(name: "rents, over a year", points: yearOverYear(s("CUSR0000SEHA"))),
+                    Series(name: "net rent yield (less 2.5% costs)", points: yield),
+                    Series(name: "30-year mortgage", points: s("MORTGAGE30US")),
                 ]),
-                FREDPanel(title: "price to rent (Case-Shiller over CPI rent; 1987 = 100)", lines: [
-                    Series(name: "price to rent", points: ratioIndex(s("CSUSHPISA"), s("CUSR0000SEHA"))),
-                ], format: .ratio),
-                // Housing as an asset, against its r, the 30-year rate.
-                FREDPanel(title: "net rent yield against the 30-year rate (%)", lines: [
-                    Series(name: "net rent yield (2023 Census anchor, less 2.5% costs)", points: yield),
-                    Series(name: "30-year fixed", points: s("MORTGAGE30US")),
-                    Series(name: "rent growth prices assume (30-year less yield)", points: difference(s("MORTGAGE30US"), yield)),
-                ]),
-                FREDPanel(title: "housing's total return over a year (%)", lines: [
-                    Series(name: "unlevered (price change plus net rent)", points: housingReturn(prices: s("CSUSHPISA"), yield: yield, rates: s("MORTGAGE30US"))),
-                    Series(name: "levered (20% down, the rest at the 30-year rate)", points: housingReturn(prices: s("CSUSHPISA"), yield: yield, rates: s("MORTGAGE30US"), down: 0.2)),
-                ]),
-                FREDPanel(title: "the monthly payment on the median house sold (20% down, 30 years fixed)", lines: [
+                FREDPanel(title: "owning's monthly cost: the median house, 20% down, 30 years fixed", lines: [
                     Series(name: "monthly payment", points: medianPayment(prices: s("MSPUS"), rates: s("MORTGAGE30US"))),
                 ], format: .money("USD")),
-                FREDPanel(title: "building and selling (thousands a year)", lines: [
-                    Series(name: "housing starts", points: s("HOUST")),
+                FREDPanel(title: "owning's return over a year (%)", lines: [
+                    Series(name: "with no mortgage (price change plus net rent)", points: housingReturn(prices: s("CSUSHPISA"), yield: yield, rates: s("MORTGAGE30US"))),
+                    Series(name: "20% down, the rest at the 30-year rate", points: housingReturn(prices: s("CSUSHPISA"), yield: yield, rates: s("MORTGAGE30US"), down: 0.2)),
+                ]),
+                FREDPanel(title: "building (thousands of homes a year)", lines: [
+                    Series(name: "starts", points: s("HOUST")),
                     Series(name: "permits", points: s("PERMIT")),
-                    Series(name: "new houses sold", points: s("HSN1F")),
                 ], format: .ratio),
-                FREDPanel(title: "new houses for sale (months of supply)", lines: [
-                    Series(name: "months of supply", points: s("MSACSR")),
-                ], format: .ratio),
-                FREDPanel(title: "mortgage debt outstanding (trillions of dollars)", lines: [
-                    Series(name: "all mortgages (homes, apartments, commercial, farm)", points: scaled(s("ASTMA"), by: 1e-6)),
-                    Series(name: "home mortgages (households)", points: scaled(s("HHMSDODNS"), by: 1e-6)),
-                    Series(name: "households' real estate, at market value", points: scaled(s("BOGZ1FL155035015Q"), by: 1e-6)),
-                ], format: .ratio),
-                FREDPanel(title: "mortgage debt, of GDP and of home values (%)", lines: [
-                    // Debt in $ millions; GDP in $ billions a year.
-                    Series(name: "all mortgages, of GDP", points: percentOf(s("ASTMA"), s("GDP"), scale: 1e-3)),
-                    Series(name: "home mortgages, of GDP", points: percentOf(s("HHMSDODNS"), s("GDP"), scale: 1e-3)),
-                    Series(name: "home mortgages, of home values (loan to value)", points: percentOf(s("HHMSDODNS"), s("BOGZ1FL155035015Q"))),
-                ]),
-                FREDPanel(title: "credit: delinquency and debt service (%)", lines: [
-                    Series(name: "mortgages delinquent (banks)", points: s("DRSFRMACBS")),
-                    Series(name: "debt service, of disposable income", points: s("TDSP")),
-                ]),
                 FREDPanel(title: "owning and renting (%)", lines: [
                     Series(name: "homeownership", points: s("RHORUSQ156N")),
                     Series(name: "rental vacancy", points: s("RRVRUSQ156N")),
+                ]),
+                FREDPanel(title: "debt and its strain (%)", lines: [
+                    // Debt in $ millions; GDP in $ billions a year.
+                    Series(name: "home mortgages, of GDP", points: percentOf(s("HHMSDODNS"), s("GDP"), scale: 1e-3)),
+                    Series(name: "home mortgages, of home values", points: percentOf(s("HHMSDODNS"), s("BOGZ1FL155035015Q"))),
+                    Series(name: "debt service, of disposable income", points: s("TDSP")),
+                    Series(name: "mortgages delinquent", points: s("DRSFRMACBS")),
                 ]),
             ]
         }

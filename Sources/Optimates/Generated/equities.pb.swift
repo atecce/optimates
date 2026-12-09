@@ -270,9 +270,98 @@ struct Equities_V1_DashboardRequest: Sendable {
   /// its ratios computed by whoever shows them (the record's methods).
   var marketDays: Bool = false
 
+  /// What the company says about its people (labor), each filing's reading.
+  var labor: Bool = false
+
+  /// The operating metrics it reports in prose (company_metric).
+  var metrics: Bool = false
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
+}
+
+/// An operating metric a company reports in prose (lib's equities::metrics),
+/// as read from one filing: a record, the period as written.
+struct Equities_V1_CompanyMetric: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var accession: String = String()
+
+  /// "long_term_stay_share"
+  var metric: String = String()
+
+  /// "Q1 2024"
+  var period: String = String()
+
+  var value: Double = 0
+
+  var filedEpochDay: Int32 = 0
+
+  var sentence: String = String()
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+/// One filing's reading about the company's people (lib's equities::labor):
+/// a 10-K's headcount, or a proxy statement's median employee pay and CEO pay
+/// ratio. A record, as filed; revenue per employee is the screen's to compute.
+struct Equities_V1_LaborFact: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var accession: String = String()
+
+  /// "10-K" or "DEF 14A".
+  var form: String = String()
+
+  var reportEpochDay: Int32 = 0
+
+  var filedEpochDay: Int32 = 0
+
+  var employees: Double {
+    get {_employees ?? 0}
+    set {_employees = newValue}
+  }
+  /// Returns true if `employees` has been explicitly set.
+  var hasEmployees: Bool {self._employees != nil}
+  /// Clears the value of `employees`. Subsequent reads from it will return its default value.
+  mutating func clearEmployees() {self._employees = nil}
+
+  /// Dollars a year.
+  var medianPay: Double {
+    get {_medianPay ?? 0}
+    set {_medianPay = newValue}
+  }
+  /// Returns true if `medianPay` has been explicitly set.
+  var hasMedianPay: Bool {self._medianPay != nil}
+  /// Clears the value of `medianPay`. Subsequent reads from it will return its default value.
+  mutating func clearMedianPay() {self._medianPay = nil}
+
+  var payRatio: Double {
+    get {_payRatio ?? 0}
+    set {_payRatio = newValue}
+  }
+  /// Returns true if `payRatio` has been explicitly set.
+  var hasPayRatio: Bool {self._payRatio != nil}
+  /// Clears the value of `payRatio`. Subsequent reads from it will return its default value.
+  mutating func clearPayRatio() {self._payRatio = nil}
+
+  /// The sentence it was read from.
+  var sentence: String = String()
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+
+  fileprivate var _employees: Double? = nil
+  fileprivate var _medianPay: Double? = nil
+  fileprivate var _payRatio: Double? = nil
 }
 
 struct Equities_V1_DashboardResponse: Sendable {
@@ -291,6 +380,12 @@ struct Equities_V1_DashboardResponse: Sendable {
   /// With market_days: the listing's market days, oldest first, the same
   /// records the devices keep (lib's valuation::Market).
   var market: [Equities_Records_V1_Market] = []
+
+  /// With labor: each filing's reading, oldest first.
+  var labor: [Equities_V1_LaborFact] = []
+
+  /// With metrics: each one read, oldest first.
+  var metrics: [Equities_V1_CompanyMetric] = []
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -628,6 +723,400 @@ struct Equities_V1_MacroSeries: Sendable {
 
   /// In date order, in the series' own units (percent, index, $m, ...).
   var points: [Equities_V1_Point] = []
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_LeaseTermsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// "CA"
+  var state: String = String()
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_LeaseTermsResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Oldest first.
+  var snapshots: [Equities_V1_LeaseSnapshot] = []
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+/// One reading of the landlords' pages.
+struct Equities_V1_LeaseSnapshot: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var snapshotEpochDay: Int32 = 0
+
+  /// The median premium over the same unit's 12-month rent, by term (months).
+  var curve: [Equities_V1_TermPoint] = []
+
+  /// Fitted: each term's premium in a month of average season.
+  var terms: [Equities_V1_TermPoint] = []
+
+  /// Fitted: ending in each month (1–12), over the average month.
+  var months: [Equities_V1_TermPoint] = []
+
+  var quotes: Int32 = 0
+
+  /// How many months the quotes move in: the season and the term separate
+  /// only as this grows.
+  var moveInMonths: Int32 = 0
+
+  /// Months 4–12 as a 3-month and a 12-month lease price them, over the
+  /// 12-month rent: the median.
+  var forwardDiscount: Double = 0
+
+  /// The ten cheapest 3-month leases (unfurnished), and the median.
+  var cheapest: [Equities_V1_LeaseListing] = []
+
+  var medianThreeMonth: Double = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_TermPoint: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var months: Int32 = 0
+
+  var value: Double = 0
+
+  var count: Int32 = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_LeasesRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// "CA"
+  var state: String = String()
+
+  /// The longest term wanted, in months: 3.
+  var maxMonths: Int32 = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_LeasesResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var listings: [Equities_V1_LeaseListing] = []
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+/// A place to live on a short lease.
+struct Equities_V1_LeaseListing: @unchecked Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// "eqr" (Equity Residential), "airbnb"
+  var source: String {
+    get {_storage._source}
+    set {_uniqueStorage()._source = newValue}
+  }
+
+  var name: String {
+    get {_storage._name}
+    set {_uniqueStorage()._name = newValue}
+  }
+
+  var address: String {
+    get {_storage._address}
+    set {_uniqueStorage()._address = newValue}
+  }
+
+  var city: String {
+    get {_storage._city}
+    set {_uniqueStorage()._city = newValue}
+  }
+
+  var latitude: Double {
+    get {_storage._latitude}
+    set {_uniqueStorage()._latitude = newValue}
+  }
+
+  var longitude: Double {
+    get {_storage._longitude}
+    set {_uniqueStorage()._longitude = newValue}
+  }
+
+  /// Where to look at it and apply.
+  var url: String {
+    get {_storage._url}
+    set {_uniqueStorage()._url = newValue}
+  }
+
+  var unit: String {
+    get {_storage._unit}
+    set {_uniqueStorage()._unit = newValue}
+  }
+
+  var bedrooms: Int32 {
+    get {_storage._bedrooms}
+    set {_uniqueStorage()._bedrooms = newValue}
+  }
+
+  var sqft: Double {
+    get {_storage._sqft}
+    set {_uniqueStorage()._sqft = newValue}
+  }
+
+  /// The move-in day quoted; 0 when not known (Airbnb).
+  var availableEpochDay: Int32 {
+    get {_storage._availableEpochDay}
+    set {_uniqueStorage()._availableEpochDay = newValue}
+  }
+
+  /// The term quoted (a landlord's), or the shortest stay in months (Airbnb).
+  var months: Int32 {
+    get {_storage._months}
+    set {_uniqueStorage()._months = newValue}
+  }
+
+  /// A month's rent at that term. Airbnb's: the nightly price times 30,
+  /// before any monthly discount.
+  var price: Double {
+    get {_storage._price}
+    set {_uniqueStorage()._price = newValue}
+  }
+
+  /// The same unit's 12-month rent, moving in the same day; 0 when none.
+  var yearPrice: Double {
+    get {_storage._yearPrice}
+    set {_uniqueStorage()._yearPrice = newValue}
+  }
+
+  var furnished: Bool {
+    get {_storage._furnished}
+    set {_uniqueStorage()._furnished = newValue}
+  }
+
+  /// Airbnb's: "Entire home/apt", "Private room"; its minimum nights.
+  var roomType: String {
+    get {_storage._roomType}
+    set {_uniqueStorage()._roomType = newValue}
+  }
+
+  var minimumNights: Int32 {
+    get {_storage._minimumNights}
+    set {_uniqueStorage()._minimumNights = newValue}
+  }
+
+  /// The day it was read (days since 1970).
+  var snapshotEpochDay: Int32 {
+    get {_storage._snapshotEpochDay}
+    set {_uniqueStorage()._snapshotEpochDay = newValue}
+  }
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+struct Equities_V1_TransactionsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// From this day (days since 1970); 0: all.
+  var sinceEpochDay: Int32 = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_TransactionsResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var transactions: [Equities_V1_PortfolioTransaction] = []
+
+  /// The latest day's.
+  var holdings: [Equities_V1_PortfolioHolding] = []
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+/// A brokerage transaction as the store keeps it (portfolio_transaction).
+struct Equities_V1_PortfolioTransaction: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The store's id: the record's name wherever it's mirrored.
+  var id: String = String()
+
+  var account: String = String()
+
+  /// The ticker, else the security's name.
+  var security: String = String()
+
+  /// "equity", "etf", "derivative", "cash", ...
+  var kind: String = String()
+
+  var epochDay: Int32 = 0
+
+  var type: String = String()
+
+  var subtype: String = String()
+
+  var quantity: Double = 0
+
+  var price: Double = 0
+
+  var amount: Double = 0
+
+  var ira: Bool = false
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_PortfolioHolding: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var account: String = String()
+
+  var security: String = String()
+
+  var kind: String = String()
+
+  var asOfEpochDay: Int32 = 0
+
+  var quantity: Double = 0
+
+  var price: Double = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_PricesRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var symbols: [String] = []
+
+  /// From this day (days since 1970); 0: all.
+  var sinceEpochDay: Int32 = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_PricesResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var series: [Equities_V1_PriceSeries] = []
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_PriceSeries: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var symbol: String = String()
+
+  /// Oldest first.
+  var closes: [Equities_V1_Point] = []
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_RentsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_RentsResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var rents: [Equities_V1_MarketRent] = []
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+/// One source's reading for one market: a REIT's ("MAA", "average_rent"),
+/// HUD's ("HUD", "two_bedroom"), Inside Airbnb's ("Inside Airbnb",
+/// "listings", "share_30_nights", "median_price").
+struct Equities_V1_MarketRent: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var source: String = String()
+
+  /// As the source names it: "Atlanta, GA", "new-york-city".
+  var market: String = String()
+
+  var metric: String = String()
+
+  /// "Q3 2026", "2026", "2026-09-14".
+  var period: String = String()
+
+  var value: Double = 0
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1066,7 +1555,7 @@ extension Equities_V1_TickersResponse: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".DashboardRequest"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{1}items\0\u{1}periods\0\u{4}\u{2}valuation_models\0\u{3}market_days\0\u{b}market\0\u{c}\u{4}\u{1}")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{1}items\0\u{1}periods\0\u{4}\u{2}valuation_models\0\u{3}market_days\0\u{1}labor\0\u{1}metrics\0\u{b}market\0\u{c}\u{4}\u{1}")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1079,6 +1568,8 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 3: try { try decoder.decodeRepeatedEnumField(value: &self.periods) }()
       case 5: try { try decoder.decodeSingularBoolField(value: &self.valuationModels) }()
       case 6: try { try decoder.decodeSingularBoolField(value: &self.marketDays) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self.labor) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.metrics) }()
       default: break
       }
     }
@@ -1100,6 +1591,12 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
     if self.marketDays != false {
       try visitor.visitSingularBoolField(value: self.marketDays, fieldNumber: 6)
     }
+    if self.labor != false {
+      try visitor.visitSingularBoolField(value: self.labor, fieldNumber: 7)
+    }
+    if self.metrics != false {
+      try visitor.visitSingularBoolField(value: self.metrics, fieldNumber: 8)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1109,6 +1606,132 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.periods != rhs.periods {return false}
     if lhs.valuationModels != rhs.valuationModels {return false}
     if lhs.marketDays != rhs.marketDays {return false}
+    if lhs.labor != rhs.labor {return false}
+    if lhs.metrics != rhs.metrics {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_CompanyMetric: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".CompanyMetric"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}accession\0\u{1}metric\0\u{1}period\0\u{1}value\0\u{3}filed_epoch_day\0\u{1}sentence\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.accession) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.metric) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.period) }()
+      case 4: try { try decoder.decodeSingularDoubleField(value: &self.value) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.filedEpochDay) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.sentence) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.accession.isEmpty {
+      try visitor.visitSingularStringField(value: self.accession, fieldNumber: 1)
+    }
+    if !self.metric.isEmpty {
+      try visitor.visitSingularStringField(value: self.metric, fieldNumber: 2)
+    }
+    if !self.period.isEmpty {
+      try visitor.visitSingularStringField(value: self.period, fieldNumber: 3)
+    }
+    if self.value.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.value, fieldNumber: 4)
+    }
+    if self.filedEpochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.filedEpochDay, fieldNumber: 5)
+    }
+    if !self.sentence.isEmpty {
+      try visitor.visitSingularStringField(value: self.sentence, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_CompanyMetric, rhs: Equities_V1_CompanyMetric) -> Bool {
+    if lhs.accession != rhs.accession {return false}
+    if lhs.metric != rhs.metric {return false}
+    if lhs.period != rhs.period {return false}
+    if lhs.value != rhs.value {return false}
+    if lhs.filedEpochDay != rhs.filedEpochDay {return false}
+    if lhs.sentence != rhs.sentence {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_LaborFact: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".LaborFact"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}accession\0\u{1}form\0\u{3}report_epoch_day\0\u{3}filed_epoch_day\0\u{1}employees\0\u{3}median_pay\0\u{3}pay_ratio\0\u{1}sentence\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.accession) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.form) }()
+      case 3: try { try decoder.decodeSingularInt32Field(value: &self.reportEpochDay) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.filedEpochDay) }()
+      case 5: try { try decoder.decodeSingularDoubleField(value: &self._employees) }()
+      case 6: try { try decoder.decodeSingularDoubleField(value: &self._medianPay) }()
+      case 7: try { try decoder.decodeSingularDoubleField(value: &self._payRatio) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.sentence) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.accession.isEmpty {
+      try visitor.visitSingularStringField(value: self.accession, fieldNumber: 1)
+    }
+    if !self.form.isEmpty {
+      try visitor.visitSingularStringField(value: self.form, fieldNumber: 2)
+    }
+    if self.reportEpochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.reportEpochDay, fieldNumber: 3)
+    }
+    if self.filedEpochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.filedEpochDay, fieldNumber: 4)
+    }
+    try { if let v = self._employees {
+      try visitor.visitSingularDoubleField(value: v, fieldNumber: 5)
+    } }()
+    try { if let v = self._medianPay {
+      try visitor.visitSingularDoubleField(value: v, fieldNumber: 6)
+    } }()
+    try { if let v = self._payRatio {
+      try visitor.visitSingularDoubleField(value: v, fieldNumber: 7)
+    } }()
+    if !self.sentence.isEmpty {
+      try visitor.visitSingularStringField(value: self.sentence, fieldNumber: 8)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_LaborFact, rhs: Equities_V1_LaborFact) -> Bool {
+    if lhs.accession != rhs.accession {return false}
+    if lhs.form != rhs.form {return false}
+    if lhs.reportEpochDay != rhs.reportEpochDay {return false}
+    if lhs.filedEpochDay != rhs.filedEpochDay {return false}
+    if lhs._employees != rhs._employees {return false}
+    if lhs._medianPay != rhs._medianPay {return false}
+    if lhs._payRatio != rhs._payRatio {return false}
+    if lhs.sentence != rhs.sentence {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1116,7 +1739,7 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".DashboardResponse"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}series\0\u{3}valuation_models\0\u{1}market\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}series\0\u{3}valuation_models\0\u{1}market\0\u{1}labor\0\u{1}metrics\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1127,6 +1750,8 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.series) }()
       case 2: try { try decoder.decodeRepeatedMessageField(value: &self.valuationModels) }()
       case 3: try { try decoder.decodeRepeatedMessageField(value: &self.market) }()
+      case 4: try { try decoder.decodeRepeatedMessageField(value: &self.labor) }()
+      case 5: try { try decoder.decodeRepeatedMessageField(value: &self.metrics) }()
       default: break
       }
     }
@@ -1142,6 +1767,12 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
     if !self.market.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.market, fieldNumber: 3)
     }
+    if !self.labor.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.labor, fieldNumber: 4)
+    }
+    if !self.metrics.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.metrics, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1149,6 +1780,8 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
     if lhs.series != rhs.series {return false}
     if lhs.valuationModels != rhs.valuationModels {return false}
     if lhs.market != rhs.market {return false}
+    if lhs.labor != rhs.labor {return false}
+    if lhs.metrics != rhs.metrics {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1725,6 +2358,825 @@ extension Equities_V1_MacroSeries: SwiftProtobuf.Message, SwiftProtobuf._Message
     if lhs.id != rhs.id {return false}
     if lhs.title != rhs.title {return false}
     if lhs.points != rhs.points {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_LeaseTermsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".LeaseTermsRequest"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}state\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.state) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.state.isEmpty {
+      try visitor.visitSingularStringField(value: self.state, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_LeaseTermsRequest, rhs: Equities_V1_LeaseTermsRequest) -> Bool {
+    if lhs.state != rhs.state {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_LeaseTermsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".LeaseTermsResponse"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}snapshots\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.snapshots) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.snapshots.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.snapshots, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_LeaseTermsResponse, rhs: Equities_V1_LeaseTermsResponse) -> Bool {
+    if lhs.snapshots != rhs.snapshots {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_LeaseSnapshot: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".LeaseSnapshot"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}snapshot_epoch_day\0\u{1}curve\0\u{1}terms\0\u{1}months\0\u{1}quotes\0\u{3}move_in_months\0\u{3}forward_discount\0\u{1}cheapest\0\u{3}median_three_month\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt32Field(value: &self.snapshotEpochDay) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.curve) }()
+      case 3: try { try decoder.decodeRepeatedMessageField(value: &self.terms) }()
+      case 4: try { try decoder.decodeRepeatedMessageField(value: &self.months) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.quotes) }()
+      case 6: try { try decoder.decodeSingularInt32Field(value: &self.moveInMonths) }()
+      case 7: try { try decoder.decodeSingularDoubleField(value: &self.forwardDiscount) }()
+      case 8: try { try decoder.decodeRepeatedMessageField(value: &self.cheapest) }()
+      case 9: try { try decoder.decodeSingularDoubleField(value: &self.medianThreeMonth) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.snapshotEpochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.snapshotEpochDay, fieldNumber: 1)
+    }
+    if !self.curve.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.curve, fieldNumber: 2)
+    }
+    if !self.terms.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.terms, fieldNumber: 3)
+    }
+    if !self.months.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.months, fieldNumber: 4)
+    }
+    if self.quotes != 0 {
+      try visitor.visitSingularInt32Field(value: self.quotes, fieldNumber: 5)
+    }
+    if self.moveInMonths != 0 {
+      try visitor.visitSingularInt32Field(value: self.moveInMonths, fieldNumber: 6)
+    }
+    if self.forwardDiscount.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.forwardDiscount, fieldNumber: 7)
+    }
+    if !self.cheapest.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.cheapest, fieldNumber: 8)
+    }
+    if self.medianThreeMonth.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.medianThreeMonth, fieldNumber: 9)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_LeaseSnapshot, rhs: Equities_V1_LeaseSnapshot) -> Bool {
+    if lhs.snapshotEpochDay != rhs.snapshotEpochDay {return false}
+    if lhs.curve != rhs.curve {return false}
+    if lhs.terms != rhs.terms {return false}
+    if lhs.months != rhs.months {return false}
+    if lhs.quotes != rhs.quotes {return false}
+    if lhs.moveInMonths != rhs.moveInMonths {return false}
+    if lhs.forwardDiscount != rhs.forwardDiscount {return false}
+    if lhs.cheapest != rhs.cheapest {return false}
+    if lhs.medianThreeMonth != rhs.medianThreeMonth {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_TermPoint: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".TermPoint"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}months\0\u{1}value\0\u{1}count\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt32Field(value: &self.months) }()
+      case 2: try { try decoder.decodeSingularDoubleField(value: &self.value) }()
+      case 3: try { try decoder.decodeSingularInt32Field(value: &self.count) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.months != 0 {
+      try visitor.visitSingularInt32Field(value: self.months, fieldNumber: 1)
+    }
+    if self.value.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.value, fieldNumber: 2)
+    }
+    if self.count != 0 {
+      try visitor.visitSingularInt32Field(value: self.count, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_TermPoint, rhs: Equities_V1_TermPoint) -> Bool {
+    if lhs.months != rhs.months {return false}
+    if lhs.value != rhs.value {return false}
+    if lhs.count != rhs.count {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_LeasesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".LeasesRequest"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}state\0\u{3}max_months\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.state) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.maxMonths) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.state.isEmpty {
+      try visitor.visitSingularStringField(value: self.state, fieldNumber: 1)
+    }
+    if self.maxMonths != 0 {
+      try visitor.visitSingularInt32Field(value: self.maxMonths, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_LeasesRequest, rhs: Equities_V1_LeasesRequest) -> Bool {
+    if lhs.state != rhs.state {return false}
+    if lhs.maxMonths != rhs.maxMonths {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_LeasesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".LeasesResponse"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}listings\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.listings) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.listings.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.listings, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_LeasesResponse, rhs: Equities_V1_LeasesResponse) -> Bool {
+    if lhs.listings != rhs.listings {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_LeaseListing: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".LeaseListing"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}source\0\u{1}name\0\u{1}address\0\u{1}city\0\u{1}latitude\0\u{1}longitude\0\u{1}url\0\u{1}unit\0\u{1}bedrooms\0\u{1}sqft\0\u{3}available_epoch_day\0\u{1}months\0\u{1}price\0\u{3}year_price\0\u{1}furnished\0\u{3}room_type\0\u{3}minimum_nights\0\u{3}snapshot_epoch_day\0")
+
+  fileprivate class _StorageClass {
+    var _source: String = String()
+    var _name: String = String()
+    var _address: String = String()
+    var _city: String = String()
+    var _latitude: Double = 0
+    var _longitude: Double = 0
+    var _url: String = String()
+    var _unit: String = String()
+    var _bedrooms: Int32 = 0
+    var _sqft: Double = 0
+    var _availableEpochDay: Int32 = 0
+    var _months: Int32 = 0
+    var _price: Double = 0
+    var _yearPrice: Double = 0
+    var _furnished: Bool = false
+    var _roomType: String = String()
+    var _minimumNights: Int32 = 0
+    var _snapshotEpochDay: Int32 = 0
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _source = source._source
+      _name = source._name
+      _address = source._address
+      _city = source._city
+      _latitude = source._latitude
+      _longitude = source._longitude
+      _url = source._url
+      _unit = source._unit
+      _bedrooms = source._bedrooms
+      _sqft = source._sqft
+      _availableEpochDay = source._availableEpochDay
+      _months = source._months
+      _price = source._price
+      _yearPrice = source._yearPrice
+      _furnished = source._furnished
+      _roomType = source._roomType
+      _minimumNights = source._minimumNights
+      _snapshotEpochDay = source._snapshotEpochDay
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._source) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._name) }()
+        case 3: try { try decoder.decodeSingularStringField(value: &_storage._address) }()
+        case 4: try { try decoder.decodeSingularStringField(value: &_storage._city) }()
+        case 5: try { try decoder.decodeSingularDoubleField(value: &_storage._latitude) }()
+        case 6: try { try decoder.decodeSingularDoubleField(value: &_storage._longitude) }()
+        case 7: try { try decoder.decodeSingularStringField(value: &_storage._url) }()
+        case 8: try { try decoder.decodeSingularStringField(value: &_storage._unit) }()
+        case 9: try { try decoder.decodeSingularInt32Field(value: &_storage._bedrooms) }()
+        case 10: try { try decoder.decodeSingularDoubleField(value: &_storage._sqft) }()
+        case 11: try { try decoder.decodeSingularInt32Field(value: &_storage._availableEpochDay) }()
+        case 12: try { try decoder.decodeSingularInt32Field(value: &_storage._months) }()
+        case 13: try { try decoder.decodeSingularDoubleField(value: &_storage._price) }()
+        case 14: try { try decoder.decodeSingularDoubleField(value: &_storage._yearPrice) }()
+        case 15: try { try decoder.decodeSingularBoolField(value: &_storage._furnished) }()
+        case 16: try { try decoder.decodeSingularStringField(value: &_storage._roomType) }()
+        case 17: try { try decoder.decodeSingularInt32Field(value: &_storage._minimumNights) }()
+        case 18: try { try decoder.decodeSingularInt32Field(value: &_storage._snapshotEpochDay) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      if !_storage._source.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._source, fieldNumber: 1)
+      }
+      if !_storage._name.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._name, fieldNumber: 2)
+      }
+      if !_storage._address.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._address, fieldNumber: 3)
+      }
+      if !_storage._city.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._city, fieldNumber: 4)
+      }
+      if _storage._latitude.bitPattern != 0 {
+        try visitor.visitSingularDoubleField(value: _storage._latitude, fieldNumber: 5)
+      }
+      if _storage._longitude.bitPattern != 0 {
+        try visitor.visitSingularDoubleField(value: _storage._longitude, fieldNumber: 6)
+      }
+      if !_storage._url.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._url, fieldNumber: 7)
+      }
+      if !_storage._unit.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._unit, fieldNumber: 8)
+      }
+      if _storage._bedrooms != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._bedrooms, fieldNumber: 9)
+      }
+      if _storage._sqft.bitPattern != 0 {
+        try visitor.visitSingularDoubleField(value: _storage._sqft, fieldNumber: 10)
+      }
+      if _storage._availableEpochDay != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._availableEpochDay, fieldNumber: 11)
+      }
+      if _storage._months != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._months, fieldNumber: 12)
+      }
+      if _storage._price.bitPattern != 0 {
+        try visitor.visitSingularDoubleField(value: _storage._price, fieldNumber: 13)
+      }
+      if _storage._yearPrice.bitPattern != 0 {
+        try visitor.visitSingularDoubleField(value: _storage._yearPrice, fieldNumber: 14)
+      }
+      if _storage._furnished != false {
+        try visitor.visitSingularBoolField(value: _storage._furnished, fieldNumber: 15)
+      }
+      if !_storage._roomType.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._roomType, fieldNumber: 16)
+      }
+      if _storage._minimumNights != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._minimumNights, fieldNumber: 17)
+      }
+      if _storage._snapshotEpochDay != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._snapshotEpochDay, fieldNumber: 18)
+      }
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_LeaseListing, rhs: Equities_V1_LeaseListing) -> Bool {
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._source != rhs_storage._source {return false}
+        if _storage._name != rhs_storage._name {return false}
+        if _storage._address != rhs_storage._address {return false}
+        if _storage._city != rhs_storage._city {return false}
+        if _storage._latitude != rhs_storage._latitude {return false}
+        if _storage._longitude != rhs_storage._longitude {return false}
+        if _storage._url != rhs_storage._url {return false}
+        if _storage._unit != rhs_storage._unit {return false}
+        if _storage._bedrooms != rhs_storage._bedrooms {return false}
+        if _storage._sqft != rhs_storage._sqft {return false}
+        if _storage._availableEpochDay != rhs_storage._availableEpochDay {return false}
+        if _storage._months != rhs_storage._months {return false}
+        if _storage._price != rhs_storage._price {return false}
+        if _storage._yearPrice != rhs_storage._yearPrice {return false}
+        if _storage._furnished != rhs_storage._furnished {return false}
+        if _storage._roomType != rhs_storage._roomType {return false}
+        if _storage._minimumNights != rhs_storage._minimumNights {return false}
+        if _storage._snapshotEpochDay != rhs_storage._snapshotEpochDay {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_TransactionsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".TransactionsRequest"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}since_epoch_day\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt32Field(value: &self.sinceEpochDay) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.sinceEpochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.sinceEpochDay, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_TransactionsRequest, rhs: Equities_V1_TransactionsRequest) -> Bool {
+    if lhs.sinceEpochDay != rhs.sinceEpochDay {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_TransactionsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".TransactionsResponse"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}transactions\0\u{1}holdings\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.transactions) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.holdings) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.transactions.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.transactions, fieldNumber: 1)
+    }
+    if !self.holdings.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.holdings, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_TransactionsResponse, rhs: Equities_V1_TransactionsResponse) -> Bool {
+    if lhs.transactions != rhs.transactions {return false}
+    if lhs.holdings != rhs.holdings {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_PortfolioTransaction: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".PortfolioTransaction"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}account\0\u{1}security\0\u{1}kind\0\u{3}epoch_day\0\u{1}type\0\u{1}subtype\0\u{1}quantity\0\u{1}price\0\u{1}amount\0\u{1}ira\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.account) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.security) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.kind) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.epochDay) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.type) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.subtype) }()
+      case 8: try { try decoder.decodeSingularDoubleField(value: &self.quantity) }()
+      case 9: try { try decoder.decodeSingularDoubleField(value: &self.price) }()
+      case 10: try { try decoder.decodeSingularDoubleField(value: &self.amount) }()
+      case 11: try { try decoder.decodeSingularBoolField(value: &self.ira) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if !self.account.isEmpty {
+      try visitor.visitSingularStringField(value: self.account, fieldNumber: 2)
+    }
+    if !self.security.isEmpty {
+      try visitor.visitSingularStringField(value: self.security, fieldNumber: 3)
+    }
+    if !self.kind.isEmpty {
+      try visitor.visitSingularStringField(value: self.kind, fieldNumber: 4)
+    }
+    if self.epochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.epochDay, fieldNumber: 5)
+    }
+    if !self.type.isEmpty {
+      try visitor.visitSingularStringField(value: self.type, fieldNumber: 6)
+    }
+    if !self.subtype.isEmpty {
+      try visitor.visitSingularStringField(value: self.subtype, fieldNumber: 7)
+    }
+    if self.quantity.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.quantity, fieldNumber: 8)
+    }
+    if self.price.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.price, fieldNumber: 9)
+    }
+    if self.amount.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.amount, fieldNumber: 10)
+    }
+    if self.ira != false {
+      try visitor.visitSingularBoolField(value: self.ira, fieldNumber: 11)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_PortfolioTransaction, rhs: Equities_V1_PortfolioTransaction) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.account != rhs.account {return false}
+    if lhs.security != rhs.security {return false}
+    if lhs.kind != rhs.kind {return false}
+    if lhs.epochDay != rhs.epochDay {return false}
+    if lhs.type != rhs.type {return false}
+    if lhs.subtype != rhs.subtype {return false}
+    if lhs.quantity != rhs.quantity {return false}
+    if lhs.price != rhs.price {return false}
+    if lhs.amount != rhs.amount {return false}
+    if lhs.ira != rhs.ira {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_PortfolioHolding: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".PortfolioHolding"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}account\0\u{1}security\0\u{1}kind\0\u{3}as_of_epoch_day\0\u{1}quantity\0\u{1}price\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.account) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.security) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.kind) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.asOfEpochDay) }()
+      case 5: try { try decoder.decodeSingularDoubleField(value: &self.quantity) }()
+      case 6: try { try decoder.decodeSingularDoubleField(value: &self.price) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.account.isEmpty {
+      try visitor.visitSingularStringField(value: self.account, fieldNumber: 1)
+    }
+    if !self.security.isEmpty {
+      try visitor.visitSingularStringField(value: self.security, fieldNumber: 2)
+    }
+    if !self.kind.isEmpty {
+      try visitor.visitSingularStringField(value: self.kind, fieldNumber: 3)
+    }
+    if self.asOfEpochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.asOfEpochDay, fieldNumber: 4)
+    }
+    if self.quantity.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.quantity, fieldNumber: 5)
+    }
+    if self.price.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.price, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_PortfolioHolding, rhs: Equities_V1_PortfolioHolding) -> Bool {
+    if lhs.account != rhs.account {return false}
+    if lhs.security != rhs.security {return false}
+    if lhs.kind != rhs.kind {return false}
+    if lhs.asOfEpochDay != rhs.asOfEpochDay {return false}
+    if lhs.quantity != rhs.quantity {return false}
+    if lhs.price != rhs.price {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_PricesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".PricesRequest"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}symbols\0\u{3}since_epoch_day\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.symbols) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.sinceEpochDay) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.symbols.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.symbols, fieldNumber: 1)
+    }
+    if self.sinceEpochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.sinceEpochDay, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_PricesRequest, rhs: Equities_V1_PricesRequest) -> Bool {
+    if lhs.symbols != rhs.symbols {return false}
+    if lhs.sinceEpochDay != rhs.sinceEpochDay {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_PricesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".PricesResponse"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}series\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.series) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.series.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.series, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_PricesResponse, rhs: Equities_V1_PricesResponse) -> Bool {
+    if lhs.series != rhs.series {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_PriceSeries: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".PriceSeries"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}symbol\0\u{1}closes\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.symbol) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.closes) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.symbol.isEmpty {
+      try visitor.visitSingularStringField(value: self.symbol, fieldNumber: 1)
+    }
+    if !self.closes.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.closes, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_PriceSeries, rhs: Equities_V1_PriceSeries) -> Bool {
+    if lhs.symbol != rhs.symbol {return false}
+    if lhs.closes != rhs.closes {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_RentsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".RentsRequest"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_RentsRequest, rhs: Equities_V1_RentsRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_RentsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".RentsResponse"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}rents\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.rents) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.rents.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.rents, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_RentsResponse, rhs: Equities_V1_RentsResponse) -> Bool {
+    if lhs.rents != rhs.rents {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_MarketRent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".MarketRent"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}source\0\u{1}market\0\u{1}metric\0\u{1}period\0\u{1}value\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.source) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.market) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.metric) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.period) }()
+      case 5: try { try decoder.decodeSingularDoubleField(value: &self.value) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.source.isEmpty {
+      try visitor.visitSingularStringField(value: self.source, fieldNumber: 1)
+    }
+    if !self.market.isEmpty {
+      try visitor.visitSingularStringField(value: self.market, fieldNumber: 2)
+    }
+    if !self.metric.isEmpty {
+      try visitor.visitSingularStringField(value: self.metric, fieldNumber: 3)
+    }
+    if !self.period.isEmpty {
+      try visitor.visitSingularStringField(value: self.period, fieldNumber: 4)
+    }
+    if self.value.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.value, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_MarketRent, rhs: Equities_V1_MarketRent) -> Bool {
+    if lhs.source != rhs.source {return false}
+    if lhs.market != rhs.market {return false}
+    if lhs.metric != rhs.metric {return false}
+    if lhs.period != rhs.period {return false}
+    if lhs.value != rhs.value {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

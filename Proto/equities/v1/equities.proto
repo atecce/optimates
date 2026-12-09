@@ -33,6 +33,28 @@ service Equities {
   // holdings, and its net assets at each report. With no ticker, only the
   // funds there are.
   rpc Fund(FundRequest) returns (FundResponse);
+  // Rents by market from every source the store has: the landlords' own
+  // tables (market_metric), HUD's Fair Market Rents, Inside Airbnb's cities;
+  // each source's latest reading per market, for the devices to key by
+  // metro (lib's rent::metro_key) and lay side by side.
+  rpc Rents(RentsRequest) returns (RentsResponse);
+  // Daily closes (Stooq's, adjusted: stooq_day) for the symbols asked, as
+  // records: commodities, shipping, funds the store has days for.
+  rpc Prices(PricesRequest) returns (PricesResponse);
+  // Only for the owner, like Holdings: the brokerage transactions and the
+  // latest holdings as the store keeps them, as records, for the devices to
+  // mirror into the owner's private iCloud database and compute from.
+  rpc Transactions(TransactionsRequest) returns (TransactionsResponse);
+  // Places to live on a short lease in a state: each landlord's unit quoted
+  // at a term of up to `max_months` (with its 12-month price beside it), and
+  // each Airbnb listing taking stays of a month or more, with where it is,
+  // for the map.
+  rpc Leases(LeasesRequest) returns (LeasesResponse);
+  // The term structure of rents in a state, each weekly reading: the
+  // premium of short leases over a year's by term, split into the term's
+  // and the season's (the month the lease ends), the forward rent, and
+  // the cheapest 3-month leases.
+  rpc LeaseTerms(LeaseTermsRequest) returns (LeaseTermsResponse);
   // How well valuation predicts market value, across every listing: the
   // latest day's price-to-book beside what the valuation model (Ohlson,
   // VALUATION.md) and naive baselines predict, and the typical error at
@@ -79,6 +101,40 @@ message DashboardRequest {
   // The listing's market days: what was known each day (records' Market),
   // its ratios computed by whoever shows them (the record's methods).
   bool market_days = 6;
+  // What the company says about its people (labor), each filing's reading.
+  bool labor = 7;
+  // The operating metrics it reports in prose (company_metric).
+  bool metrics = 8;
+}
+
+// An operating metric a company reports in prose (lib's equities::metrics),
+// as read from one filing: a record, the period as written.
+message CompanyMetric {
+  string accession = 1;
+  // "long_term_stay_share"
+  string metric = 2;
+  // "Q1 2024"
+  string period = 3;
+  double value = 4;
+  int32 filed_epoch_day = 5;
+  string sentence = 6;
+}
+
+// One filing's reading about the company's people (lib's equities::labor):
+// a 10-K's headcount, or a proxy statement's median employee pay and CEO pay
+// ratio. A record, as filed; revenue per employee is the screen's to compute.
+message LaborFact {
+  string accession = 1;
+  // "10-K" or "DEF 14A".
+  string form = 2;
+  int32 report_epoch_day = 3;
+  int32 filed_epoch_day = 4;
+  optional double employees = 5;
+  // Dollars a year.
+  optional double median_pay = 6;
+  optional double pay_ratio = 7;
+  // The sentence it was read from.
+  string sentence = 8;
 }
 
 message DashboardResponse {
@@ -91,6 +147,10 @@ message DashboardResponse {
   // With market_days: the listing's market days, oldest first, the same
   // records the devices keep (lib's valuation::Market).
   repeated equities.records.v1.Market market = 3;
+  // With labor: each filing's reading, oldest first.
+  repeated LaborFact labor = 4;
+  // With metrics: each one read, oldest first.
+  repeated CompanyMetric metrics = 5;
 }
 
 message Series {
@@ -286,6 +346,158 @@ message MacroSeries {
   string title = 2;
   // In date order, in the series' own units (percent, index, $m, ...).
   repeated Point points = 3;
+}
+
+message LeaseTermsRequest {
+  // "CA"
+  string state = 1;
+}
+
+message LeaseTermsResponse {
+  // Oldest first.
+  repeated LeaseSnapshot snapshots = 1;
+}
+
+// One reading of the landlords' pages.
+message LeaseSnapshot {
+  int32 snapshot_epoch_day = 1;
+  // The median premium over the same unit's 12-month rent, by term (months).
+  repeated TermPoint curve = 2;
+  // Fitted: each term's premium in a month of average season.
+  repeated TermPoint terms = 3;
+  // Fitted: ending in each month (1–12), over the average month.
+  repeated TermPoint months = 4;
+  int32 quotes = 5;
+  // How many months the quotes move in: the season and the term separate
+  // only as this grows.
+  int32 move_in_months = 6;
+  // Months 4–12 as a 3-month and a 12-month lease price them, over the
+  // 12-month rent: the median.
+  double forward_discount = 7;
+  // The ten cheapest 3-month leases (unfurnished), and the median.
+  repeated LeaseListing cheapest = 8;
+  double median_three_month = 9;
+}
+
+message TermPoint {
+  int32 months = 1;
+  double value = 2;
+  int32 count = 3;
+}
+
+message LeasesRequest {
+  // "CA"
+  string state = 1;
+  // The longest term wanted, in months: 3.
+  int32 max_months = 2;
+}
+
+message LeasesResponse {
+  repeated LeaseListing listings = 1;
+}
+
+// A place to live on a short lease.
+message LeaseListing {
+  // "eqr" (Equity Residential), "airbnb"
+  string source = 1;
+  string name = 2;
+  string address = 3;
+  string city = 4;
+  double latitude = 5;
+  double longitude = 6;
+  // Where to look at it and apply.
+  string url = 7;
+  string unit = 8;
+  int32 bedrooms = 9;
+  double sqft = 10;
+  // The move-in day quoted; 0 when not known (Airbnb).
+  int32 available_epoch_day = 11;
+  // The term quoted (a landlord's), or the shortest stay in months (Airbnb).
+  int32 months = 12;
+  // A month's rent at that term. Airbnb's: the nightly price times 30,
+  // before any monthly discount.
+  double price = 13;
+  // The same unit's 12-month rent, moving in the same day; 0 when none.
+  double year_price = 14;
+  bool furnished = 15;
+  // Airbnb's: "Entire home/apt", "Private room"; its minimum nights.
+  string room_type = 16;
+  int32 minimum_nights = 17;
+  // The day it was read (days since 1970).
+  int32 snapshot_epoch_day = 18;
+}
+
+message TransactionsRequest {
+  // From this day (days since 1970); 0: all.
+  int32 since_epoch_day = 1;
+}
+
+message TransactionsResponse {
+  repeated PortfolioTransaction transactions = 1;
+  // The latest day's.
+  repeated PortfolioHolding holdings = 2;
+}
+
+// A brokerage transaction as the store keeps it (portfolio_transaction).
+message PortfolioTransaction {
+  // The store's id: the record's name wherever it's mirrored.
+  string id = 1;
+  string account = 2;
+  // The ticker, else the security's name.
+  string security = 3;
+  // "equity", "etf", "derivative", "cash", ...
+  string kind = 4;
+  int32 epoch_day = 5;
+  string type = 6;
+  string subtype = 7;
+  double quantity = 8;
+  double price = 9;
+  double amount = 10;
+  bool ira = 11;
+}
+
+message PortfolioHolding {
+  string account = 1;
+  string security = 2;
+  string kind = 3;
+  int32 as_of_epoch_day = 4;
+  double quantity = 5;
+  double price = 6;
+}
+
+message PricesRequest {
+  repeated string symbols = 1;
+  // From this day (days since 1970); 0: all.
+  int32 since_epoch_day = 2;
+}
+
+message PricesResponse {
+  repeated PriceSeries series = 1;
+}
+
+message PriceSeries {
+  string symbol = 1;
+  // Oldest first.
+  repeated Point closes = 2;
+}
+
+message RentsRequest {}
+
+message RentsResponse {
+  repeated MarketRent rents = 1;
+}
+
+// One source's reading for one market: a REIT's ("MAA", "average_rent"),
+// HUD's ("HUD", "two_bedroom"), Inside Airbnb's ("Inside Airbnb",
+// "listings", "share_30_nights", "median_price").
+message MarketRent {
+  string source = 1;
+  // As the source names it: "Atlanta, GA", "new-york-city".
+  string market = 2;
+  string metric = 3;
+  // "Q3 2026", "2026", "2026-09-14".
+  string period = 4;
+  double value = 5;
 }
 
 message FundRequest {

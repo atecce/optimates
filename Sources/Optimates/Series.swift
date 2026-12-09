@@ -24,6 +24,40 @@ enum Source: Hashable {
     case market(MarketField)
     /// A valuation model's market value, by the model's name.
     case valuation(String)
+    /// What the company says about its people (its filings' labor readings),
+    /// or what's computed from them here.
+    case labor(LaborField)
+    /// An operating metric the company reports in prose, by name
+    /// (company_metric: "long_term_stay_share").
+    case metric(String)
+}
+
+/// A people line: a 10-K's headcount, a proxy's median pay and pay ratio,
+/// and revenue per employee, computed here from the year's revenue.
+enum LaborField: Hashable {
+    case employees, medianPay, payRatio, revenuePerEmployee
+}
+
+/// The labor readings as lines, under USD: each 10-K's headcount at its
+/// report date, each proxy's median pay and ratio at its filing date, and
+/// revenue per employee where a fiscal year's revenue ends within two
+/// months of a headcount's date.
+func laborLines(_ facts: [Equities_V1_LaborFact], revenue: [Point]) -> [Source: [Point]] {
+    let day = { (d: Int32) in Date(timeIntervalSince1970: TimeInterval(d) * 86_400) }
+    var out: [Source: [Point]] = [:]
+    for f in facts {
+        if f.hasEmployees, f.reportEpochDay > 0 {
+            let at = day(f.reportEpochDay)
+            out[.labor(.employees), default: []].append(Point(time: at, value: f.employees))
+            if let r = revenue.min(by: { abs($0.time.timeIntervalSince(at)) < abs($1.time.timeIntervalSince(at)) }),
+               abs(r.time.timeIntervalSince(at)) < 62 * 86_400, f.employees > 0 {
+                out[.labor(.revenuePerEmployee), default: []].append(Point(time: at, value: r.value / f.employees))
+            }
+        }
+        if f.hasMedianPay { out[.labor(.medianPay), default: []].append(Point(time: day(f.filedEpochDay), value: f.medianPay)) }
+        if f.hasPayRatio { out[.labor(.payRatio), default: []].append(Point(time: day(f.filedEpochDay), value: f.payRatio)) }
+    }
+    return out.mapValues { $0.sorted { $0.time < $1.time } }
 }
 
 /// A market line: of lib's valuation::Market, the stored values (close,
@@ -82,6 +116,8 @@ func dashboardRequest(_ ticker: String, sources: [Source], periods: [Equities_V1
         case let .reported(item, _): items.insert(item)
         case .market: request.marketDays = true
         case .valuation: request.valuationModels = true
+        case .labor: request.labor = true
+        case .metric: request.metrics = true
         }
     }
     request.items = items.sorted { $0.rawValue < $1.rawValue }
@@ -103,6 +139,23 @@ func companyData(_ response: Equities_V1_DashboardResponse) -> CompanyData {
         data[series.currency, default: [:]][source] = series.points.map {
             Point(time: Date(timeIntervalSince1970: TimeInterval($0.epochDay) * 86_400), value: $0.value)
         }
+    }
+    // The operating metrics, each at its quarter's end ("Q1 2024"), in order.
+    var metrics: [Source: [Point]] = [:]
+    for m in response.metrics {
+        let parts = m.period.split(separator: " ")
+        guard parts.count == 2, let q = Int(parts[0].dropFirst()), let y = Int(parts[1]), (1...4).contains(q),
+              let end = Calendar(identifier: .gregorian).date(from: DateComponents(timeZone: TimeZone(identifier: "UTC"), year: y, month: q * 3 + 1, day: 1))?.addingTimeInterval(-86_400)
+        else { continue }
+        metrics[.metric(m.metric), default: []].append(Point(time: end, value: m.value))
+    }
+    for (source, points) in metrics {
+        data["USD", default: [:]][source] = points.sorted { $0.time < $1.time }
+    }
+    // The people lines, revenue per employee from the dollar revenue.
+    if !response.labor.isEmpty {
+        let revenue = data["USD"]?[.reported(.revenue, .year)] ?? []
+        data["USD", default: [:]].merge(laborLines(response.labor, revenue: revenue)) { _, new in new }
     }
     return data
 }
@@ -150,6 +203,23 @@ struct Method<Input: SwiftProtobuf.Message, Output: SwiftProtobuf.Message> {
     }
     static var macro: Method<Equities_V1_MacroRequest, Equities_V1_MacroResponse> {
         .init(path: "equities.v1.Equities/Macro")
+    }
+    /// The owner's records: never through ReplyCache, they belong in iCloud
+    /// and the device, not a cache.
+    static var transactions: Method<Equities_V1_TransactionsRequest, Equities_V1_TransactionsResponse> {
+        .init(path: "equities.v1.Equities/Transactions")
+    }
+    static var leaseTerms: Method<Equities_V1_LeaseTermsRequest, Equities_V1_LeaseTermsResponse> {
+        .init(path: "equities.v1.Equities/LeaseTerms")
+    }
+    static var leases: Method<Equities_V1_LeasesRequest, Equities_V1_LeasesResponse> {
+        .init(path: "equities.v1.Equities/Leases")
+    }
+    static var rents: Method<Equities_V1_RentsRequest, Equities_V1_RentsResponse> {
+        .init(path: "equities.v1.Equities/Rents")
+    }
+    static var prices: Method<Equities_V1_PricesRequest, Equities_V1_PricesResponse> {
+        .init(path: "equities.v1.Equities/Prices")
     }
     static var fund: Method<Equities_V1_FundRequest, Equities_V1_FundResponse> {
         .init(path: "equities.v1.Equities/Fund")

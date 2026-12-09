@@ -1,6 +1,7 @@
 # Companies and funds of interest: their daily prices from Stooq's bulk
 # file into stooq_day (load-stooq --days data/stooq/interest.txt).
 # Reports and pages
+DUOL
 AAPL
 ANT
 BRK-A

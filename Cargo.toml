@@ -52,6 +52,9 @@ members = [
     "data/bea",
     # Daily prices for every US stock and fund, adjusted (Stooq's bulk file).
     "data/stooq",
+    # Public data as files in iCloud: CloudKit's public database (Web
+    # Services, a server-to-server key).
+    "data/cloudkit",
     # ISINs to US tickers (OpenFIGI): funds' holdings to listings.
     "data/figi",
     # The portfolio, read-only, through Plaid.
@@ -68,10 +71,10 @@ members = [
 # The pure library, atecce/lib's equities, valuation and backtest, at one
 # revision for the server and every source.
 [workspace.dependencies]
-equities = { git = "https://github.com/atecce/lib", rev = "11458613007a2084fdf827a4b49d0932abadc4b0" }
-valuation = { git = "https://github.com/atecce/lib", rev = "11458613007a2084fdf827a4b49d0932abadc4b0" }
-backtest = { git = "https://github.com/atecce/lib", rev = "11458613007a2084fdf827a4b49d0932abadc4b0" }
-stats = { git = "https://github.com/atecce/lib", rev = "11458613007a2084fdf827a4b49d0932abadc4b0" }
+equities = { git = "https://github.com/atecce/lib", rev = "54e3dd311e197b76e7cad8f486a2950f4ebbb4b2" }
+valuation = { git = "https://github.com/atecce/lib", rev = "54e3dd311e197b76e7cad8f486a2950f4ebbb4b2" }
+backtest = { git = "https://github.com/atecce/lib", rev = "54e3dd311e197b76e7cad8f486a2950f4ebbb4b2" }
+stats = { git = "https://github.com/atecce/lib", rev = "54e3dd311e197b76e7cad8f486a2950f4ebbb4b2" }
 
 [profile.dev.package."*"]
 opt-level = 3

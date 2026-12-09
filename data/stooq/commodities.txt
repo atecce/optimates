@@ -1,0 +1,19 @@
+# Commodities and shipping: their daily prices from Stooq's bulk file
+# into stooq_day (load-stooq --days data/stooq/commodities.txt).
+# Oil, gas and metals, through their ETFs
+USO
+BNO
+UNG
+GLD
+SLV
+CPER
+DBA
+# Tanker freight: Breakwave's futures ETF, and the tanker owners
+BWET
+FRO
+STNG
+TNK
+INSW
+DHT
+# Container shipping
+ZIM

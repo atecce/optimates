@@ -1,0 +1,4 @@
+# Commodities: daily spot prices (EIA, through FRED)
+DCOILBRENTEU            # Brent crude, $ a barrel, daily, 1987–
+DCOILWTICO              # West Texas Intermediate crude, $ a barrel, daily, 1986–
+DHHNGSP                 # Henry Hub natural gas, $ per million Btu, daily, 1997–

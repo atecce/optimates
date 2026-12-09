@@ -9,6 +9,12 @@ struct ContentView: View {
     @State private var error: String?
     @State private var loading = true
     @State private var showSettings = false
+    /// The server couldn't be reached, or wants a sign-in: said in a line at
+    /// the top of the list, never in a sheet over it. The app keeps working
+    /// from what's on the device.
+    @State private var needsSignIn = false
+    /// What the device has learned the owner opens (Attention.swift).
+    @State private var attention: AttentionModel?
     /// Bumped after the settings change, to load the companies again.
     @State private var loads = 0
 
@@ -20,14 +26,38 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $ticker) {
+                if let error {
+                    // Offline or signed out: a line, not a wall.
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: needsSignIn ? "person.crop.circle.badge.exclamationmark" : "wifi.slash")
+                            .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(needsSignIn ? "Signed out of the server: showing what's on this device" : "Server unreachable: showing what's on this device")
+                                .font(.caption)
+                            Text(error).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                        if needsSignIn {
+                            Spacer()
+                            Button("Sign in") { showSettings = true }.font(.caption).buttonStyle(.borderless)
+                        }
+                    }
+                    .selectionDisabled()
+                }
                 if search.isEmpty {
                     Label("Portfolio", systemImage: "chart.pie").tag(PortfolioView.tag)
                     Label("Money", systemImage: "banknote").tag(MoneyView.tag)
                     Label("π and r", systemImage: "percent").tag(MacroView.tag)
+                    Label("Labor", systemImage: "person.3").tag(LaborView.tag)
                     Label("Real estate", systemImage: "house").tag(RealEstateView.tag)
+                    Label("Short leases", systemImage: "map").tag(ShortLeasesView.tag)
                     Label("Auto", systemImage: "car").tag(AutoView.tag)
                     Label("Semiconductors", systemImage: "cpu").tag(SemisView.tag)
                     Label("Funds", systemImage: "square.stack.3d.up").tag(FundsView.tag)
+                    Label("Commodities", systemImage: "drop").tag(CommoditiesView.tag)
+                    Label("Apple against Rust", systemImage: "gauge.with.dots.needle.50percent").tag(BenchmarkView.tag)
+                }
+                if search.isEmpty, let attention, !attention.ranked.isEmpty {
+                    LikelyNext(model: attention)
                 }
                 ForEach(filtered, id: \.self) { Text($0.uppercased()).tag($0) }
             }
@@ -36,15 +66,7 @@ struct ContentView: View {
                 // In the list, so a phone shows it too (its detail pane is
                 // hidden until a company is picked).
                 .overlay {
-                    if loading {
-                        ProgressView()
-                    } else if let error {
-                        VStack(spacing: 12) {
-                            Text(error).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                            Button("Server settings") { showSettings = true }
-                        }
-                        .padding()
-                    }
+                    if loading && tickers.isEmpty { ProgressView() }
                 }
                 .toolbar {
                     ToolbarItem {
@@ -58,12 +80,20 @@ struct ContentView: View {
                 MoneyView()
             } else if ticker == MacroView.tag {
                 MacroView()
+            } else if ticker == LaborView.tag {
+                LaborView()
             } else if ticker == RealEstateView.tag {
                 RealEstateView()
+            } else if ticker == ShortLeasesView.tag {
+                ShortLeasesView()
             } else if ticker == AutoView.tag {
                 AutoView()
             } else if ticker == SemisView.tag {
                 SemisView()
+            } else if ticker == CommoditiesView.tag {
+                CommoditiesView()
+            } else if ticker == BenchmarkView.tag {
+                BenchmarkView()
             } else if ticker == FundsView.tag {
                 FundsView { listing in ticker = listing }
             } else if let ticker {
@@ -72,51 +102,63 @@ struct ContentView: View {
                 Text("Choose a company").foregroundStyle(.secondary)
             }
         }
+        .task { attention = await Attention.fit() }
         .sheet(isPresented: $showSettings) {
             SettingsView { loads += 1 }
         }
         .task(id: loads) {
-            // The list kept from last time, at once; then the API's.
-            if tickers.isEmpty, let (kept, _) = ReplyCache.shared.get(Equities_V1_TickersResponse.self, "tickers") {
-                tickers = kept.tickers
+            // The read layers: the device first (the companies it keeps, and
+            // the list kept from last time), at once; then the API's.
+            if tickers.isEmpty {
+                tickers = Self.onDevice()
                 openFromEnvironment()
             }
             loading = tickers.isEmpty
             defer { loading = false }
             do {
                 let reply = try await ReplyCache.shared.fetch("tickers", .tickers, Equities_V1_TickersRequest())
-                tickers = reply.tickers
-                error = nil
+                tickers = reply.tickers + Self.onDevice().filter { !reply.tickers.contains($0) }
+                (error, needsSignIn) = (nil, false)
                 openFromEnvironment()
                 // Through to the API: bring the pinned replies up to date.
                 await ReplyCache.shared.refreshPinned()
             } catch where isCancellation(error) {
                 // A newer load replaces this one.
             } catch {
-                // With a kept list, keep showing it (offline, say).
-                if tickers.isEmpty { self.error = describe(error) }
-                // Nothing configured, as on a new phone: ask.
-                switch error {
-                case APIError.signIn: showSettings = true
-                default: break
-                }
+                // Said in a line at the top; the list stays what the device
+                // has. The settings open only when asked (the line's button).
+                self.error = describe(error)
+                if case APIError.signIn = error { needsSignIn = true } else { needsSignIn = false }
             }
         }
     }
 
     /// EQUITIES_TICKER=aapl opens a company at launch (simulator.sh), and
     /// EQUITIES_TICKER=portfolio the portfolio, EQUITIES_TICKER=macro π and r.
+    /// The companies this device has without the server: the list kept from
+    /// the last reply, and every company it keeps or has visited (its
+    /// habits, in its own store, synced across the owner's devices).
+    @MainActor static func onDevice() -> [String] {
+        var all = ReplyCache.shared.get(Equities_V1_TickersResponse.self, "tickers")?.0.tickers ?? []
+        let visited = ((try? LocalCompanies.store?.habits()) ?? []).map { $0.ticker.uppercased() }
+        for t in visited where !all.contains(t) { all.append(t) }
+        return all
+    }
+
     private func openFromEnvironment() {
         guard ticker == nil, let t = ProcessInfo.processInfo.environment["EQUITIES_TICKER"]?.uppercased() else { return }
         switch t {
         case "PORTFOLIO": ticker = PortfolioView.tag
         case "MONEY": ticker = MoneyView.tag
         case "MACRO": ticker = MacroView.tag
+        case "LABOR": ticker = LaborView.tag
         case "REALESTATE": ticker = RealEstateView.tag
+        case "LEASES": ticker = ShortLeasesView.tag
         case "AUTO": ticker = AutoView.tag
         case "SEMIS": ticker = SemisView.tag
         case "YIELDCURVE": ticker = MacroView.tag   // folded into π and r
         case "FUNDS": ticker = FundsView.tag
+        case "COMMODITIES": ticker = CommoditiesView.tag
         default: if tickers.contains(t) { ticker = t }
         }
     }
@@ -217,10 +259,13 @@ struct Dashboard: View {
 
     /// Every line of both tabs, for both flow periods: what to fetch.
     private var allSources: [Source] {
-        (stocks + flows).flatMap { $0.lines.map(\.1) }
+        // What the page's learners read (Learners.swift).
+        let learned: [Source] = CompanyPages.page(for: ticker).learners.flatMap(\.sources)
+        return (stocks + flows).flatMap { $0.lines.map(\.1) }
             // Every model's market values come together, so the menu switches
             // without a fetch.
             + [.valuation(chosenModel)]
+            + learned
             + flows.flatMap { $0.lines.map(\.1) }.compactMap {
                 if case let .reported(item, _) = $0 { return .reported(item, .year) }
                 return nil
@@ -353,7 +398,14 @@ struct Dashboard: View {
         }
     }
 
-    private var flows: [PanelSpec] { companyPanels(.flow) + [
+    /// This company's operating metrics' charts (Companies.swift), first on Flows.
+    private var metricPanels: [PanelSpec] {
+        CompanyPages.page(for: ticker).metricPanels.map { p in
+            PanelSpec(title: p.title, lines: p.lines.map { ($0.0, .metric($0.1)) }, format: .ratio)
+        }
+    }
+
+    private var flows: [PanelSpec] { metricPanels + companyPanels(.flow) + [
         PanelSpec(title: "income and returns to shareholders", lines: [
             ("revenue", flow(.revenue)),
             ("operating income", flow(.operatingIncome)),
@@ -366,6 +418,17 @@ struct Dashboard: View {
             ("investing", flow(.netCashUsedInInvestingActivities)),
             ("financing", flow(.netCashUsedInFinancingActivities)),
         ]),
+        // Every company's: its people, as its filings state them (labor).
+        PanelSpec(title: "people: employees (each 10-K)", lines: [
+            ("employees", .labor(.employees)),
+        ], format: .ratio),
+        PanelSpec(title: "pay: the median employee's (each proxy) and revenue per employee ($)", lines: [
+            ("median employee's pay", .labor(.medianPay)),
+            ("revenue per employee", .labor(.revenuePerEmployee)),
+        ], format: .money("USD"), log: true),
+        PanelSpec(title: "the CEO's pay over the median employee's (each proxy)", lines: [
+            ("pay ratio", .labor(.payRatio)),
+        ], format: .ratio),
         // Every company's: how much of its earnings arrive as cash.
         PanelSpec(title: "cash conversion: cash from operations against net income", lines: [
             ("cash from operations", flow(.netCashProvidedByOperatingActivities)),
@@ -395,7 +458,8 @@ struct Dashboard: View {
                 // What this company's page adds: its report, its own views
                 // (Companies.swift).
                 CompanyBranches(page: CompanyPages.page(for: ticker))
-                CompanyBrief(ticker: ticker, data: data)
+                CompanyBrief(page: CompanyPages.page(for: ticker), data: data)
+                LearnersView(page: CompanyPages.page(for: ticker), data: data)
                 // Every company's (Companies.swift): what sets it apart,
                 // and which models value it best.
                 StandoutsView(standouts: standoutList)
