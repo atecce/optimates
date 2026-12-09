@@ -50,8 +50,11 @@ enum Learn {
     static func fit(_ learner: CompanyLearner, _ lines: [Source: [Point]]) async -> LearnedFit? {
         #if canImport(CreateML)
         guard let target = lines[learner.target.1] else { return nil }
-        let features = learner.features.map { lines[$0.1] ?? [] }
-        guard !features.contains(where: \.isEmpty) else { return nil }
+        // The features the company has (not every company reports R&D, say).
+        let used = learner.features.filter { !(lines[$0.1] ?? []).isEmpty }
+        guard !used.isEmpty else { return nil }
+        let learner = CompanyLearner(title: learner.title, target: learner.target, features: used, lag: learner.lag)
+        let features = used.map { lines[$0.1] ?? [] }
         let lagged = Equities.lagged(target: target.observations, features: features.map(\.observations), lag: learner.lag)
         let rows = lagged.rows
         guard rows.count >= heldOut + 6 else { return nil }
@@ -108,18 +111,26 @@ struct LearnersView: View {
     let page: CompanyPage
     let data: CompanyData?
     @State private var fits: [LearnedFit] = []
+    /// Why a learner has no model here: said, not left blank.
+    @State private var missing: [String] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             ForEach(Array(fits.enumerated()), id: \.offset) { _, fit in
                 LearnedFitView(fit: fit)
             }
+            ForEach(missing, id: \.self) { m in
+                Label(m, systemImage: "brain").font(.caption).foregroundStyle(.secondary)
+            }
         }
         .task(id: data?.count ?? 0) {
             guard let lines = data?["USD"] ?? data?.values.first else { return }
-            var all: [LearnedFit] = []
-            for l in page.learners { if let f = await Learn.fit(l, lines) { all.append(f) } }
-            fits = all
+            var all: [LearnedFit] = [], none: [String] = []
+            for l in page.learners {
+                if let f = await Learn.fit(l, lines) { all.append(f) }
+                else { none.append("No model learned for \(l.target.0): fewer than \(Learn.heldOut + 6) quarters with the figures it needs, or no Create ML on this device.") }
+            }
+            (fits, missing) = (all, none)
         }
     }
 }
