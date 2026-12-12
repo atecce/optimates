@@ -38,7 +38,7 @@ let package = Package(
         .package(path: ProcessInfo.processInfo.environment["OPTIMATES_EQUITIES_LOCAL"] ?? "Equities"),
         // Keybase's client library, released on GitHub (KeybaseLibrary/).
         .package(path: "KeybaseLibrary"),
-    ],
+    ] + mlx,
     targets: [
         .executableTarget(
             name: "Optimates",
