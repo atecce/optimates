@@ -593,3 +593,53 @@ struct AirbnbPage: CompanyPage {
         ]),
     ]}
 }
+
+/// Every company's people at a glance, at the top of its page: employees
+/// (each 10-K) and their change on the year before, revenue per employee,
+/// the median employee's pay (each proxy), the payroll that implies as a
+/// share of revenue (median pay × employees: a floor on what labor costs
+/// it), and the CEO's pay over the median employee's.
+struct PeopleCard: View {
+    let lines: [Source: [Point]]
+
+    var body: some View {
+        let employees = lines[.labor(.employees)] ?? []
+        if let last = employees.last {
+            let before = employees.last { $0.time <= last.time.addingTimeInterval(-300 * 86_400) }
+            let pay = lines[.labor(.medianPay)]?.last
+            let perHead = lines[.labor(.revenuePerEmployee)]?.last
+            let ratio = lines[.labor(.payRatio)]?.last
+            let revenue = lines[.reported(.revenue, .year)]?.last
+            VStack(alignment: .leading, spacing: 6) {
+                Label("People", systemImage: "person.3").font(.headline)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(last.value.formatted(.number.notation(.compactName))).font(.title2.bold()).monospacedDigit()
+                    Text("employees (\(last.time.formatted(.dateTime.year())))").font(.subheadline).foregroundStyle(.secondary)
+                    if let before, before.value > 0 {
+                        let change = last.value / before.value - 1
+                        Text("\(change >= 0 ? "+" : "")\(change.formatted(.percent.precision(.fractionLength(0)))) on the year before")
+                            .font(.subheadline).foregroundStyle(change < 0 ? .orange : .secondary)
+                    }
+                }
+                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 3) {
+                    if let perHead {
+                        GridRow { Text("revenue per employee").foregroundStyle(.secondary); Text(compactDollars(perHead.value)).monospacedDigit() }
+                    }
+                    if let pay {
+                        GridRow { Text("median employee's pay").foregroundStyle(.secondary); Text(compactDollars(pay.value)).monospacedDigit() }
+                        if let revenue, revenue.value > 0 {
+                            let share = pay.value * last.value / revenue.value
+                            GridRow { Text("median pay × employees, of revenue").foregroundStyle(.secondary); Text(share.formatted(.percent.precision(.fractionLength(0)))).monospacedDigit() }
+                        }
+                    }
+                    if let ratio {
+                        GridRow { Text("CEO's pay over the median's").foregroundStyle(.secondary); Text("\(ratio.value.formatted(.number.precision(.fractionLength(0))))×").monospacedDigit() }
+                    }
+                }
+                .font(.subheadline)
+            }
+            .padding(12)
+            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+}

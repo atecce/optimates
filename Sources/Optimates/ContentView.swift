@@ -458,6 +458,8 @@ struct Dashboard: View {
                 // What this company's page adds: its report, its own views
                 // (Companies.swift).
                 CompanyBranches(page: CompanyPages.page(for: ticker))
+                // Every company's people at a glance (Companies.swift).
+                if let lines = data?["USD"] { PeopleCard(lines: lines) }
                 CompanyBrief(page: CompanyPages.page(for: ticker), data: data)
                 LearnersView(page: CompanyPages.page(for: ticker), data: data)
                 // Every company's (Companies.swift): what sets it apart,
