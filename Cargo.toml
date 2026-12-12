@@ -59,6 +59,10 @@ members = [
     # Public data as files in iCloud: CloudKit's public database (Web
     # Services, a server-to-server key).
     "data/cloudkit",
+    # Text embeddings with candle, against Apple's NaturalLanguage.
+    "data/embed",
+    # Apple's MLX from Rust: a neural valuation model on the GPU.
+    "data/mlx",
     # ISINs to US tickers (OpenFIGI): funds' holdings to listings.
     "data/figi",
     # The portfolio, read-only, through Plaid.
