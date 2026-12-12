@@ -171,10 +171,17 @@ extension LocalCompanies {
         Habits.changed(ticker)
     }
 
-    /// A company marked to keep on another device: brought here from its
-    /// register, with its prices, without counting a visit.
+    /// A company marked to keep on another device: brought here without
+    /// counting a visit, from iCloud (this morning's export of the API's
+    /// reply, kept as the device's copy) when it's there, else from its
+    /// register, with its prices.
     static func fetch(_ ticker: String) async {
         guard let store else { return }
+        if let cloud = await dashboardFromCloud(ticker) {
+            await MainActor.run { ReplyCache.shared.put("dashboard/\(ticker.uppercased())", cloud) }
+            _ = await Task.detached { try? store.foldPendingHabits() }.value
+            return
+        }
         await Credentials.refresh()
         let http = URLSessionHttp()
         _ = try? await store.sync(http: http, contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker,
