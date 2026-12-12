@@ -2,16 +2,11 @@ import Charts
 import Equities
 import Foundation
 import SwiftUI
-#if canImport(CreateML)
-import CoreML
-import CreateML
-import TabularData
-#endif
 
 // Models learned on the device, one per CompanyPage.learners entry: lib's
 // learning::lagged lines the series up by quarter (the features a quarter
-// or more before the target), Create ML fits a linear regression on this
-// phone, holding out the last four quarters to say how far off it is
+// or more before the target), lib's least squares (learn, Rust; at parity
+// with Create ML's and faster) fits a linear regression on this phone, holding out the last four quarters to say how far off it is
 // against the plainest guess (the target the same as the last known), and
 // the latest features predict the quarter to come. The data is the
 // company's own figures, already on the device; nothing is sent anywhere.
@@ -48,7 +43,6 @@ enum Learn {
     static let heldOut = 4
 
     static func fit(_ learner: CompanyLearner, _ lines: [Source: [Point]]) async -> LearnedFit? {
-        #if canImport(CreateML)
         guard let target = lines[learner.target.1] else { return nil }
         // The features the company has (not every company reports R&D, say).
         let used = learner.features.filter { !(lines[$0.1] ?? []).isEmpty }
@@ -58,37 +52,26 @@ enum Learn {
         let lagged = Equities.lagged(target: target.observations, features: features.map(\.observations), lag: learner.lag)
         let rows = lagged.rows
         guard rows.count >= heldOut + 6 else { return nil }
-        let names = learner.features.indices.map { "f\($0)" }
-        let frame:  ([LaggedRow], Bool) -> DataFrame = { rows, withTarget in
-            var df = DataFrame()
-            for (i, n) in names.enumerated() { df.append(column: Column(name: n, contents: rows.map { $0.features[i] })) }
-            if withTarget { df.append(column: Column(name: "target", contents: rows.map(\.target))) }
-            return df
-        }
         let lag = learner.lag
-        return await Task.detached(priority: .utility) { () -> LearnedFit? in
-            do {
-                return try train(learner, rows, lagged.next, lag, frame)
-            } catch {
-                print("learner \(learner.title): \(error)")
-                return nil
-            }
-        }.value
-        #else
-        return nil
-        #endif
+        return await Task.detached(priority: .utility) { train(learner, rows, lagged.next, lag) }.value
     }
 
-    #if canImport(CreateML)
-    private static func train(_ learner: CompanyLearner, _ rows: [LaggedRow], _ nextRow: LaggedRow?, _ lag: UInt32,
-                              _ frame: ([LaggedRow], Bool) -> DataFrame) throws -> LearnedFit? {
+    private static func train(_ learner: CompanyLearner, _ rows: [LaggedRow], _ nextRow: LaggedRow?, _ lag: UInt32) -> LearnedFit? {
             do {
                 let train = Array(rows.dropLast(heldOut)), test = Array(rows.suffix(heldOut))
+                // Each column and the target scaled by its typical size (dollars run
+                // to 10^11; the normal equations keep their precision), the
+                // predictions scaled back.
+                let k = rows[0].features.count
+                let scale = (0..<k).map { j in max(rows.map { abs($0.features[j]) }.reduce(0, +) / Double(rows.count), 1e-12) }
+                let yScale = max(rows.map { abs($0.target) }.reduce(0, +) / Double(rows.count), 1e-12)
+                let x = { (r: LaggedRow) in (0..<k).map { r.features[$0] / scale[$0] } }
+                let fit = { (on: [LaggedRow], at: [LaggedRow]) -> [Double] in
+                    fitPredict(learner: .linear, trainX: on.map(x), trainY: on.map { $0.target / yScale }, testX: at.map(x)).map { $0 * yScale }
+                }
                 // Judged on quarters it didn't see; then fitted on all of them.
-                let judge = try MLLinearRegressor(trainingData: frame(train, true), targetColumn: "target")
-                let tested = try judge.predictions(from: frame(test, false)).compactMap { $0 as? Double }
-                let model = try MLLinearRegressor(trainingData: frame(rows, true), targetColumn: "target")
-                let fitted = try model.predictions(from: frame(Array(rows.dropLast(heldOut)), false)).compactMap { $0 as? Double }
+                let tested = fit(train, test)
+                let fitted = fit(rows, train)
                 guard tested.count == test.count, fitted.count == train.count else { return nil }
                 let errors: [Double] = zip(tested, test).map { relative($0, $1.target) }
                 let err = errors.reduce(0, +) / Double(test.count)
@@ -98,12 +81,11 @@ enum Learn {
                 var points = zip(train, fitted).map { LearnedFit.Point(quarter: $0.quarter, actual: $0.target, fitted: $1, heldOut: false) }
                 points += zip(test, tested).map { LearnedFit.Point(quarter: $0.quarter, actual: $0.target, fitted: $1, heldOut: true) }
                 var next: (Int32, Double)?
-                if let n = nextRow, let v = try model.predictions(from: frame([n], false)).first as? Double { next = (n.quarter, v) }
+                if let n = nextRow, let v = fit(rows, [n]).first { next = (n.quarter, v) }
                 return LearnedFit(learner: learner, points: points, next: next, error: err,
                                   naiveError: naive.count == test.count ? naive.reduce(0, +) / Double(naive.count) : nil)
             }
     }
-    #endif
 }
 
 /// A company's learners, each fitted on the device when its figures are in.
@@ -128,7 +110,7 @@ struct LearnersView: View {
             var all: [LearnedFit] = [], none: [String] = []
             for l in page.learners {
                 if let f = await Learn.fit(l, lines) { all.append(f) }
-                else { none.append("No model learned for \(l.target.0): fewer than \(Learn.heldOut + 6) quarters with the figures it needs, or no Create ML on this device.") }
+                else { none.append("No model learned for \(l.target.0): fewer than \(Learn.heldOut + 6) quarters with the figures it needs.") }
             }
             (fits, missing) = (all, none)
         }
@@ -168,7 +150,7 @@ private struct LearnedFitView: View {
         if let next = fit.next {
             s += " \(quarterName(next.quarter)): \(compactDollarsOrNumber(next.value, fit.learner.target.1))."
         }
-        return s + " A linear regression fitted by Create ML on this device; it can be wrong."
+        return s + " A linear regression fitted on this device (lib's least squares, in Rust); it can be wrong."
     }
 }
 
