@@ -22,6 +22,8 @@ struct BenchmarkResult: Identifiable {
     let rows: Int
     let apple: (seconds: Double, error: Double)?
     let rust: (seconds: Double, error: Double)?
+    /// A neural network trained by Apple's MLX on the GPU, where it applies.
+    var mlx: (seconds: Double, error: Double)? = nil
     var id: String { "\(dataset)|\(learner)|\(rows)" }
 }
 
@@ -44,6 +46,7 @@ struct BenchmarkView: View {
                             Text("\(r.learner), \(r.rows.formatted()) rows").font(.subheadline.bold())
                             Text("Create ML: \(cell(r.apple))").font(.caption).monospacedDigit()
                             Text("Rust:      \(cell(r.rust))").font(.caption).monospacedDigit()
+                            if let m = r.mlx { Text("MLX (GPU): \(cell(m))").font(.caption).monospacedDigit() }
                         }
                     }
                 }
@@ -61,7 +64,7 @@ struct BenchmarkView: View {
     }
 
     private var report: String {
-        results.map { "\($0.dataset)\t\($0.learner)\t\($0.rows)\tapple \(cell($0.apple))\trust \(cell($0.rust))" }.joined(separator: "\n")
+        results.map { "\($0.dataset)\t\($0.learner)\t\($0.rows)\tapple \(cell($0.apple))\trust \(cell($0.rust))\tmlx \(cell($0.mlx))" }.joined(separator: "\n")
     }
 
     @MainActor
@@ -86,6 +89,17 @@ struct BenchmarkView: View {
         let ctrain = friedman(rows: 10_000, seed: 2, classify: true)
         out.append(compare("Friedman, classification", "logistic", ctrain, ctest, classify: true, .logistic))
         out.append(compare("Friedman, classification", "boosted trees", ctrain, ctest, classify: true, trees(true)))
+        // The valuation rows: November 2026's companies, folds 0-3 against 4.
+        let (vtrain, vtest) = valuationTables()
+        out.append(compare("Valuation, November 2026 (log price-to-book)", "linear", vtrain, vtest, classify: false, .linear))
+        out.append(compare("Valuation, November 2026 (log price-to-book)", "boosted trees", vtrain, vtest, classify: false, trees(false)))
+        #if canImport(MLX)
+        // The network on the GPU, beside each regression's trees.
+        for i in out.indices where out[i].learner == "boosted trees" && !out[i].dataset.contains("classification") {
+            let (train, test) = out[i].dataset.hasPrefix("Valuation") ? (vtrain, vtest) : (friedman(rows: UInt32(out[i].rows), seed: 1, classify: false), test)
+            out[i].mlx = MLXBench.compare(train, test)
+        }
+        #endif
         return out
     }
 
@@ -159,3 +173,95 @@ struct BenchmarkView: View {
     }
     #endif
 }
+
+extension BenchmarkView {
+    /// November 2026's companies: folds 0-3 to train, fold 4 to value, the
+    /// missing inputs zero (the same table for every learner).
+    nonisolated static func valuationTables() -> (Equities.Table, Equities.Table) {
+        let clean = { (x: [Double]) in x.map { $0.isFinite ? $0 : 0 } }
+        let train = BenchmarkValuation.rows.filter { $0.fold != 4 }
+        let test = BenchmarkValuation.rows.filter { $0.fold == 4 }
+        return (Equities.Table(x: train.map { clean($0.x) }, y: train.map(\.logPB)),
+                Equities.Table(x: test.map { clean($0.x) }, y: test.map(\.logPB)))
+    }
+}
+
+#if canImport(MLX)
+import MLX
+import MLXNN
+import MLXOptimizers
+
+/// Two hidden layers of 64 with ReLU: the network of the Mac's test
+/// (data/mlx's mlx-valuation), here on the phone's GPU.
+final class BenchmarkNetwork: Module, UnaryLayer {
+    @ModuleInfo var layers: [Linear]
+
+    init(inputs: Int) {
+        layers = [Linear(inputs, 64), Linear(64, 64), Linear(64, 1)]
+    }
+
+    func callAsFunction(_ x: MLXArray) -> MLXArray {
+        var h = x
+        for layer in layers.dropLast() { h = relu(layer(h)) }
+        return layers[layers.count - 1](h)
+    }
+}
+
+enum MLXBench {
+    /// Trained on `train` (inputs standardized by its means and spreads),
+    /// by Adam on the squared error in mini-batches of 256, each step
+    /// evaluated; timed with predicting `test`, and its error there (root
+    /// mean squared).
+    nonisolated static func compare(_ train: Equities.Table, _ test: Equities.Table) -> (seconds: Double, error: Double)? {
+        let k = train.x.first?.count ?? 0, n = train.x.count
+        guard k > 0, n > 1, !test.x.isEmpty else { return nil }
+        var mean = [Double](repeating: 0, count: k), sd = [Double](repeating: 1, count: k)
+        for j in 0..<k {
+            var s = 0.0
+            for r in train.x { s += r[j] }
+            mean[j] = s / Double(n)
+            var v = 0.0
+            for r in train.x { v += (r[j] - mean[j]) * (r[j] - mean[j]) }
+            sd[j] = max((v / Double(n - 1)).squareRoot(), 1e-9)
+        }
+        func flat(_ rows: [[Double]]) -> [Float] {
+            var out: [Float] = []
+            out.reserveCapacity(rows.count * k)
+            for r in rows { for j in 0..<k { out.append(Float(max(-5, min(5, (r[j] - mean[j]) / sd[j])))) } }
+            return out
+        }
+        let clock = ContinuousClock()
+        var predictions: [Float] = []
+        let time = clock.measure {
+            let model = BenchmarkNetwork(inputs: k)
+            eval(model)
+            let optimizer = Adam(learningRate: 1e-3)
+            func loss(model: BenchmarkNetwork, x: MLXArray, y: MLXArray) -> MLXArray {
+                mseLoss(predictions: model(x), targets: y, reduction: .mean)
+            }
+            let step = valueAndGrad(model: model, loss)
+            let xs = flat(train.x), ys = train.y.map(Float.init)
+            let epochs = max(10, min(300, 100_000 / n))
+            for epoch in 0..<epochs {
+                // A fixed shuffle per epoch, so runs repeat.
+                let offset = (epoch * 7919) % n
+                let order = (0..<n).map { ($0 * 7 + offset) % n }
+                for start in stride(from: 0, to: n, by: 256) {
+                    let batch = order[start..<min(start + 256, n)]
+                    var bx: [Float] = [], by: [Float] = []
+                    for i in batch { bx.append(contentsOf: xs[(i * k)..<((i + 1) * k)]); by.append(ys[i]) }
+                    let (_, grads) = step(model, MLXArray(bx, [batch.count, k]), MLXArray(by, [batch.count, 1]))
+                    optimizer.update(model: model, gradients: grads)
+                    eval(model, optimizer)
+                }
+            }
+            predictions = model(MLXArray(flat(test.x), [test.x.count, k])).asArray(Float.self)
+        }
+        guard predictions.count == test.y.count else { return nil }
+        var sum = 0.0
+        for (p, y) in zip(predictions, test.y) { sum += (Double(p) - y) * (Double(p) - y) }
+        let seconds = Double(time.components.seconds) + Double(time.components.attoseconds) / 1e18
+        return (seconds, (sum / Double(test.y.count)).squareRoot())
+    }
+}
+#endif
