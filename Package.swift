@@ -22,6 +22,13 @@ let protobuf: Package.Dependency = swift510
     ? .package(url: "https://github.com/apple/swift-protobuf", exact: "1.34.1")
     : .package(url: "https://github.com/apple/swift-protobuf", from: "1.41.0")
 
+// Apple's MLX (mlx-swift), which the iOS app's benchmark links
+// (Optimates.xcodeproj): listed here too because Xcode Cloud writes the
+// project's resolved file from this package's resolution
+// (ci_scripts/ci_post_clone.sh). Not on a Mac whose Swift is older than 6.3:
+// its manifest needs tools 6.3.
+let mlx: [Package.Dependency] = swift510 ? [] : [.package(url: "https://github.com/ml-explore/mlx-swift", from: "0.33.1")]
+
 let package = Package(
     name: "Optimates",
     platforms: [.macOS(.v14)],
