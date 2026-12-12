@@ -116,6 +116,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut dates: Vec<String> = count.keys().filter(|d| d[5..7] == *"12" && d[..4] >= *"2016").cloned().collect();
     if let Some(last) = count.iter().rev().find(|(_, n)| **n * 2 >= most).map(|(d, _)| d.clone()) { if !dates.contains(&last) { dates.push(last) } }
     let all_dates: Vec<String> = count.keys().cloned().collect();
+    // --only DATE: that test date alone (a process each: MLX 0.21 fails after
+    // many trainings in one process on this Mac).
+    if let Some(only) = std::env::args().skip_while(|a| a != "--only").nth(1) { dates.retain(|d| *d == only) }
     // Absolute log errors and seconds, by learner and window.
     let mut errors: BTreeMap<String, Vec<f64>> = BTreeMap::new();
     let mut seconds: BTreeMap<String, f64> = BTreeMap::new();
@@ -150,6 +153,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("{}: trees {} / {}, MLX {} / {} (the month / five years, cumulative)", date,
                  score("boosted trees, the month"), score("boosted trees, five years"), score("MLX network, the month"), score("MLX network, five years"));
     }
+    // The raw sums, for adding up across processes.
+    for (name, e) in &errors { println!("SUM\t{}\t{}\t{}\t{}", name, e.iter().sum::<f64>(), e.len(), seconds[name]) }
     println!("{} test dates, {} folds each; typical error of price-to-book, out of fold", dates.len(), FOLDS);
     for (name, e) in &errors {
         println!("  {:<28} {:.3}×  ({} values, {:.1} s training and predicting)", name, (e.iter().sum::<f64>() / e.len() as f64).exp(), e.len(), seconds[name]);
