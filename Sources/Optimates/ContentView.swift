@@ -287,7 +287,7 @@ struct Dashboard: View {
 
     /// This company's own charts (Companies.swift), first on their tab.
     private func companyPanels(_ kind: CompanyPanel.Kind) -> [PanelSpec] {
-        CompanyPages.page(for: ticker).panels.filter { $0.kind == kind }.map { p in
+        CompanyPages.page(for: ticker).allPanels.filter { $0.kind == kind }.map { p in
             PanelSpec(title: p.title, lines: p.lines.map { ($0.0, kind == .stock ? pit($0.1) : flow($0.1)) }, log: p.log)
         }
     }

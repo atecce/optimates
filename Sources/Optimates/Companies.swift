@@ -36,6 +36,25 @@ protocol CompanyPage {
     /// (Learners.swift): each a target predicted from features a quarter
     /// or more before it.
     var learners: [CompanyLearner] { get }
+    /// What kind of business it is, as far as we know it: its kind's
+    /// panels come before its own (kindPanels).
+    var kind: CompanyKind { get }
+}
+
+/// Kinds of business, which read differently on the books. Unknown until a
+/// company is studied; then the general assumptions give way to its
+/// kind's, and as it's learned, to its own page.
+enum CompanyKind {
+    case unknown
+    /// An operation that keeps little book and returns its cash to its
+    /// shareholders at once (Apple): earnings against what's returned.
+    case operation
+    /// A book that grows and is managed as securities, with little leverage
+    /// (Berkshire) or a lot (JPMorgan, Goldman Sachs).
+    case bookAccumulator(leveraged: Bool)
+    /// A maker of vehicles, which may also lend to the buyers (a captive
+    /// lender: GM, Ford) or not (Tesla).
+    case automaker(financier: Bool)
 }
 
 /// What a model learned on the device predicts, and from what: the target
@@ -70,6 +89,63 @@ extension CompanyPage {
     /// By default: next quarter's revenue, from this quarter's revenue,
     /// operating cash flow and research and development.
     var learners: [CompanyLearner] { [Self.revenueLearner] }
+    var kind: CompanyKind { .unknown }
+
+    /// Its kind's panels, then its own: what the dashboard draws first.
+    var allPanels: [CompanyPanel] { kindPanels + panels }
+
+    /// The panels every company of its kind shares.
+    var kindPanels: [CompanyPanel] {
+        switch kind {
+        case .unknown:
+            return []
+        case .operation:
+            return [
+                CompanyPanel(title: "an operation: earnings against what's returned to shareholders", kind: .flow, lines: [
+                    ("net income", .netIncome),
+                    ("buybacks", .paymentsRelatedToRepurchasesOfCommonStock),
+                    ("dividends", .dividendsPaid),
+                    ("operating cash flow", .netCashProvidedByOperatingActivities),
+                ]),
+                CompanyPanel(title: "the book it keeps, against its cash and securities", kind: .stock, lines: [
+                    ("stockholders' equity", .stockholdersEquity),
+                    ("cash", .cashAndCashEquivalents),
+                    ("marketable securities", .marketableSecurities),
+                    ("total debt", .totalDebt),
+                ]),
+            ]
+        case let .bookAccumulator(leveraged):
+            return [
+                CompanyPanel(title: leveraged ? "a leveraged book: equity against the liabilities it carries" : "a book that accumulates: equity against what it holds",
+                             kind: .stock, lines: [
+                    ("stockholders' equity", .stockholdersEquity),
+                    ("marketable securities", .marketableSecurities),
+                    ("total assets", .totalAssets),
+                    ("total liabilities", .totalLiabilities),
+                ], log: true),
+                CompanyPanel(title: leveraged ? "what the book earns: interest and the rest" : "what the book earns, and what it pays out", kind: .flow, lines:
+                    leveraged ? [("net interest income", .netInterestIncome), ("noninterest income", .noninterestIncome), ("net income", .netIncome)]
+                              : [("net income", .netIncome), ("operating cash flow", .netCashProvidedByOperatingActivities), ("buybacks", .paymentsRelatedToRepurchasesOfCommonStock), ("dividends", .dividendsPaid)]),
+            ]
+        case let .automaker(financier):
+            var p = [
+                CompanyPanel(title: "what it makes and sells, against its margin", kind: .flow, lines: [
+                    ("automotive revenue", .automotiveRevenue),
+                    ("revenue", .revenue),
+                    ("gross profit", .grossProfit),
+                ]),
+            ]
+            if financier {
+                p.append(CompanyPanel(title: "a lender too: what it's owed by buyers, against what it borrowed to lend", kind: .stock, lines: [
+                    ("finance receivables, current", .financeReceivablesCurrent),
+                    ("finance receivables, later", .financeReceivablesNonCurrent),
+                    ("financial-services debt", .financialServicesDebt),
+                    ("automotive debt", .automotiveDebt),
+                ]))
+            }
+            return p
+        }
+    }
 
     static var revenueLearner: CompanyLearner {
         CompanyLearner(title: "revenue next quarter, from this quarter's revenue, cash flow and R&D",
@@ -264,6 +340,13 @@ enum CompanyPages {
         "HOOD": RobinhoodPage(),
         "ABNB": AirbnbPage(),
         "DUOL": DuolingoPage(),
+        "AAPL": ApplePage(),
+        "BRK-B": BerkshirePage(),
+        "JPM": BankPage(ticker: "JPM", tagline: "A bank: a book accumulated on a lot of leverage, deposits lent and traded"),
+        "GS": BankPage(ticker: "GS", tagline: "A bank: a book accumulated on a lot of leverage, mostly trading and advising"),
+        "TSLA": AutomakerPage(ticker: "TSLA", tagline: "An automaker that mostly doesn't lend: it sells, and leases a few", financier: false),
+        "GM": AutomakerPage(ticker: "GM", tagline: "An automaker and a lender: GM Financial", financier: true),
+        "F": AutomakerPage(ticker: "F", tagline: "An automaker and a lender: Ford Credit", financier: true),
     ]
 
     /// Every report there is (lib's, compiled in).
@@ -445,6 +528,62 @@ struct MetricPanel {
 /// Airbnb: a marketplace taking a fee on each booking. Its long-term stays
 /// (28 nights or more) lead: the share of nights they make up, from its
 /// shareholder letters, says whether short lets are becoming leases.
+/// Apple: an operation, not financial administration. It keeps almost no
+/// book and returns its cash at once; it buys components for its
+/// assemblers with its scale, and what they owe it for them (vendor
+/// non-trade receivables) may say where its margins are going. The
+/// learners test that, with the receivables and without.
+struct ApplePage: CompanyPage {
+    let ticker = "AAPL"
+    var tagline: String? { "An operation that returns its cash at once; its suppliers' assemblers owe it for the parts it buys" }
+    var kind: CompanyKind { .operation }
+    var briefContext: String? { "A hardware and services operator that keeps almost no book: it returns nearly all its earnings through buybacks and dividends, and buys components in bulk for its assemblers, who owe it for them (vendor non-trade receivables)." }
+
+    var panels: [CompanyPanel] {[
+        CompanyPanel(title: "what its assemblers owe it (vendor non-trade receivables), against what it sells", kind: .stock, lines: [
+            ("vendor non-trade receivables", .vendorNonTradeReceivables),
+            ("trade receivables", .accountsReceivableNet),
+            ("inventories", .inventories),
+            ("payables", .accountsPayable),
+        ]),
+    ]}
+
+    var learners: [CompanyLearner] {[
+        CompanyLearner(title: "operating income next quarter, with what its assemblers owe it",
+                       target: ("operating income", .reported(.operatingIncome, .quarter)),
+                       features: [("operating income", .reported(.operatingIncome, .quarter)),
+                                  ("revenue", .reported(.revenue, .quarter)),
+                                  ("vendor non-trade receivables", .reported(.vendorNonTradeReceivables, .pointInTime))]),
+        CompanyLearner(title: "operating income next quarter, without them",
+                       target: ("operating income", .reported(.operatingIncome, .quarter)),
+                       features: [("operating income", .reported(.operatingIncome, .quarter)),
+                                  ("revenue", .reported(.revenue, .quarter))]),
+    ]}
+}
+
+/// Berkshire Hathaway: a book that accumulates, with little leverage; a
+/// price-to-book model fits it best of the general ones.
+struct BerkshirePage: CompanyPage {
+    let ticker = "BRK-B"
+    var tagline: String? { "A book that accumulates: insurance float and operating companies, managed as securities, with little leverage" }
+    var kind: CompanyKind { .bookAccumulator(leveraged: false) }
+}
+
+/// A bank's book, accumulated on a lot of leverage.
+struct BankPage: CompanyPage {
+    let ticker: String
+    let tagline: String?
+    var kind: CompanyKind { .bookAccumulator(leveraged: true) }
+}
+
+/// An automaker, which lends to its buyers or doesn't.
+struct AutomakerPage: CompanyPage {
+    let ticker: String
+    let tagline: String?
+    let financier: Bool
+    var kind: CompanyKind { .automaker(financier: financier) }
+}
+
 struct AirbnbPage: CompanyPage {
     let ticker = "ABNB"
     var tagline: String? { "A marketplace for stays, paid a fee on each booking" }
