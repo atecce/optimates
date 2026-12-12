@@ -12,7 +12,7 @@
 //! - predictive R²: with the factors' mean before it instead, a forecast.
 //!
 //!     load-valuation --export-features features.csv
-//!     cargo run --release -p load --example ipca -- features.csv
+//!     cargo run --release -p load --example ipca -- features.csv [--dump PANEL.tsv]
 
 use std::collections::{BTreeMap, HashMap};
 use std::error::Error;
@@ -81,6 +81,19 @@ fn main() -> Result<(), Box<dyn Error>> {
         if raw.len() >= 50 { panel.push((m.clone(), Month { z: rank_scale(&raw), r: ret })) }
     }
     eprintln!("{} months, {} company-months, {} characteristics and a constant", panel.len(), panel.iter().map(|p| p.1.r.len()).sum::<usize>(), FEATURES.len() + 4);
+    // --dump FILE: the panel, a line per company-month ("month \t return \t z1 \t …"),
+    // for the neural version (data/mlx's mlx-factors).
+    if let Some(out) = std::env::args().skip_while(|a| a != "--dump").nth(1) {
+        let mut s = String::new();
+        for (m, month) in &panel {
+            for (z, r) in month.z.iter().zip(&month.r) {
+                s += &format!("{}\t{}\t{}\n", m, r, z.iter().map(|v| format!("{:.5}", v)).collect::<Vec<_>>().join("\t"));
+            }
+        }
+        std::fs::write(&out, s)?;
+        eprintln!("panel written to {}", out);
+        return Ok(());
+    }
     println!("{:>3} {:>16} {:>16}   (out of sample, {} to {})", "K", "total R²", "predictive R²",
              panel.iter().find(|p| p.0.as_str() >= "2017-01").map(|p| p.0.as_str()).unwrap_or("?"), panel.last().map(|p| p.0.as_str()).unwrap_or("?"));
     for k in 1..=5 {

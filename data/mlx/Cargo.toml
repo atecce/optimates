@@ -12,3 +12,7 @@ equities.workspace = true
 [[bin]]
 name = "mlx-valuation"
 path = "src/bin/valuation.rs"
+
+[[bin]]
+name = "mlx-factors"
+path = "src/bin/factors.rs"
