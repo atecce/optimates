@@ -486,7 +486,7 @@ struct ModelFitsView: View {
         if !fits.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Which models fit").font(.headline)
-                Text("Each valuation model's typical error against this company's market value, over the month-ends it valued it, best first. A tap charts it.")
+                Text("Each valuation model's typical error against this company's market value, over the month-ends it valued it, best first. A tap charts it. Choosing a company's model by its own record beats one model for every company, out of sample: 1.50× typical error against 1.58× across 442 companies, 1.30× against 1.45× for financials (the Machine learning report).")
                     .font(.caption).foregroundStyle(.secondary)
                 ForEach(Array((all ? fits : Array(fits.prefix(4))).enumerated()), id: \.element.name) { i, f in
                     Button { chosen = f.name } label: {
