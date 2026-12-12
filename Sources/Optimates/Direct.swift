@@ -153,6 +153,13 @@ extension LocalCompanies {
     /// further back, the company brought up to date from its register, its
     /// prices, the visit counted, the store kept under budget), with the
     /// keys the device has.
+    /// A visit counted, nothing fetched: when the company came from the
+    /// device, iCloud or the API, so the sources aren't asked.
+    static func visit(_ ticker: String) async {
+        guard let store else { return }
+        await Task.detached { try? store.visit(ticker: ticker) }.value
+    }
+
     static func keep(_ ticker: String) async {
         guard let store else { return }
         await Credentials.refresh()

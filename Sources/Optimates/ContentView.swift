@@ -562,16 +562,20 @@ struct Dashboard: View {
         .refreshable { reloads += 1 }
         .task { if breakpoints == nil { breakpoints = await PublishedBreakpoints.latest() } }
         .task(id: reloads) {
-            // The device first (LRU.md: the data's read layers): the API's
-            // last reply, kept, or else the company as the device's store
-            // keeps it; then the API's; then the sources themselves. Every
-            // way, the company is kept on the device afterwards, brought up
-            // to date from EDGAR, and the visit counted (its pin).
+            // The read layers, in order (LRU.md): the device (the last reply,
+            // kept, or the company as the device's store keeps it); then
+            // iCloud (this morning's export of the API's reply); then the
+            // API (atec.pub); and only when all of those fail, the sources
+            // themselves (EDGAR, from the phone). The visit is counted every
+            // way; the device's store is brought up to date from the sources
+            // only when they were the ones read.
             let key = "dashboard/\(ticker.uppercased())"
             let periods: [Equities_V1_Period] = [.pointInTime, .quarter, .year]
+            var fromSources = false
             defer {
+                let synced = fromSources
                 Task {
-                    await LocalCompanies.keep(ticker)
+                    if synced { await LocalCompanies.keep(ticker) } else { await LocalCompanies.visit(ticker) }
                     if models.isEmpty { deviceModels = await LocalCompanies.modelValues(ticker) }
                     localLoads += 1
                 }
@@ -591,6 +595,7 @@ struct Dashboard: View {
             // what only the API serves (market lines without a Tiingo key,
             // the valuation models) stays as it was kept.
             let direct = {
+                fromSources = true
                 let saved = keptFrom
                 notUpdated = "reading from \(register(of: ticker))…"
                 let (local, note) = try await companyDirect(ticker, sources: allSources, periods: periods) { notUpdated = $0 }
@@ -600,6 +605,14 @@ struct Dashboard: View {
             }
             if directOnly {
                 do { try await direct() } catch { self.error = describe(error) }
+                return
+            }
+            // iCloud: this morning's export of the API's whole reply.
+            if let cloud = await dashboardFromCloud(ticker) {
+                ReplyCache.shared.put(key, cloud)
+                show(companyData(cloud))
+                models = cloud.valuationModels
+                (keptFrom, notUpdated) = (nil, "from iCloud, as of this morning")
                 return
             }
             do {

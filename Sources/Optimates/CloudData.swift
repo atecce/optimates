@@ -54,6 +54,9 @@ final class PublicFiles: Http, @unchecked Sendable {
 
     var isEmpty: Bool { files.isEmpty }
 
+    /// A fetched file's bytes, by its record name.
+    func file(_ name: String) -> Data? { files[name] }
+
     /// The record a source's address is mirrored as: FRED's `?id=X`, fred/X.csv.
     private func name(_ url: String) -> String? {
         guard let components = URLComponents(string: url), components.host?.hasSuffix("stlouisfed.org") == true,
@@ -67,3 +70,17 @@ final class PublicFiles: Http, @unchecked Sendable {
     }
 }
 #endif
+
+/// A company's whole dashboard from iCloud: the API's reply as the Mac
+/// exported it this morning (export-dashboards: every item, period, market
+/// day, valuation model, people and metrics), nil when iCloud lacks it or
+/// can't be reached. The layer after the device's own copy, before the API.
+func dashboardFromCloud(_ ticker: String) async -> Equities_V1_DashboardResponse? {
+    #if os(iOS)
+    let name = "dashboard/\(ticker.uppercased()).pb"
+    guard let bytes = await PublicFiles.fetch([name]).file(name) else { return nil }
+    return try? Equities_V1_DashboardResponse(serializedBytes: bytes)
+    #else
+    return nil
+    #endif
+}

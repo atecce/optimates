@@ -9,6 +9,10 @@ edition = "2024"
 # comes from the sources and store under data/. The app beside it (Sources/,
 # Optimates.xcodeproj) links the same library as an xcframework.
 
+[[bin]]
+name = "export-dashboards"
+path = "src/bin/export_dashboards.rs"
+
 [dependencies]
 equities.workspace = true
 backtest.workspace = true
