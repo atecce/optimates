@@ -103,7 +103,9 @@ struct MakersVehicles: View {
     @State private var quarters: [String: [Point]] = [:]
     @State private var unsold: [String: Point] = [:]
 
-    private func thousands(_ v: Double) -> String { (v / 1000).formatted(.number.precision(.fractionLength(0))) + "k" }
+    private func thousands(_ v: Double) -> String {
+        (v / 1000).formatted(.number.precision(.fractionLength(abs(v) < 10_000 ? 1 : 0))) + "k"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -133,7 +135,7 @@ struct MakersVehicles: View {
                     }
                     ForEach(Self.makers, id: \.ticker) { m in
                         if let points = quarters[m.ticker], let last = points.last {
-                            let before = points.last { abs($0.time.timeIntervalSince(last.time) - 365 * 86_400) < 20 * 86_400 }
+                            let before = points.last { abs(last.time.timeIntervalSince($0.time) - 365 * 86_400) < 20 * 86_400 }
                             GridRow {
                                 Text("\(m.ticker), \(m.what)")
                                 Text("\(thousands(last.value)) (\(last.time.formatted(.dateTime.year().quarter())))").monospacedDigit()
