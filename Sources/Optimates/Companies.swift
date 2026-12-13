@@ -643,3 +643,56 @@ struct PeopleCard: View {
         }
     }
 }
+
+/// Every company's conditional factor model reading (lib's backtest::ipca,
+/// data/load's load-factors, fitted on the Mac each month): its expected
+/// excess return over the next month, where that ranks among the companies
+/// scored, and the characteristics pushing it up and pulling it down (each
+/// one's rank times what the model pays for it). The model's own record
+/// says how far to trust it: it explains a good part of each month's
+/// returns once the month's factors are known, and little ahead of them.
+struct FactorModelCard: View {
+    let reading: Equities_V1_FactorReading
+
+    private func percent(_ v: Double, digits: Int = 2) -> String {
+        (v >= 0 ? "+" : "") + v.formatted(.percent.precision(.fractionLength(digits)))
+    }
+
+    var body: some View {
+        let month = Date(timeIntervalSince1970: Double(reading.monthEpochDay) * 86_400)
+        let market = reading.contributions.first { $0.characteristic == "the market" }
+        let own = reading.contributions.filter { $0.characteristic != "the market" }
+        let up = own.filter { $0.contribution > 0 }.prefix(4)
+        let down = own.filter { $0.contribution < 0 }.prefix(4)
+        let widest = max(own.prefix(8).map { abs($0.contribution) }.max() ?? 0, 1e-9)
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Conditional factor model", systemImage: "function").font(.headline)
+            HStack(alignment: .firstTextBaseline) {
+                Text(percent(reading.expected)).font(.title2.bold()).monospacedDigit()
+                Text("expected over the bill next month").font(.subheadline).foregroundStyle(.secondary)
+            }
+            Text("\(ordinal(Int((reading.percentile * 100).rounded()))) percentile of \(reading.companies) companies, as of \(month.formatted(.dateTime.month(.wide).year()))"
+                 + (market.map { "; \(percent($0.contribution)) of it is every company's" } ?? ""))
+                .font(.subheadline).foregroundStyle(.secondary)
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 3) {
+                ForEach(Array(up) + Array(down), id: \.characteristic) { c in
+                    GridRow {
+                        Text(c.characteristic).foregroundStyle(.secondary).lineLimit(1)
+                        Text("\(ordinal(Int(((c.rank + 0.5) * 100).rounded()))) pct").foregroundStyle(.tertiary).monospacedDigit()
+                        HStack(spacing: 4) {
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(c.contribution > 0 ? Color.green : Color.orange)
+                                .frame(width: 60 * abs(c.contribution) / widest, height: 8)
+                            Text(percent(c.contribution, digits: 2)).monospacedDigit()
+                        }
+                    }
+                }
+            }
+            .font(.subheadline)
+            Text("\(reading.factors) factors whose loadings follow from 34 characteristics (IPCA). Out of sample since 2017 they explain \(reading.totalR2.formatted(.percent.precision(.fractionLength(0)))) of a month's returns once the month's factors are known, and \(reading.predictiveR2.formatted(.percent.precision(.fractionLength(1)))) ahead of them: a tilt, not a forecast.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(12)
+        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+    }
+}

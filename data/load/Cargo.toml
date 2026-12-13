@@ -112,3 +112,7 @@ path = "src/bin/leases.rs"
 [[bin]]
 name = "lease-alerts"
 path = "src/bin/lease_alerts.rs"
+
+[[bin]]
+name = "load-factors"
+path = "src/bin/factors.rs"

@@ -225,6 +225,8 @@ struct Dashboard: View {
     /// Everything the two tabs draw, fetched in one query when the company
     /// opens: switching tabs, periods or currencies fetches nothing.
     @State private var data: CompanyData?
+    /// The conditional factor model's reading of the company, when the reply had one.
+    @State private var factorReading: Equities_V1_FactorReading?
     /// When the API sent what's shown, if it came from the device's cache and
     /// the API hasn't answered since; why not, if it failed.
     @State private var keptFrom: Date?
@@ -462,6 +464,8 @@ struct Dashboard: View {
                 if let lines = data?["USD"] { PeopleCard(lines: lines) }
                 CompanyBrief(page: CompanyPages.page(for: ticker), data: data)
                 LearnersView(page: CompanyPages.page(for: ticker), data: data)
+                // Every company's (Companies.swift): the conditional factor model's tilt.
+                if let factorReading { FactorModelCard(reading: factorReading) }
                 // Every company's (Companies.swift): what sets it apart,
                 // and which models value it best.
                 StandoutsView(standouts: standoutList)
@@ -585,6 +589,7 @@ struct Dashboard: View {
             if data == nil, let (kept, fetched) = ReplyCache.shared.get(Equities_V1_DashboardResponse.self, key) {
                 show(companyData(kept))
                 models = kept.valuationModels
+                factorReading = kept.hasFactorModel ? kept.factorModel : nil
                 keptFrom = fetched
             } else if data == nil, await LocalCompanies.has(ticker),
                       let (local, note) = try? await companyDirect(ticker, sources: allSources, periods: periods, sync: false, progress: { _ in }) {
@@ -614,6 +619,7 @@ struct Dashboard: View {
                 ReplyCache.shared.put(key, cloud)
                 show(companyData(cloud))
                 models = cloud.valuationModels
+                factorReading = cloud.hasFactorModel ? cloud.factorModel : nil
                 (keptFrom, notUpdated) = (nil, "from iCloud, as of this morning")
                 return
             }
@@ -622,6 +628,7 @@ struct Dashboard: View {
                 let reply = try await ReplyCache.shared.fetch(key, .dashboard, request)
                 show(companyData(reply))
                 models = reply.valuationModels
+                factorReading = reply.hasFactorModel ? reply.factorModel : nil
                 (keptFrom, notUpdated) = (nil, nil)
             } catch where isCancellation(error) {
                 // Shown again, the view loads again.

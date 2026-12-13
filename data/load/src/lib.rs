@@ -17,6 +17,7 @@ use equities::item::{Item, Reported, Unit};
 use equities::valuation::Market;
 use postgres::{Client, NoTls, Transaction};
 
+pub mod factors;
 pub mod portfolio;
 pub mod robinhood;
 pub mod sources;
@@ -49,6 +50,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("024_market_metric", include_str!("../migrations/024_market_metric.sql")),
     ("025_hud_fmr", include_str!("../migrations/025_hud_fmr.sql")),
     ("026_leases", include_str!("../migrations/026_leases.sql")),
+    ("027_factors", include_str!("../migrations/027_factors.sql")),
 ];
 
 /// `host=localhost dbname=financials` unless `STORE_URL` says otherwise.

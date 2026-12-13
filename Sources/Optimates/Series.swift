@@ -120,6 +120,8 @@ func dashboardRequest(_ ticker: String, sources: [Source], periods: [Equities_V1
         case .metric: request.metrics = true
         }
     }
+    // Small, and every company page shows it.
+    request.factorModel = true
     request.items = items.sorted { $0.rawValue < $1.rawValue }
     return request
 }

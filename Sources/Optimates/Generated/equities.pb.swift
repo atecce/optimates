@@ -276,6 +276,9 @@ struct Equities_V1_DashboardRequest: Sendable {
   /// The operating metrics it reports in prose (company_metric).
   var metrics: Bool = false
 
+  /// The conditional factor model's latest reading of it (factor_expectation).
+  var factorModel: Bool = false
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
@@ -301,6 +304,58 @@ struct Equities_V1_CompanyMetric: Sendable {
   var filedEpochDay: Int32 = 0
 
   var sentence: String = String()
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+/// The conditional factor model's reading of a company (lib's backtest::ipca,
+/// load-factors): its expected excess return over the next month and each
+/// characteristic's part in it, largest first; and the model's record.
+struct Equities_V1_FactorReading: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The month-end scored.
+  var monthEpochDay: Int32 = 0
+
+  /// Next month's, a fraction.
+  var expected: Double = 0
+
+  var contributions: [Equities_V1_FactorContribution] = []
+
+  var factors: Int32 = 0
+
+  var companies: Int32 = 0
+
+  /// Out of sample from 2017: how much of each month's returns it explains
+  /// with that month's factors, and as a forecast.
+  var totalR2: Double = 0
+
+  var predictiveR2: Double = 0
+
+  /// Where its expected return ranks among the companies scored, 0 to 1.
+  var percentile: Double = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+struct Equities_V1_FactorContribution: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// "momentum (12 to 2 months)", or "the market"
+  var characteristic: String = String()
+
+  /// Its rank that month, −½ to ½.
+  var rank: Double = 0
+
+  var contribution: Double = 0
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -387,9 +442,21 @@ struct Equities_V1_DashboardResponse: Sendable {
   /// With metrics: each one read, oldest first.
   var metrics: [Equities_V1_CompanyMetric] = []
 
+  /// With factor_model: the latest month's, when the company was scored.
+  var factorModel: Equities_V1_FactorReading {
+    get {_factorModel ?? Equities_V1_FactorReading()}
+    set {_factorModel = newValue}
+  }
+  /// Returns true if `factorModel` has been explicitly set.
+  var hasFactorModel: Bool {self._factorModel != nil}
+  /// Clears the value of `factorModel`. Subsequent reads from it will return its default value.
+  mutating func clearFactorModel() {self._factorModel = nil}
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
+
+  fileprivate var _factorModel: Equities_V1_FactorReading? = nil
 }
 
 struct Equities_V1_Series: Sendable {
@@ -1555,7 +1622,7 @@ extension Equities_V1_TickersResponse: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".DashboardRequest"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{1}items\0\u{1}periods\0\u{4}\u{2}valuation_models\0\u{3}market_days\0\u{1}labor\0\u{1}metrics\0\u{b}market\0\u{c}\u{4}\u{1}")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ticker\0\u{1}items\0\u{1}periods\0\u{4}\u{2}valuation_models\0\u{3}market_days\0\u{1}labor\0\u{1}metrics\0\u{3}factor_model\0\u{b}market\0\u{c}\u{4}\u{1}")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1570,6 +1637,7 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 6: try { try decoder.decodeSingularBoolField(value: &self.marketDays) }()
       case 7: try { try decoder.decodeSingularBoolField(value: &self.labor) }()
       case 8: try { try decoder.decodeSingularBoolField(value: &self.metrics) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self.factorModel) }()
       default: break
       }
     }
@@ -1597,6 +1665,9 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
     if self.metrics != false {
       try visitor.visitSingularBoolField(value: self.metrics, fieldNumber: 8)
     }
+    if self.factorModel != false {
+      try visitor.visitSingularBoolField(value: self.factorModel, fieldNumber: 9)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1608,6 +1679,7 @@ extension Equities_V1_DashboardRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.marketDays != rhs.marketDays {return false}
     if lhs.labor != rhs.labor {return false}
     if lhs.metrics != rhs.metrics {return false}
+    if lhs.factorModel != rhs.factorModel {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1663,6 +1735,111 @@ extension Equities_V1_CompanyMetric: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if lhs.value != rhs.value {return false}
     if lhs.filedEpochDay != rhs.filedEpochDay {return false}
     if lhs.sentence != rhs.sentence {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_FactorReading: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".FactorReading"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}month_epoch_day\0\u{1}expected\0\u{1}contributions\0\u{1}factors\0\u{1}companies\0\u{3}total_r2\0\u{3}predictive_r2\0\u{1}percentile\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt32Field(value: &self.monthEpochDay) }()
+      case 2: try { try decoder.decodeSingularDoubleField(value: &self.expected) }()
+      case 3: try { try decoder.decodeRepeatedMessageField(value: &self.contributions) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.factors) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.companies) }()
+      case 6: try { try decoder.decodeSingularDoubleField(value: &self.totalR2) }()
+      case 7: try { try decoder.decodeSingularDoubleField(value: &self.predictiveR2) }()
+      case 8: try { try decoder.decodeSingularDoubleField(value: &self.percentile) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.monthEpochDay != 0 {
+      try visitor.visitSingularInt32Field(value: self.monthEpochDay, fieldNumber: 1)
+    }
+    if self.expected.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.expected, fieldNumber: 2)
+    }
+    if !self.contributions.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.contributions, fieldNumber: 3)
+    }
+    if self.factors != 0 {
+      try visitor.visitSingularInt32Field(value: self.factors, fieldNumber: 4)
+    }
+    if self.companies != 0 {
+      try visitor.visitSingularInt32Field(value: self.companies, fieldNumber: 5)
+    }
+    if self.totalR2.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.totalR2, fieldNumber: 6)
+    }
+    if self.predictiveR2.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.predictiveR2, fieldNumber: 7)
+    }
+    if self.percentile.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.percentile, fieldNumber: 8)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_FactorReading, rhs: Equities_V1_FactorReading) -> Bool {
+    if lhs.monthEpochDay != rhs.monthEpochDay {return false}
+    if lhs.expected != rhs.expected {return false}
+    if lhs.contributions != rhs.contributions {return false}
+    if lhs.factors != rhs.factors {return false}
+    if lhs.companies != rhs.companies {return false}
+    if lhs.totalR2 != rhs.totalR2 {return false}
+    if lhs.predictiveR2 != rhs.predictiveR2 {return false}
+    if lhs.percentile != rhs.percentile {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Equities_V1_FactorContribution: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".FactorContribution"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}characteristic\0\u{1}rank\0\u{1}contribution\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.characteristic) }()
+      case 2: try { try decoder.decodeSingularDoubleField(value: &self.rank) }()
+      case 3: try { try decoder.decodeSingularDoubleField(value: &self.contribution) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.characteristic.isEmpty {
+      try visitor.visitSingularStringField(value: self.characteristic, fieldNumber: 1)
+    }
+    if self.rank.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.rank, fieldNumber: 2)
+    }
+    if self.contribution.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.contribution, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Equities_V1_FactorContribution, rhs: Equities_V1_FactorContribution) -> Bool {
+    if lhs.characteristic != rhs.characteristic {return false}
+    if lhs.rank != rhs.rank {return false}
+    if lhs.contribution != rhs.contribution {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1739,7 +1916,7 @@ extension Equities_V1_LaborFact: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
 
 extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".DashboardResponse"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}series\0\u{3}valuation_models\0\u{1}market\0\u{1}labor\0\u{1}metrics\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}series\0\u{3}valuation_models\0\u{1}market\0\u{1}labor\0\u{1}metrics\0\u{3}factor_model\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1752,12 +1929,17 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
       case 3: try { try decoder.decodeRepeatedMessageField(value: &self.market) }()
       case 4: try { try decoder.decodeRepeatedMessageField(value: &self.labor) }()
       case 5: try { try decoder.decodeRepeatedMessageField(value: &self.metrics) }()
+      case 6: try { try decoder.decodeSingularMessageField(value: &self._factorModel) }()
       default: break
       }
     }
   }
 
   func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.series.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.series, fieldNumber: 1)
     }
@@ -1773,6 +1955,9 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
     if !self.metrics.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.metrics, fieldNumber: 5)
     }
+    try { if let v = self._factorModel {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1782,6 +1967,7 @@ extension Equities_V1_DashboardResponse: SwiftProtobuf.Message, SwiftProtobuf._M
     if lhs.market != rhs.market {return false}
     if lhs.labor != rhs.labor {return false}
     if lhs.metrics != rhs.metrics {return false}
+    if lhs._factorModel != rhs._factorModel {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -29,6 +29,12 @@ for s in $(grep -hv '^#' stooq/interest.txt stooq/commodities.txt | grep -v '^$'
   [[ -n $f ]] && files+=($f)
 done
 for env in development production; do $up --environment $env --source stooq --period daily $files >> $log 2>&1 || ok=0; done
+# The conditional factor model's reading of each company, once a month
+# (load-factors leaves a month already written), for the dashboards.
+features=$(mktemp -d)
+../target/release/load-valuation --export-features $features/features.csv >> $log 2>&1 \
+  && ../target/release/load-factors $features/features.csv >> $log 2>&1 || ok=0
+rm -rf $features
 # Every company's whole dashboard, as the API serves it: a server that
 # checks nothing, on this machine only, for the minutes the export takes.
 ../target/release/optimates --no-access --listen 127.0.0.1:8788 >> $log 2>&1 &

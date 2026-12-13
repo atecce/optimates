@@ -105,6 +105,8 @@ message DashboardRequest {
   bool labor = 7;
   // The operating metrics it reports in prose (company_metric).
   bool metrics = 8;
+  // The conditional factor model's latest reading of it (factor_expectation).
+  bool factor_model = 9;
 }
 
 // An operating metric a company reports in prose (lib's equities::metrics),
@@ -118,6 +120,33 @@ message CompanyMetric {
   double value = 4;
   int32 filed_epoch_day = 5;
   string sentence = 6;
+}
+
+// The conditional factor model's reading of a company (lib's backtest::ipca,
+// load-factors): its expected excess return over the next month and each
+// characteristic's part in it, largest first; and the model's record.
+message FactorReading {
+  // The month-end scored.
+  int32 month_epoch_day = 1;
+  // Next month's, a fraction.
+  double expected = 2;
+  repeated FactorContribution contributions = 3;
+  int32 factors = 4;
+  int32 companies = 5;
+  // Out of sample from 2017: how much of each month's returns it explains
+  // with that month's factors, and as a forecast.
+  double total_r2 = 6;
+  double predictive_r2 = 7;
+  // Where its expected return ranks among the companies scored, 0 to 1.
+  double percentile = 8;
+}
+
+message FactorContribution {
+  // "momentum (12 to 2 months)", or "the market"
+  string characteristic = 1;
+  // Its rank that month, −½ to ½.
+  double rank = 2;
+  double contribution = 3;
 }
 
 // One filing's reading about the company's people (lib's equities::labor):
@@ -151,6 +180,8 @@ message DashboardResponse {
   repeated LaborFact labor = 4;
   // With metrics: each one read, oldest first.
   repeated CompanyMetric metrics = 5;
+  // With factor_model: the latest month's, when the company was scored.
+  FactorReading factor_model = 6;
 }
 
 message Series {

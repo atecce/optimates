@@ -250,7 +250,27 @@ async fn dashboard(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes)
             });
         }
     }
-    Ok(codec.encode(&pb::DashboardResponse { series, valuation_models, market, labor, metrics }))
+    // The conditional factor model's latest reading, if it scored the company.
+    let mut factor_model = None;
+    if req.factor_model {
+        let client = app.client().await?;
+        if let Some(r) = client.query_opt(
+            "SELECT m.month, e.expected, m.factors, m.companies, coalesce(m.total_r2, 0), coalesce(m.predictive_r2, 0),
+                    (SELECT count(*) FROM factor_expectation o WHERE o.month = e.month AND o.expected < e.expected)::float8 / greatest(m.companies - 1, 1)
+             FROM factor_expectation e JOIN factor_model m USING (month)
+             WHERE e.ticker = upper($1) ORDER BY e.month DESC LIMIT 1", &[&req.ticker]).await? {
+            let month: NaiveDate = r.get(0);
+            let contributions = client.query(
+                "SELECT characteristic, rank, contribution FROM factor_contribution
+                 WHERE month = $1 AND ticker = upper($2) ORDER BY abs(contribution) DESC", &[&month, &req.ticker]).await?
+                .iter().map(|c| pb::FactorContribution { characteristic: c.get(0), rank: c.get(1), contribution: c.get(2) }).collect();
+            factor_model = Some(pb::FactorReading {
+                month_epoch_day: (month - epoch).num_days() as i32, expected: r.get(1), contributions,
+                factors: r.get(2), companies: r.get(3), total_r2: r.get(4), predictive_r2: r.get(5), percentile: r.get(6),
+            });
+        }
+    }
+    Ok(codec.encode(&pb::DashboardResponse { series, valuation_models, market, labor, metrics, factor_model }))
 }
 
 /// The most FRED series one Macro call may ask for.

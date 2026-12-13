@@ -55,7 +55,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     for ticker in &tickers {
         let request = pb::DashboardRequest {
             ticker: ticker.clone(), items: items.clone(), periods: periods.clone(),
-            valuation_models: true, market_days: true, labor: true, metrics: true, ..Default::default()
+            valuation_models: true, market_days: true, labor: true, metrics: true, factor_model: true, ..Default::default()
         };
         match call::<_, pb::DashboardResponse>(&http, &server, "Dashboard", &request).await {
             Ok((_, bytes)) => {
