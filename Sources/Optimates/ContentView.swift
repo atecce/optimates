@@ -294,7 +294,17 @@ struct Dashboard: View {
         }
     }
 
-    private var stocks: [PanelSpec] { companyPanels(.stock) + [
+    // Price-to-book and its models first (the card above, then these two):
+    // what the market pays for the book, and what the models say it's
+    // worth; then the company's own, then the balance sheet.
+    private var stocks: [PanelSpec] { [
+        // The valuation model (VALUATION.md 2 in atecce/lib's equities), each day from
+        // what was known that day: Ohlson's price-to-book at the estimated r
+        // and ω, against the market's.
+        PanelSpec(title: "price-to-book: the market's and the model's", lines: [
+            ("the market's", .market(.priceToBook)),
+            ("the model's (Ohlson, estimated r and ω)", .market(.fairPriceToBook)),
+        ], format: .ratio),
         // The model's expected market value beside the market's, each day
         // from what was known that day (its price-to-book times book value).
         PanelSpec(title: "market value: the market's and the model's, and book value (log scale)", lines: [
@@ -302,6 +312,7 @@ struct Dashboard: View {
             ("the model's: " + (models.first { $0.name == chosenModel }?.description_p ?? chosenModel), .valuation(chosenModel)),
             ("book value", pit(.stockholdersEquity)),
         ], log: true),
+    ] + companyPanels(.stock) + [
         PanelSpec(title: "equity and debt", lines: [
             ("total assets", pit(.totalAssets)),
             ("total liabilities", pit(.totalLiabilities)),
@@ -326,13 +337,6 @@ struct Dashboard: View {
             ("goodwill", pit(.goodwill)),
             ("intangibles", pit(.intangibleAssetsNet)),
         ]),
-        // The valuation model (VALUATION.md 2 in atecce/lib's equities), each day from
-        // what was known that day: Ohlson's price-to-book at the estimated r
-        // and ω, against the market's.
-        PanelSpec(title: "price-to-book: the market's and the model's", lines: [
-            ("the market's", .market(.priceToBook)),
-            ("the model's (Ohlson, estimated r and ω)", .market(.fairPriceToBook)),
-        ], format: .ratio),
         // No chart of the market over the model: tested, it predicts nothing
         // beyond the Fama-French factors (VALUATION.md, "The test"), so
         // read as cheap or dear it would mislead. Nor of r and ω over time:
@@ -508,6 +512,9 @@ struct Dashboard: View {
                     .pickerStyle(.menu)
                     .font(.callout)
                 }
+                // Price-to-book and its models, first on Stocks: the card
+                // (today's P/B, return on equity, r, ω, and the ω the price implies).
+                if side == .stocks { valuationModel }
                 if side == .stocks { characteristicsLine }
                 if side == .stocks, models.isEmpty, let first = deviceModels.first {
                     // Valued here: each published model's value today, and
@@ -550,9 +557,6 @@ struct Dashboard: View {
                           range: range.dates(from: Date(timeIntervalSince1970: rangeFrom), to: Date(timeIntervalSince1970: rangeTo)),
                           selected: $selected)
                 }
-                // Market values are in dollars, whatever the statements'
-                // currency.
-                if side == .stocks { valuationModel }
             }
             .padding()
         }
