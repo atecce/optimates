@@ -36,9 +36,11 @@ struct ContentView: View {
                                 .font(.caption)
                             Text(error).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
                         }
+                        Spacer()
                         if needsSignIn {
-                            Spacer()
                             Button("Sign in") { showSettings = true }.font(.caption).buttonStyle(.borderless)
+                        } else {
+                            Button("Retry") { loads += 1 }.font(.caption).buttonStyle(.borderless)
                         }
                     }
                     .selectionDisabled()
@@ -64,6 +66,8 @@ struct ContentView: View {
                 ForEach(filtered, id: \.self) { Text($0.uppercased()).tag($0) }
             }
                 .searchable(text: $search, placement: .sidebar)
+                // Pulled down: the API asked again (offline, or after the server's back).
+                .refreshable { loads += 1 }
                 .navigationSplitViewColumnWidth(min: 120, ideal: 150)
                 // In the list, so a phone shows it too (its detail pane is
                 // hidden until a company is picked).
