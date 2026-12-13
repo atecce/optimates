@@ -66,10 +66,21 @@ func laborLines(_ facts: [Equities_V1_LaborFact], revenue: [Point]) -> [Source: 
 /// and premium). The wire carries the records; these are drawn from them.
 enum MarketField: CaseIterable, Hashable {
     case close, marketCap, priceToBook, returnOnEquity, earningsYield, costOfEquity, persistence, fairPriceToBook, modelPremium
+    /// The last four quarters' price-to-earnings, the market's and Ohlson's
+    /// (its fair market value over the same earnings): only where earnings
+    /// are positive, and not past 500 (earnings near nothing).
+    case priceToEarnings, fairPriceToEarnings
 
     /// The line's value on a market day, where it has one.
     func value(_ m: Market) -> Double? {
-        switch self {
+        if self == .priceToEarnings || self == .fairPriceToEarnings {
+            guard let ey = m.earningsYield(), ey > 1.0 / 500 else { return nil }
+            if self == .priceToEarnings { return 1 / ey }
+            guard let pb = m.priceToBook(), pb > 0, let fair = m.fairPriceToBook() else { return nil }
+            return fair / pb / ey
+        }
+        return switch self {
+        case .priceToEarnings, .fairPriceToEarnings: nil
         case .close: m.close
         case .marketCap: m.marketCap
         case .priceToBook: m.priceToBook()

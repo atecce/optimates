@@ -356,6 +356,18 @@ struct Dashboard: View {
         }
     }
 
+    /// Flows' counterpart: price-to-earnings, the market's and the models'
+    /// (the last four quarters, in dollars); none until the server has them.
+    @ViewBuilder private var earningsModel: some View {
+        let today = { (m: MarketField) in data?["USD"]?[.market(m)]?.last?.value }
+        if let ey = today(.earningsYield), let cap = today(.marketCap) {
+            EarningsModel(ticker: ticker.uppercased(), earnings: ey * cap, marketCap: cap,
+                          fairPriceToEarnings: today(.fairPriceToEarnings),
+                          industryMarketCap: data?["USD"]?[.valuation("industry_pe")]?.last?.value,
+                          industryName: models.first { $0.name == "industry_pe" }?.description_p ?? "the industry's price-to-earnings")
+        }
+    }
+
     /// Where this company sits among the listings on each characteristic,
     /// as percentiles (equities' characteristics_from_series and place,
     /// against the published breakpoints): its own series in its market's
@@ -411,7 +423,16 @@ struct Dashboard: View {
         }
     }
 
-    private var flows: [PanelSpec] { metricPanels + companyPanels(.flow) + [
+    // Price-to-earnings first (the card above, then the chart), as
+    // price-to-book is on Stocks; then what the company is about.
+    private var flows: [PanelSpec] { [
+        // Always the last four quarters, whatever the period picked: the
+        // market's against Ohlson's (its fair value over the same earnings).
+        PanelSpec(title: "price-to-earnings: the market's and the model's (last four quarters)", lines: [
+            ("the market's", .market(.priceToEarnings)),
+            ("the model's (Ohlson, estimated r and ω)", .market(.fairPriceToEarnings)),
+        ], format: .ratio),
+    ] + metricPanels + companyPanels(.flow) + [
         PanelSpec(title: "income and returns to shareholders", lines: [
             ("revenue", flow(.revenue)),
             ("operating income", flow(.operatingIncome)),
@@ -515,6 +536,8 @@ struct Dashboard: View {
                 // Price-to-book and its models, first on Stocks: the card
                 // (today's P/B, return on equity, r, ω, and the ω the price implies).
                 if side == .stocks { valuationModel }
+                // And price-to-earnings, first on Flows.
+                if side == .flows { earningsModel }
                 if side == .stocks { characteristicsLine }
                 if side == .stocks, models.isEmpty, let first = deviceModels.first {
                     // Valued here: each published model's value today, and
@@ -865,6 +888,64 @@ func utcDay(_ date: Date) -> String {
 /// market's. The models are equities::valuation (Rust), the code the server
 /// runs. Tested, the model predicts no returns beyond the Fama-French factors
 /// (VALUATION.md, "The test"): it describes, it doesn't advise.
+/// Price-to-earnings, Flows' counterpart to the valuation card: the last
+/// four quarters' earnings, the market's multiple of them, Ohlson's multiple (its
+/// fair value over the same earnings), and the industry P/E model's.
+struct EarningsModel: View {
+    let ticker: String
+    let earnings: Double
+    let marketCap: Double
+    var fairPriceToEarnings: Double? = nil
+    /// The industry P/E model's market value, and its description.
+    var industryMarketCap: Double? = nil
+    var industryName = ""
+
+    private func number(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(1))) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("\(ticker) price-to-earnings").font(.headline)
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
+                GridRow {
+                    Text("earnings, last four quarters")
+                    Text(compactDollars(earnings)).monospacedDigit()
+                }
+                if earnings > 0 {
+                    GridRow {
+                        Text("the market's price-to-earnings").bold()
+                        Text(number(marketCap / earnings)).bold().monospacedDigit()
+                    }
+                    Divider().gridCellUnsizedAxes(.horizontal)
+                    if let fairPriceToEarnings {
+                        GridRow {
+                            Text("the model's (Ohlson, estimated r and ω)")
+                            Text(number(fairPriceToEarnings)).monospacedDigit()
+                        }
+                    }
+                    if let industryMarketCap {
+                        GridRow {
+                            Text("by \(industryName)").lineLimit(2)
+                            Text(number(industryMarketCap / earnings)).monospacedDigit()
+                        }
+                        GridRow {
+                            Text("the market over it")
+                            Text("×" + (marketCap / industryMarketCap).formatted(.number.precision(.fractionLength(2)))).monospacedDigit()
+                        }
+                    }
+                } else {
+                    GridRow {
+                        Text("no price-to-earnings: the last four quarters lost money").foregroundStyle(.secondary)
+                        Text("")
+                    }
+                }
+            }
+            .font(.callout)
+        }
+        .padding(12)
+        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
 struct ValuationModel: View {
     let ticker: String
     /// The market's, and return on equity over the last four quarters.
