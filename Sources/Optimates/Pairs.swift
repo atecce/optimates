@@ -37,8 +37,17 @@ struct PairsView: View {
     }
 
     private var opened: Binding<Date> {
-        Binding(get: { Date(timeIntervalSince1970: TimeInterval(openedDay) * 86_400) },
-                set: { openedDay = Int($0.timeIntervalSince1970 / 86_400) })
+        // The day is a UTC calendar day; the picker shows and sets it as the same date here.
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        let local = Calendar.current
+        return Binding(get: {
+            let c = utc.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: TimeInterval(openedDay) * 86_400))
+            return local.date(from: c) ?? .now
+        }, set: {
+            let c = local.dateComponents([.year, .month, .day], from: $0)
+            openedDay = Int((utc.date(from: c) ?? $0).timeIntervalSince1970 / 86_400)
+        })
     }
 
     var body: some View {
@@ -127,8 +136,8 @@ struct PairsView: View {
             }
             .font(.subheadline)
             Text("The two moved together at \(number(p.atOpen.correlation)) before it opened, and their own moves (each with the market taken out) at \(number(p.atOpen.ownCorrelation)). "
-                 + "Since then the pair has swung \(percent(p.spreadVolatility, digits: 0)) a year (its daily changes' spread, annualized), "
-                 + "\(percent(p.marketShare, digits: 0)) of that day to day the market's.")
+                 + "Since then the pair has swung \(p.spreadVolatility.formatted(.percent.precision(.fractionLength(0)))) a year (its daily changes' spread, annualized), "
+                 + "\(p.marketShare.formatted(.percent.precision(.fractionLength(0)))) of that day to day the market's.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(12)
