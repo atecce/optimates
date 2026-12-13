@@ -60,7 +60,7 @@ struct PairsView: View {
                     hedge(pair)
                     chart(pair)
                     model(pair)
-                } else if !loading && !series.isEmpty {
+                } else if !loading && error == nil && !series.isEmpty {
                     Text("Not enough daily closes for \(long) and \(short) in the year before \(opened.wrappedValue.formatted(date: .abbreviated, time: .omitted)).")
                         .foregroundStyle(.secondary)
                 }
@@ -260,19 +260,26 @@ struct PairsView: View {
         loading = true
         defer { loading = false }
         let symbols = [long, short, Self.market]
+        let key = "prices-pair-\(symbols.joined(separator: "-"))-\(openedDay)"
+        // The device's copy of this pair first, if it has one; never the last pair's.
+        if let (kept, _) = await ReplyCache.shared.get(Equities_V1_PricesResponse.self, key) {
+            series = Dictionary(kept.series.map { ($0.symbol, $0.closes) }, uniquingKeysWith: { x, _ in x })
+        } else {
+            series = [:]
+        }
         do {
             var request = Equities_V1_PricesRequest()
             request.symbols = symbols
             // Two years before it opened: the year the hedge is fitted on, and room.
             request.sinceEpochDay = Int32(openedDay - 2 * 366)
-            let reply = try await ReplyCache.shared.fetch("prices-pair-\(symbols.joined(separator: "-"))-\(openedDay)", .prices, request)
+            let reply = try await ReplyCache.shared.fetch(key, .prices, request)
             series = Dictionary(reply.series.map { ($0.symbol, $0.closes) }, uniquingKeysWith: { x, _ in x })
             let missing = [long, short].filter { (series[$0] ?? []).isEmpty }
             error = missing.isEmpty ? nil : "No daily closes for \(missing.joined(separator: " or "))."
         } catch where isCancellation(error) {
             return
         } catch {
-            self.error = describe(error)
+            self.error = series.isEmpty ? describe(error) : "Not updated (\(describe(error))): this device's copy."
         }
         for ticker in [long, short] where readings[ticker] == nil {
             if let reading = await Self.reading(ticker) { readings[ticker] = reading }
