@@ -12,6 +12,7 @@
 //!
 //! --wide: 34 characteristics (load's factors::NAMES), else the first 13.
 //! --fundamental: without the seven price-action ones (factors::PRICE_ACTION).
+//! --price-only: only those seven. --constant-only: none, the market alone.
 
 use std::error::Error;
 
@@ -28,6 +29,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let panel: Vec<(String, Month)> = load::factors::panel(&mut db, &path, wide)?.into_iter().filter_map(|pm| {
         let (raw, r): (Vec<Vec<f64>>, Vec<f64>) = pm.raw.into_iter().zip(pm.ret).filter_map(|(x, r)| Some((x, r?))).unzip();
         let raw = if fundamental { load::factors::fundamentals_only(&raw) } else { raw };
+        // --price-only: just the price action; --constant-only: no characteristics, the market alone.
+        let raw: Vec<Vec<f64>> = if std::env::args().any(|a| a == "--price-only") {
+            let keep: Vec<usize> = (0..load::factors::NAMES.len()).filter(|l| load::factors::PRICE_ACTION.contains(&load::factors::NAMES[*l])).collect();
+            raw.iter().map(|x| keep.iter().map(|l| x[*l]).collect()).collect()
+        } else if std::env::args().any(|a| a == "--constant-only") {
+            raw.iter().map(|_| Vec::new()).collect()
+        } else { raw };
         (raw.len() >= 50).then(|| (pm.month, Month { z: rank_scale(&raw), r }))
     }).collect();
     eprintln!("{} months, {} company-months, {} characteristics and a constant", panel.len(), panel.iter().map(|p| p.1.r.len()).sum::<usize>(), panel.first().map(|p| p.1.z[0].len() - 1).unwrap_or(0));
