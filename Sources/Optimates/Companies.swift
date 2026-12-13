@@ -654,6 +654,12 @@ struct PeopleCard: View {
 struct FactorModelCard: View {
     let reading: Equities_V1_FactorReading
 
+    /// Read from the stock's trading, not its filings: load's factors::PRICE_ACTION.
+    static let priceAction: Set<String> = [
+        "size", "momentum (12 to 2 months)", "last month's return", "volatility",
+        "six-month momentum", "long-term reversal", "dollar volume",
+    ]
+
     private func percent(_ v: Double, digits: Int = 2) -> String {
         (v >= 0 ? "+" : "") + v.formatted(.percent.precision(.fractionLength(digits)))
     }
@@ -661,13 +667,16 @@ struct FactorModelCard: View {
     var body: some View {
         let month = Date(timeIntervalSince1970: Double(reading.monthEpochDay) * 86_400)
         let market = reading.contributions.first { $0.characteristic == "the market" }
-        let all = reading.contributions.filter { $0.characteristic != "the market" }
-        // The three the model pays most for, across every company.
+        // Price action (load's factors::PRICE_ACTION) is shown as one part, not ranked.
+        let priceAction = reading.contributions.filter { Self.priceAction.contains($0.characteristic) }
+        let all = reading.contributions.filter { $0.characteristic != "the market" && !Self.priceAction.contains($0.characteristic) }
+        // The three fundamentals the model pays most for, across every company.
         let heaviest = Array(all.sorted { abs($0.premium) > abs($1.premium) }.prefix(3))
         let own = all.filter { c in !heaviest.contains { $0.characteristic == c.characteristic } }
         let up = own.filter { $0.contribution > 0 }.prefix(3)
         let down = own.filter { $0.contribution < 0 }.prefix(3)
-        let widest = max((heaviest + own.prefix(6)).map { abs($0.contribution) }.max() ?? 0, 1e-9)
+        let priceTotal = priceAction.reduce(0) { $0 + $1.contribution }
+        let widest = max((heaviest + own.prefix(6)).map { abs($0.contribution) }.max() ?? 0, abs(priceTotal), 1e-9)
         VStack(alignment: .leading, spacing: 6) {
             Label("Conditional factor model", systemImage: "function").font(.headline)
             HStack(alignment: .firstTextBaseline) {
@@ -694,6 +703,17 @@ struct FactorModelCard: View {
                     }
                 }
                 Text("And its other largest parts").font(.subheadline.bold()).padding(.top, 4)
+            }
+            if !priceAction.isEmpty {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Price action, its \(priceAction.count) together").foregroundStyle(.secondary)
+                    Spacer()
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(priceTotal > 0 ? Color.green : Color.orange)
+                        .frame(width: 60 * abs(priceTotal) / widest, height: 8)
+                    Text(percent(priceTotal)).monospacedDigit()
+                }
+                .font(.subheadline)
             }
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 3) {
                 ForEach(Array(up) + Array(down), id: \.characteristic) { c in

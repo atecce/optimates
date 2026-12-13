@@ -8,9 +8,10 @@
 //! - predictive R²: with the factors' mean before it instead, a forecast.
 //!
 //!     load-valuation --export-features features.csv
-//!     cargo run --release -p load --example ipca -- features.csv [--wide] [--dump PANEL.tsv]
+//!     cargo run --release -p load --example ipca -- features.csv [--wide] [--fundamental] [--dump PANEL.tsv]
 //!
 //! --wide: 34 characteristics (load's factors::NAMES), else the first 13.
+//! --fundamental: without the seven price-action ones (factors::PRICE_ACTION).
 
 use std::error::Error;
 
@@ -20,10 +21,13 @@ use postgres::{Client, NoTls};
 fn main() -> Result<(), Box<dyn Error>> {
     let path = std::env::args().nth(1).ok_or("features.csv")?;
     let wide = std::env::args().any(|a| a == "--wide");
+    // --fundamental: without the price-action characteristics (load's factors::PRICE_ACTION).
+    let fundamental = std::env::args().any(|a| a == "--fundamental");
     let mut db = Client::connect(&load::default_url(), NoTls)?;
     // The months whose next returns are known, each company with one.
     let panel: Vec<(String, Month)> = load::factors::panel(&mut db, &path, wide)?.into_iter().filter_map(|pm| {
         let (raw, r): (Vec<Vec<f64>>, Vec<f64>) = pm.raw.into_iter().zip(pm.ret).filter_map(|(x, r)| Some((x, r?))).unzip();
+        let raw = if fundamental { load::factors::fundamentals_only(&raw) } else { raw };
         (raw.len() >= 50).then(|| (pm.month, Month { z: rank_scale(&raw), r }))
     }).collect();
     eprintln!("{} months, {} company-months, {} characteristics and a constant", panel.len(), panel.iter().map(|p| p.1.r.len()).sum::<usize>(), panel.first().map(|p| p.1.z[0].len() - 1).unwrap_or(0));

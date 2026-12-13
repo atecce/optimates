@@ -29,6 +29,20 @@ pub const NAMES: [&str; 34] = [
     "six-month momentum", "long-term reversal", "dollar volume",
 ];
 
+/// The characteristics read from the stock's own trading, not the filings:
+/// what the literature calls past returns (momentum, reversal) and trading
+/// frictions (size, volatility, volume).
+pub const PRICE_ACTION: [&str; 7] = [
+    "size", "momentum (12 to 2 months)", "last month's return", "volatility",
+    "six-month momentum", "long-term reversal", "dollar volume",
+];
+
+/// Panel rows (NAMES' order) without the price-action columns.
+pub fn fundamentals_only(raw: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let keep: Vec<usize> = (0..NAMES.len()).filter(|l| !PRICE_ACTION.contains(&NAMES[*l])).collect();
+    raw.iter().map(|x| keep.iter().filter_map(|l| x.get(*l).copied()).collect()).collect()
+}
+
 /// The wide items and the period each is read in: a year's flows, stocks at a point.
 const WIDE_ITEMS: &[(&str, &str)] = &[
     ("Revenue", "12m"), ("GrossProfit", "12m"), ("OperatingIncome", "12m"), ("NetIncome", "12m"),
