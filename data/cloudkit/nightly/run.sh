@@ -35,6 +35,9 @@ features=$(mktemp -d)
 ../target/release/load-valuation --export-features $features/features.csv >> $log 2>&1 \
   && ../target/release/load-factors $features/features.csv >> $log 2>&1 || ok=0
 rm -rf $features
+# Surprises worth a glance: held companies' own moves, the market taken
+# out, recorded when far past their usual (load-surprises); nothing sent.
+../target/release/load-surprises >> $log 2>&1 || ok=0
 # Every company's whole dashboard, as the API serves it: a server that
 # checks nothing, on this machine only, for the minutes the export takes.
 ../target/release/optimates --no-access --listen 127.0.0.1:8788 >> $log 2>&1 &
