@@ -179,7 +179,8 @@ struct PositionCard: View {
                             GridRow {
                                 Text("\(o.call ? "call" : "put") \(money(o.strike)), \(date(o.expires))")
                                     .foregroundStyle(o.expires < today ? .secondary : .primary)
-                                Text((o.quantity < 0 ? "written " : "") + shares(abs(o.quantity))).monospacedDigit()
+                                // The records count the shares a contract covers, 100 each.
+                                Text((o.quantity < 0 ? "written " : "") + shares(abs(o.quantity) / 100)).monospacedDigit()
                                 Text(money(o.cost)).monospacedDigit()
                                 Text(date(o.acquired))
                             }
