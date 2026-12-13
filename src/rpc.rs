@@ -1020,12 +1020,24 @@ async fn transactions(State(app): State<Arc<App>>, who: Option<Extension<crate::
     let db = app.client().await?;
     let transactions = db.query(
         "SELECT t.transaction_id, a.name, coalesce(s.ticker, s.name, t.security_id, ''), coalesce(s.type, ''), t.date, coalesce(t.type, ''),
-                coalesce(t.subtype, ''), coalesce(t.quantity, 0), coalesce(t.price, 0), coalesce(t.amount, 0), coalesce(a.subtype = 'ira', false)
+                coalesce(t.subtype, ''), coalesce(t.quantity, 0), coalesce(t.price, 0), coalesce(t.amount, 0), coalesce(a.subtype = 'ira', false),
+                coalesce(t.name, '')
          FROM portfolio_transaction t JOIN portfolio_account a USING (account_id) LEFT JOIN portfolio_security s USING (security_id)
          WHERE t.date >= $1 ORDER BY t.date, t.transaction_id", &[&since]).await?
-        .iter().map(|r| pb::PortfolioTransaction {
-            id: r.get(0), account: r.get(1), security: r.get(2), kind: r.get(3), epoch_day: day(r.get(4)), r#type: r.get(5),
-            subtype: r.get(6), quantity: r.get(7), price: r.get(8), amount: r.get(9), ira: r.get(10),
+        .iter().map(|r| {
+            let mut t = pb::PortfolioTransaction {
+                id: r.get(0), account: r.get(1), security: r.get(2), kind: r.get(3), epoch_day: day(r.get(4)), r#type: r.get(5),
+                subtype: r.get(6), quantity: r.get(7), price: r.get(8), amount: r.get(9), ira: r.get(10),
+            };
+            // A cash dividend names its security only in its description:
+            // attached to it, type "dividend", received positive and paid
+            // (on a short) negative (lib's lots::holdings).
+            if t.security.is_empty() && t.subtype == "dividend" {
+                if let Some((security, amount)) = equities::lots::dividend_of(r.get::<_, &str>(11)) {
+                    (t.security, t.r#type, t.amount) = (security, "dividend".into(), amount);
+                }
+            }
+            t
         }).collect();
     let holdings = db.query(
         "SELECT a.name, coalesce(s.ticker, s.name, h.security_id, ''), coalesce(s.type, ''), h.as_of, coalesce(h.quantity, 0), coalesce(h.price, 0)
