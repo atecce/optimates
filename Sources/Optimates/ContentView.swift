@@ -54,6 +54,7 @@ struct ContentView: View {
                     Label("Semiconductors", systemImage: "cpu").tag(SemisView.tag)
                     Label("Funds", systemImage: "square.stack.3d.up").tag(FundsView.tag)
                     Label("Commodities", systemImage: "drop").tag(CommoditiesView.tag)
+                    Label("Pairs", systemImage: "arrow.left.arrow.right").tag(PairsView.tag)
                     Label("Apple against Rust", systemImage: "gauge.with.dots.needle.50percent").tag(BenchmarkView.tag)
                 }
                 if search.isEmpty, let attention, !attention.ranked.isEmpty {
@@ -92,6 +93,8 @@ struct ContentView: View {
                 SemisView()
             } else if ticker == CommoditiesView.tag {
                 CommoditiesView()
+            } else if ticker == PairsView.tag {
+                PairsView()
             } else if ticker == BenchmarkView.tag {
                 BenchmarkView()
             } else if ticker == FundsView.tag {
@@ -159,6 +162,7 @@ struct ContentView: View {
         case "YIELDCURVE": ticker = MacroView.tag   // folded into π and r
         case "FUNDS": ticker = FundsView.tag
         case "COMMODITIES": ticker = CommoditiesView.tag
+        case "PAIRS": ticker = PairsView.tag
         default: if tickers.contains(t) { ticker = t }
         }
     }
