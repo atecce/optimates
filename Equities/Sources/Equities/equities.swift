@@ -1303,6 +1303,81 @@ public func FfiConverterTypeKeybaseTransport_lower(_ value: KeybaseTransport) ->
 
 
 /**
+ * One account's holding of a security: its open lots' shares (negative:
+ * short) and cost, when the oldest was opened, and the distributions it
+ * received on the security (negative: paid, as a short pays them).
+ */
+public struct AccountHolding: Equatable, Hashable {
+    public var account: String
+    public var ira: Bool
+    public var shares: Double
+    public var cost: Double
+    public var opened: NaiveDate?
+    public var distributions: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(account: String, ira: Bool, shares: Double, cost: Double, opened: NaiveDate?, distributions: Double) {
+        self.account = account
+        self.ira = ira
+        self.shares = shares
+        self.cost = cost
+        self.opened = opened
+        self.distributions = distributions
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AccountHolding: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAccountHolding: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AccountHolding {
+        return
+            try AccountHolding(
+                account: FfiConverterString.read(from: &buf), 
+                ira: FfiConverterBool.read(from: &buf), 
+                shares: FfiConverterDouble.read(from: &buf), 
+                cost: FfiConverterDouble.read(from: &buf), 
+                opened: FfiConverterOptionTypeNaiveDate.read(from: &buf), 
+                distributions: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AccountHolding, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.account, into: &buf)
+        FfiConverterBool.write(value.ira, into: &buf)
+        FfiConverterDouble.write(value.shares, into: &buf)
+        FfiConverterDouble.write(value.cost, into: &buf)
+        FfiConverterOptionTypeNaiveDate.write(value.opened, into: &buf)
+        FfiConverterDouble.write(value.distributions, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAccountHolding_lift(_ buf: RustBuffer) throws -> AccountHolding {
+    return try FfiConverterTypeAccountHolding.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAccountHolding_lower(_ value: AccountHolding) -> RustBuffer {
+    return FfiConverterTypeAccountHolding.lower(value)
+}
+
+
+/**
  * A company on a day: what its history said then, and (for training)
  * whether it was opened within the horizon after.
  */
@@ -3070,7 +3145,7 @@ public func FfiConverterTypeObservation_lower(_ value: Observation) -> RustBuffe
  */
 public struct OptionLot: Equatable, Hashable {
     /**
-     * "TSLA260618C00340000"
+     * "ABC261218C00050000"
      */
     public var contract: String
     public var call: Bool
@@ -3088,7 +3163,7 @@ public struct OptionLot: Equatable, Hashable {
     // declare one manually.
     public init(
         /**
-         * "TSLA260618C00340000"
+         * "ABC261218C00050000"
          */contract: String, call: Bool, strike: Double, expires: NaiveDate, account: String, acquired: NaiveDate, 
         /**
          * Contracts; negative: written.
@@ -5860,6 +5935,31 @@ fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeAccountHolding: FfiConverterRustBuffer {
+    typealias SwiftType = [AccountHolding]
+
+    public static func write(_ value: [AccountHolding], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeAccountHolding.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AccountHolding] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [AccountHolding]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeAccountHolding.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeAttentionRow: FfiConverterRustBuffer {
     typealias SwiftType = [AttentionRow]
 
@@ -6855,6 +6955,20 @@ public func lagged(target: [Observation], features: [[Observation]], lag: UInt32
 })
 }
 /**
+ * `security` in each account that has traded it, the IRAs' too (rows of
+ * type "dividend" carry the distributions: received positive, paid
+ * negative), for a position held on both sides: long in one account,
+ * short in another.
+ */
+public func holdings(rows: [Row], security: String) -> [AccountHolding]  {
+    return try!  FfiConverterSequenceTypeAccountHolding.lift(try! rustCall() {
+    uniffi_equities_fn_func_holdings(
+        FfiConverterSequenceTypeRow.lower(rows),
+        FfiConverterString.lower(security),$0
+    )
+})
+}
+/**
  * `security`'s position from the brokerages' rows (see `Position`); an
  * empty one when the owner has never traded it.
  */
@@ -7257,6 +7371,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_lagged() != 16877) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_holdings() != 5124) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_position() != 47492) {

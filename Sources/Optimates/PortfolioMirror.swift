@@ -41,6 +41,18 @@ enum PortfolioMirror {
         return empty ? nil : p
     }
 
+    /// Each account's holding of a security, the IRAs' too, with the
+    /// distributions received or paid (lib's lots::holdings); nil without
+    /// records.
+    static func holdings(_ security: String) async -> [AccountHolding]? {
+        #if os(iOS)
+        guard let rows = await rows(), !rows.isEmpty else { return nil }
+        #else
+        guard let rows = await MacRows.shared.rows(), !rows.isEmpty else { return nil }
+        #endif
+        return Equities.holdings(rows: rows, security: security.uppercased())
+    }
+
     #if !os(iOS)
     /// The Mac's rows: the server's Transactions, fetched once a launch.
     actor MacRows {
@@ -89,7 +101,9 @@ enum PortfolioMirror {
 
     #if os(iOS)
     static let zone = CKRecordZone(zoneName: "Portfolio")
-    private static let lastDayKey = "portfolioMirror.lastEpochDay"
+    /// v2 (December 2026): the server attaches cash dividends to their
+    /// securities now, so every device fetches all its transactions once more.
+    private static let lastDayKey = "portfolioMirror.lastEpochDay.v2"
     private static var database: CKDatabase { CKContainer(identifier: HabitMirror.container).privateCloudDatabase }
     private static let store = Store()
 

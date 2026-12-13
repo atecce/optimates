@@ -55,6 +55,7 @@ struct ContentView: View {
                     Label("Funds", systemImage: "square.stack.3d.up").tag(FundsView.tag)
                     Label("Commodities", systemImage: "drop").tag(CommoditiesView.tag)
                     Label("Pairs", systemImage: "arrow.left.arrow.right").tag(PairsView.tag)
+                    Label("Rate trade", systemImage: "chart.line.uptrend.xyaxis").tag(RateTradeView.tag)
                     Label("Apple against Rust", systemImage: "gauge.with.dots.needle.50percent").tag(BenchmarkView.tag)
                 }
                 if search.isEmpty, let attention, !attention.ranked.isEmpty {
@@ -95,6 +96,8 @@ struct ContentView: View {
                 CommoditiesView()
             } else if ticker == PairsView.tag {
                 PairsView()
+            } else if ticker == RateTradeView.tag {
+                RateTradeView()
             } else if ticker == BenchmarkView.tag {
                 BenchmarkView()
             } else if ticker == FundsView.tag {
@@ -163,6 +166,7 @@ struct ContentView: View {
         case "FUNDS": ticker = FundsView.tag
         case "COMMODITIES": ticker = CommoditiesView.tag
         case "PAIRS": ticker = PairsView.tag
+        case "RATETRADE": ticker = RateTradeView.tag
         default: if tickers.contains(t) { ticker = t }
         }
     }

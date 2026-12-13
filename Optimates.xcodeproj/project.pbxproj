@@ -51,6 +51,7 @@
 		E0000000000000000000C105 /* Direct.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B105 /* Direct.swift */; };
 		E0000000000000000000C106 /* Characteristics.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B106 /* Characteristics.swift */; };
 		E0000000000000000000C107 /* Pairs.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B107 /* Pairs.swift */; };
+		E0000000000000000000C108 /* RateTrade.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B108 /* RateTrade.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -106,6 +107,7 @@
 		E0000000000000000000B105 /* Direct.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Direct.swift; sourceTree = "<group>"; };
 		E0000000000000000000B106 /* Characteristics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Characteristics.swift; sourceTree = "<group>"; };
 		E0000000000000000000B107 /* Pairs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairs.swift; sourceTree = "<group>"; };
+		E0000000000000000000B108 /* RateTrade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RateTrade.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -179,6 +181,7 @@
 				E0000000000000000000B105 /* Direct.swift */,
 				E0000000000000000000B106 /* Characteristics.swift */,
 				E0000000000000000000B107 /* Pairs.swift */,
+				E0000000000000000000B108 /* RateTrade.swift */,
 				E0000000000000000000E005 /* Generated */,
 			);
 			path = Sources/Optimates;
@@ -351,6 +354,7 @@
 				E0000000000000000000C105 /* Direct.swift in Sources */,
 				E0000000000000000000C106 /* Characteristics.swift in Sources */,
 				E0000000000000000000C107 /* Pairs.swift in Sources */,
+				E0000000000000000000C108 /* RateTrade.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
