@@ -38,6 +38,11 @@ rm -rf $features
 # Surprises worth a glance: held companies' own moves, the market taken
 # out, recorded when far past their usual (load-surprises); nothing sent.
 ../target/release/load-surprises >> $log 2>&1 || ok=0
+# The listed companies' 10-Qs and 10-Ks, fetched as filed, and read for
+# the automakers' vehicles and each company's product lines
+# (edgar/quarterly.txt), for the dashboards.
+../target/release/edgar-documents --quarterly --list edgar/quarterly.txt >> $log 2>&1 \
+  && ../target/release/load-metrics --filings --list edgar/quarterly.txt >> $log 2>&1 || ok=0
 # Every company's whole dashboard, as the API serves it: a server that
 # checks nothing, on this machine only, for the minutes the export takes.
 ../target/release/optimates --no-access --listen 127.0.0.1:8788 >> $log 2>&1 &

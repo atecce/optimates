@@ -1,0 +1,8 @@
+# Companies whose 10-Qs' and 10-Ks' own text the nightly fetches
+# (edgar-documents --quarterly) and reads (load-metrics --filings): the
+# automakers' vehicles, and every listed company's product lines (the
+# inline XBRL's product axis). About 100 MB of filings each since 2019,
+# so a list, not every company.
+TSLA GM F RIVN LCID
+AAPL NVDA MSFT AMZN GOOGL META
+ABNB DUOL HOOD INTU
