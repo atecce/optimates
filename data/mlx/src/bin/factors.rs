@@ -75,6 +75,39 @@ fn main() -> Result<(), Box<dyn Error>> {
     if train.len() < 24 || test.is_empty() { return Err("too few months".into()) }
     let li = l as i32;
 
+    // Early stopping: the last 24 training months held out, the epochs that
+    // forecast them best chosen; then an ensemble of three trained that long
+    // on every training month, their forecasts averaged (Gu, Kelly and Xiu
+    // regularize so).
+    let (fit_on, held) = train.split_at(train.len() - 24);
+    let (_, by_epoch) = train_model(fit_on, li, k, 30, Some(held))?;
+    let best = by_epoch.iter().enumerate().min_by(|a, b| a.1.total_cmp(b.1)).map(|(e, _)| e + 1).unwrap_or(10);
+    let mut totals: Vec<Vec<f32>> = Vec::new();
+    let mut preds: Vec<Vec<f32>> = Vec::new();
+    for _ in 0..3 {
+        let (mut model, _) = train_model(&train, li, k, best, None)?;
+        let (t, p) = forecast(&mut model, &train, &test, li, k)?;
+        if totals.is_empty() { totals = t; preds = p } else {
+            for (a, b) in totals.iter_mut().zip(t) { for (x, y) in a.iter_mut().zip(b) { *x += y } }
+            for (a, b) in preds.iter_mut().zip(p) { for (x, y) in a.iter_mut().zip(b) { *x += y } }
+        }
+    }
+    let (mut sse_total, mut sse_pred, mut sst) = (0.0f64, 0.0f64, 0.0f64);
+    for ((month, t), p) in test.iter().zip(&totals).zip(&preds) {
+        for ((t, p), y) in t.iter().zip(p).zip(&month.r) {
+            sse_total += ((y - t / 3.0) as f64).powi(2);
+            sse_pred += ((y - p / 3.0) as f64).powi(2);
+            sst += (*y as f64).powi(2);
+        }
+    }
+    println!("SUM\t{}\t{}\t{}\t{}\t{}\t{}", k, year, sse_total, sse_pred, sst, best);
+    Ok(())
+}
+
+/// A model trained `epochs` epochs over `months` (a fixed stride order each
+/// epoch, every step evaluated); with `held`, its forecasting error there
+/// after each epoch.
+fn train_model(months: &[&Month], li: i32, k: i32, epochs: usize, held: Option<&[&Month]>) -> Result<(Autoencoder, Vec<f64>), Exception> {
     let mut model = Autoencoder {
         beta: Sequential::new().append(Linear::new(li, 32)?).append(Relu).append(Linear::new(32, k)?),
         factor: Linear::new(li, k)?,
@@ -86,45 +119,49 @@ fn main() -> Result<(), Box<dyn Error>> {
         MseLoss::new().apply(&beta.matmul(&f.t())?, r)
     };
     let mut step = nn::value_and_grad(loss);
-    // Epochs over the training months, in a fixed stride order.
-    let epochs = 20;
+    let mut by_epoch = Vec::new();
+    let n = months.len();
     for epoch in 0..epochs {
-        let n = train.len();
         for i in 0..n {
-            let month = train[(i * 7 + epoch * 13) % n];
+            let month = months[(i * 7 + epoch * 13) % n];
             let (z, r) = month.arrays(li);
             let x = portfolios(&z, &r, month.n)?;
-            // Scaled so each month weighs alike, whatever its returns' spread.
             let (value, grads) = step(&mut model, (&z, &r, &x))?;
             optimizer.update(&mut model, grads)?;
             value.eval()?;
             for (_, p) in model.parameters().flatten() { let p: &Array = p; p.eval()?; }
         }
+        if let Some(held) = held {
+            let (_, p) = forecast(&mut model, months, held, li, k)?;
+            let sse: f64 = held.iter().zip(&p).map(|(m, p)| m.r.iter().zip(p).map(|(y, q)| ((y - q) as f64).powi(2)).sum::<f64>()).sum();
+            by_epoch.push(sse);
+        }
     }
-    // λ: the mean of the training months' factors.
+    Ok((model, by_epoch))
+}
+
+/// Each test month's returns as the model has them: with the month's own
+/// factors (total), and with the training months' mean factors (forecast).
+fn forecast(model: &mut Autoencoder, train: &[&Month], test: &[&Month], li: i32, k: i32) -> Result<(Vec<Vec<f32>>, Vec<Vec<f32>>), Exception> {
     let mut lambda = vec![0.0f32; k as usize];
-    for month in &train {
+    for month in train {
         let (z, r) = month.arrays(li);
         let f = model.factor.forward(&portfolios(&z, &r, month.n)?)?;
         f.eval()?;
         for (a, b) in lambda.iter_mut().zip(f.as_slice::<f32>()) { *a += b / train.len() as f32 }
     }
-    let lambda_arr = Array::from_slice(&lambda, &[1, k]);
-    let (mut sse_total, mut sse_pred, mut sst) = (0.0f64, 0.0f64, 0.0f64);
-    for month in &test {
+    let lambda = Array::from_slice(&lambda, &[1, k]);
+    let (mut totals, mut preds) = (Vec::new(), Vec::new());
+    for month in test {
         let (z, r) = month.arrays(li);
         let beta = model.beta.forward(&z)?;
         let f = model.factor.forward(&portfolios(&z, &r, month.n)?)?;
         let total = beta.matmul(&f.t())?;
-        let pred = beta.matmul(&lambda_arr.t())?;
+        let pred = beta.matmul(&lambda.t())?;
         total.eval()?;
         pred.eval()?;
-        for ((t, p), y) in total.as_slice::<f32>().iter().zip(pred.as_slice::<f32>()).zip(&month.r) {
-            sse_total += ((y - t) as f64).powi(2);
-            sse_pred += ((y - p) as f64).powi(2);
-            sst += (*y as f64).powi(2);
-        }
+        totals.push(total.as_slice::<f32>().to_vec());
+        preds.push(pred.as_slice::<f32>().to_vec());
     }
-    println!("SUM\t{}\t{}\t{}\t{}\t{}", k, year, sse_total, sse_pred, sst);
-    Ok(())
+    Ok((totals, preds))
 }

@@ -12,15 +12,32 @@
 //! - predictive R²: with the factors' mean before it instead, a forecast.
 //!
 //!     load-valuation --export-features features.csv
-//!     cargo run --release -p load --example ipca -- features.csv [--dump PANEL.tsv]
+//!     cargo run --release -p load --example ipca -- features.csv [--wide] [--dump PANEL.tsv]
+//!
+//! --wide adds 21: gross profitability, operating margin, accruals, asset and
+//! sales growth, R&D and SG&A to sales, capex, cash, debt, inventory and
+//! goodwill to assets, payout yield, stock pay and receivables to revenue,
+//! the current ratio, interest coverage, share issuance (each as filed by the
+//! month's end), six-month momentum, long-term reversal and dollar volume.
 
 use std::collections::{BTreeMap, HashMap};
 use std::error::Error;
 
 use backtest::ipca::{expected, factors_given, fit, rank_scale, Month};
+use chrono::NaiveDate;
 use postgres::{Client, NoTls};
 
 const FEATURES: &[&str] = &["log_book", "roe", "earnings_3y_to_book", "cash_flow_to_book", "leverage", "rnd_to_book", "cost_of_equity", "persistence", "log_pb"];
+
+/// --wide's items and the period each is read in: a year's flows, stocks at a point.
+const WIDE_ITEMS: &[(&str, &str)] = &[
+    ("Revenue", "12m"), ("GrossProfit", "12m"), ("OperatingIncome", "12m"), ("NetIncome", "12m"),
+    ("NetCashProvidedByOperatingActivities", "12m"), ("ResearchAndDevelopment", "12m"), ("SalesGeneralAndAdministrative", "12m"),
+    ("PurchasesRelatedToPropertyAndEquipmentAndIntangibleAssets", "12m"), ("DividendsPaid", "12m"),
+    ("PaymentsRelatedToRepurchasesOfCommonStock", "12m"), ("StockBasedCompensationExpense", "12m"), ("InterestExpense", "12m"),
+    ("TotalAssets", "pit"), ("CashAndCashEquivalents", "pit"), ("TotalDebt", "pit"), ("AccountsReceivableNet", "pit"),
+    ("Inventories", "pit"), ("TotalCurrentAssets", "pit"), ("TotalCurrentLiabilities", "pit"), ("SharesOutstanding", "pit"), ("Goodwill", "pit"),
+];
 
 fn main() -> Result<(), Box<dyn Error>> {
     let path = std::env::args().nth(1).ok_or("features.csv")?;
@@ -47,6 +64,35 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let bill: HashMap<String, f64> = db.query("SELECT to_char(date, 'YYYY-MM'), value FROM fred_observation WHERE series_id = 'TB3MS'", &[])?
         .iter().map(|r| (r.get::<_, String>(0), r.get::<_, f64>(1) / 1200.0)).collect();
+    // --wide: the filings' items too, each as known at the month's end (filed
+    // by then), and the month's dollar volume.
+    let wide = std::env::args().any(|a| a == "--wide");
+    let mut volumes: HashMap<String, BTreeMap<String, f64>> = HashMap::new();
+    let mut issuer: HashMap<String, i32> = HashMap::new();
+    // (issuer, item) → (period end, filed, value), by period end.
+    let mut facts: HashMap<(i32, String), Vec<(NaiveDate, NaiveDate, f64)>> = HashMap::new();
+    if wide {
+        for row in db.query("SELECT symbol, to_char(date, 'YYYY-MM'), close * volume FROM stooq_month WHERE symbol = ANY($1) AND date >= '2009-01-01' AND volume > 0", &[&tickers])? {
+            volumes.entry(row.get(0)).or_default().insert(row.get(1), row.get(2));
+        }
+        for row in db.query("SELECT ticker, issuer_id FROM listing WHERE ticker = ANY($1)", &[&tickers])? {
+            issuer.insert(row.get(0), row.get(1));
+        }
+        let ids: Vec<i32> = { let mut v: Vec<i32> = issuer.values().copied().collect(); v.sort(); v.dedup(); v };
+        let items: Vec<String> = WIDE_ITEMS.iter().map(|(i, _)| i.to_string()).collect();
+        for row in db.query(
+            "SELECT DISTINCT ON (f.issuer_id, f.item, f.period_end, fi.filed_at) f.issuer_id, f.item, f.period, f.period_end, fi.filed_at, f.value
+             FROM fact f JOIN filing fi USING (accession)
+             WHERE f.issuer_id = ANY($1) AND f.item = ANY($2) AND f.period IN ('12m', 'pit') AND f.currency = 'USD'", &[&ids, &items])? {
+            let (id, item, period): (i32, String, String) = (row.get(0), row.get(1), row.get(2));
+            // Each item in the period it's read in: flows a year's, stocks at a point.
+            let want = WIDE_ITEMS.iter().find(|(i, _)| *i == item).map(|(_, p)| *p).unwrap_or("12m");
+            if period != want { continue }
+            facts.entry((id, item)).or_default().push((row.get(3), row.get(4), row.get(5)));
+        }
+        for v in facts.values_mut() { v.sort_by_key(|x| (x.0, x.1)) }
+        eprintln!("--wide: {} issuers' items, {} series", ids.len(), facts.len());
+    }
     let months_all: Vec<String> = inputs.keys().cloned().collect();
     let next_month = |m: &str| -> String {
         let (y, mo): (i32, u32) = (m[..4].parse().unwrap(), m[5..7].parse().unwrap());
@@ -75,12 +121,64 @@ fn main() -> Result<(), Box<dyn Error>> {
             let vol = if rets.len() >= 10 { let mean = rets.iter().sum::<f64>() / rets.len() as f64; (rets.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / (rets.len() - 1) as f64).sqrt() } else { f64::NAN };
             let mut row = x.clone();
             row.extend([momentum, reversal, vol]);
+            if wide {
+                let month_end = NaiveDate::parse_from_str(&format!("{}-01", nm), "%Y-%m-%d").unwrap().pred_opt().unwrap();
+                let id = issuer.get(t).copied();
+                // The latest value known by the month's end, and the one a year before it.
+                let known = |item: &str| -> Option<(NaiveDate, f64)> {
+                    facts.get(&(id?, item.to_string()))?.iter().rev().find(|(_, filed, _)| *filed <= month_end).map(|(pe, _, v)| (*pe, *v))
+                };
+                let prior = |item: &str| -> Option<f64> {
+                    let (pe, _) = known(item)?;
+                    facts.get(&(id?, item.to_string()))?.iter().rev()
+                        .find(|(p, filed, _)| *filed <= month_end && (330..=400).contains(&(pe - *p).num_days())).map(|(_, _, v)| *v)
+                };
+                let v = |item: &str| known(item).map(|(_, v)| v);
+                let ratio = |a: Option<f64>, b: Option<f64>| match (a, b) { (Some(a), Some(b)) if b.abs() > 0.0 => a / b, _ => f64::NAN };
+                let growth = |item: &str| match (v(item), prior(item)) { (Some(a), Some(b)) if b > 0.0 => a / b - 1.0, _ => f64::NAN };
+                let assets = v("TotalAssets");
+                let market = x.last().map(|lnmv| lnmv.exp());
+                let payout = match (v("DividendsPaid"), v("PaymentsRelatedToRepurchasesOfCommonStock"), market) {
+                    (d, b, Some(m)) if m > 0.0 && (d.is_some() || b.is_some()) => (d.unwrap_or(0.0).abs() + b.unwrap_or(0.0).abs()) / m,
+                    _ => f64::NAN,
+                };
+                let accruals = match (v("NetIncome"), v("NetCashProvidedByOperatingActivities"), assets) {
+                    (Some(ni), Some(cfo), Some(a)) if a > 0.0 => (ni - cfo) / a, _ => f64::NAN,
+                };
+                let coverage = match (v("OperatingIncome"), v("InterestExpense")) { (Some(o), Some(i)) if i.abs() > 0.0 => (o / i.abs()).clamp(-50.0, 50.0), _ => f64::NAN };
+                let at6 = at(6);
+                let at13 = at(13);
+                let at36 = at(36);
+                row.extend([
+                    ratio(v("GrossProfit"), assets),
+                    ratio(v("OperatingIncome"), v("Revenue")),
+                    accruals,
+                    growth("TotalAssets"),
+                    growth("Revenue"),
+                    ratio(v("ResearchAndDevelopment"), v("Revenue")),
+                    ratio(v("SalesGeneralAndAdministrative"), v("Revenue")),
+                    ratio(v("PurchasesRelatedToPropertyAndEquipmentAndIntangibleAssets").map(f64::abs), assets),
+                    ratio(v("CashAndCashEquivalents"), assets),
+                    ratio(v("TotalDebt"), assets),
+                    payout,
+                    ratio(v("StockBasedCompensationExpense"), v("Revenue")),
+                    ratio(v("AccountsReceivableNet"), v("Revenue")),
+                    ratio(v("Inventories"), assets),
+                    ratio(v("TotalCurrentAssets"), v("TotalCurrentLiabilities")),
+                    growth("SharesOutstanding"),
+                    ratio(v("Goodwill"), assets),
+                    coverage,
+                    match (at(1), at6) { (Some(a), Some(b)) if b > 0.0 => a / b - 1.0, _ => f64::NAN },
+                    match (at13, at36) { (Some(a), Some(b)) if b > 0.0 => a / b - 1.0, _ => f64::NAN },
+                    volumes.get(t).and_then(|vm| vm.get(m)).map(|dv| dv.max(1.0).ln()).unwrap_or(f64::NAN),
+                ]);
+            }
             raw.push(row);
             ret.push(next / now - 1.0 - rf);
         }
         if raw.len() >= 50 { panel.push((m.clone(), Month { z: rank_scale(&raw), r: ret })) }
     }
-    eprintln!("{} months, {} company-months, {} characteristics and a constant", panel.len(), panel.iter().map(|p| p.1.r.len()).sum::<usize>(), FEATURES.len() + 4);
+    eprintln!("{} months, {} company-months, {} characteristics and a constant", panel.len(), panel.iter().map(|p| p.1.r.len()).sum::<usize>(), panel.first().map(|p| p.1.z[0].len() - 1).unwrap_or(0));
     // --dump FILE: the panel, a line per company-month ("month \t return \t z1 \t …"),
     // for the neural version (data/mlx's mlx-factors).
     if let Some(out) = std::env::args().skip_while(|a| a != "--dump").nth(1) {
