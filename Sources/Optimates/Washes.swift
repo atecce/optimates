@@ -165,7 +165,40 @@ struct PositionCard: View {
                         .font(.caption).buttonStyle(.borderless)
                 }
             }
-            Text("Your brokerage records, first in, first out, the stock alone (its options are apart)\(p.incomplete ? "; they miss some of its trades, so the broker's basis is the one to trust" : ""). The 1099-B is the record. Not tax advice.")
+            if !p.options.isEmpty || p.optionsRealizedThisYear != 0 || p.optionsDeferred >= 1 {
+                Text("Its options").font(.subheadline.bold()).padding(.top, 4)
+                if !p.options.isEmpty {
+                    Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
+                        GridRow {
+                            Text("contract").foregroundStyle(.secondary)
+                            Text("contracts").foregroundStyle(.secondary)
+                            Text("cost").foregroundStyle(.secondary)
+                            Text("bought").foregroundStyle(.secondary)
+                        }
+                        ForEach(Array(p.options.enumerated()), id: \.offset) { _, o in
+                            GridRow {
+                                Text("\(o.call ? "call" : "put") \(money(o.strike)), \(date(o.expires))")
+                                    .foregroundStyle(o.expires < today ? .secondary : .primary)
+                                Text((o.quantity < 0 ? "written " : "") + shares(abs(o.quantity))).monospacedDigit()
+                                Text(money(o.cost)).monospacedDigit()
+                                Text(date(o.acquired))
+                            }
+                        }
+                    }
+                    .font(.caption)
+                    if p.options.contains(where: { $0.expires < today }) {
+                        Text("A contract past its expiry is still open in the records: its expiry wasn't recorded, so the 1099-B is the one to check.")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+                if p.optionsRealizedThisYear != 0 {
+                    Text("Realized on them this year: \(signed(p.optionsRealizedThisYear))").font(.caption).monospacedDigit()
+                }
+                if p.optionsDeferred >= 1 {
+                    note("arrow.uturn.forward", .secondary, "\(money(p.optionsDeferred)) of washed losses ride in them.")
+                }
+            }
+            Text("Your brokerage records, first in, first out\(p.incomplete ? "; they miss some of the stock's trades, so the broker's basis is the one to trust" : ""). A purchase of its options can wash a loss on the stock, which these records don't yet count. The 1099-B is the record. Not tax advice.")
                 .font(.caption2).foregroundStyle(.secondary)
         }
         .padding(12)

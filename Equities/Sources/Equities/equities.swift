@@ -3066,6 +3066,99 @@ public func FfiConverterTypeObservation_lower(_ value: Observation) -> RustBuffe
 
 
 /**
+ * An open option lot on a stock.
+ */
+public struct OptionLot: Equatable, Hashable {
+    /**
+     * "TSLA260618C00340000"
+     */
+    public var contract: String
+    public var call: Bool
+    public var strike: Double
+    public var expires: NaiveDate
+    public var account: String
+    public var acquired: NaiveDate
+    /**
+     * Contracts; negative: written.
+     */
+    public var quantity: Double
+    public var cost: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * "TSLA260618C00340000"
+         */contract: String, call: Bool, strike: Double, expires: NaiveDate, account: String, acquired: NaiveDate, 
+        /**
+         * Contracts; negative: written.
+         */quantity: Double, cost: Double) {
+        self.contract = contract
+        self.call = call
+        self.strike = strike
+        self.expires = expires
+        self.account = account
+        self.acquired = acquired
+        self.quantity = quantity
+        self.cost = cost
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension OptionLot: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeOptionLot: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> OptionLot {
+        return
+            try OptionLot(
+                contract: FfiConverterString.read(from: &buf), 
+                call: FfiConverterBool.read(from: &buf), 
+                strike: FfiConverterDouble.read(from: &buf), 
+                expires: FfiConverterTypeNaiveDate.read(from: &buf), 
+                account: FfiConverterString.read(from: &buf), 
+                acquired: FfiConverterTypeNaiveDate.read(from: &buf), 
+                quantity: FfiConverterDouble.read(from: &buf), 
+                cost: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: OptionLot, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.contract, into: &buf)
+        FfiConverterBool.write(value.call, into: &buf)
+        FfiConverterDouble.write(value.strike, into: &buf)
+        FfiConverterTypeNaiveDate.write(value.expires, into: &buf)
+        FfiConverterString.write(value.account, into: &buf)
+        FfiConverterTypeNaiveDate.write(value.acquired, into: &buf)
+        FfiConverterDouble.write(value.quantity, into: &buf)
+        FfiConverterDouble.write(value.cost, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOptionLot_lift(_ buf: RustBuffer) throws -> OptionLot {
+    return try FfiConverterTypeOptionLot.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOptionLot_lower(_ value: OptionLot) -> RustBuffer {
+    return FfiConverterTypeOptionLot.lower(value)
+}
+
+
+/**
  * Where a company sits among the others on each characteristic: its
  * percentile, 0 to 100, where it and the breakpoints both have one.
  */
@@ -3153,6 +3246,14 @@ public struct Position: Equatable, Hashable {
      * a sale beyond the lots): the broker's basis is the one to trust.
      */
     public var incomplete: Bool
+    /**
+     * Its options' open lots (contracts on it, by their OCC symbols),
+     * soonest to expire first; their gains realized this year; and the
+     * washed losses riding in them.
+     */
+    public var options: [OptionLot]
+    public var optionsRealizedThisYear: Double
+    public var optionsDeferred: Double
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -3160,7 +3261,12 @@ public struct Position: Equatable, Hashable {
         /**
          * The records don't cover some of its trades (shares transferred in,
          * a sale beyond the lots): the broker's basis is the one to trust.
-         */incomplete: Bool) {
+         */incomplete: Bool, 
+        /**
+         * Its options' open lots (contracts on it, by their OCC symbols),
+         * soonest to expire first; their gains realized this year; and the
+         * washed losses riding in them.
+         */options: [OptionLot], optionsRealizedThisYear: Double, optionsDeferred: Double) {
         self.security = security
         self.shares = shares
         self.cost = cost
@@ -3172,6 +3278,9 @@ public struct Position: Equatable, Hashable {
         self.realizedLongThisYear = realizedLongThisYear
         self.watch = watch
         self.incomplete = incomplete
+        self.options = options
+        self.optionsRealizedThisYear = optionsRealizedThisYear
+        self.optionsDeferred = optionsDeferred
     }
 
     
@@ -3200,7 +3309,10 @@ public struct FfiConverterTypePosition: FfiConverterRustBuffer {
                 realizedShortThisYear: FfiConverterDouble.read(from: &buf), 
                 realizedLongThisYear: FfiConverterDouble.read(from: &buf), 
                 watch: FfiConverterOptionTypeWatch.read(from: &buf), 
-                incomplete: FfiConverterBool.read(from: &buf)
+                incomplete: FfiConverterBool.read(from: &buf), 
+                options: FfiConverterSequenceTypeOptionLot.read(from: &buf), 
+                optionsRealizedThisYear: FfiConverterDouble.read(from: &buf), 
+                optionsDeferred: FfiConverterDouble.read(from: &buf)
         )
     }
 
@@ -3216,6 +3328,9 @@ public struct FfiConverterTypePosition: FfiConverterRustBuffer {
         FfiConverterDouble.write(value.realizedLongThisYear, into: &buf)
         FfiConverterOptionTypeWatch.write(value.watch, into: &buf)
         FfiConverterBool.write(value.incomplete, into: &buf)
+        FfiConverterSequenceTypeOptionLot.write(value.options, into: &buf)
+        FfiConverterDouble.write(value.optionsRealizedThisYear, into: &buf)
+        FfiConverterDouble.write(value.optionsDeferred, into: &buf)
     }
 }
 
@@ -6087,6 +6202,31 @@ fileprivate struct FfiConverterSequenceTypeObservation: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeObservation.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeOptionLot: FfiConverterRustBuffer {
+    typealias SwiftType = [OptionLot]
+
+    public static func write(_ value: [OptionLot], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeOptionLot.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [OptionLot] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [OptionLot]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeOptionLot.read(from: &buf))
         }
         return seq
     }

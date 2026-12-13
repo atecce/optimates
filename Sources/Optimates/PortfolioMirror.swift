@@ -37,6 +37,7 @@ enum PortfolioMirror {
         let today = Int32(Date.now.timeIntervalSince1970 / 86_400)
         let p = Equities.position(today: today, rows: rows, security: security.uppercased(), price: price)
         let empty = p.lots.isEmpty && p.iraShares == 0 && p.watch == nil && p.realizedShortThisYear == 0 && p.realizedLongThisYear == 0
+            && p.options.isEmpty && p.optionsRealizedThisYear == 0 && p.optionsDeferred < 1
         return empty ? nil : p
     }
 
