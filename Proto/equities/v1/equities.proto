@@ -147,6 +147,10 @@ message FactorContribution {
   // Its rank that month, −½ to ½.
   double rank = 2;
   double contribution = 3;
+  // What the model pays across it that month, bottom company to top: its
+  // part of the expected return per unit of rank (contribution = rank ×
+  // premium), the same for every company.
+  double premium = 4;
 }
 
 // One filing's reading about the company's people (lib's equities::labor):

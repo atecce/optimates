@@ -357,6 +357,11 @@ struct Equities_V1_FactorContribution: Sendable {
 
   var contribution: Double = 0
 
+  /// What the model pays across it that month, bottom company to top: its
+  /// part of the expected return per unit of rank (contribution = rank ×
+  /// premium), the same for every company.
+  var premium: Double = 0
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
@@ -1807,7 +1812,7 @@ extension Equities_V1_FactorReading: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 extension Equities_V1_FactorContribution: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".FactorContribution"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}characteristic\0\u{1}rank\0\u{1}contribution\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}characteristic\0\u{1}rank\0\u{1}contribution\0\u{1}premium\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1818,6 +1823,7 @@ extension Equities_V1_FactorContribution: SwiftProtobuf.Message, SwiftProtobuf._
       case 1: try { try decoder.decodeSingularStringField(value: &self.characteristic) }()
       case 2: try { try decoder.decodeSingularDoubleField(value: &self.rank) }()
       case 3: try { try decoder.decodeSingularDoubleField(value: &self.contribution) }()
+      case 4: try { try decoder.decodeSingularDoubleField(value: &self.premium) }()
       default: break
       }
     }
@@ -1833,6 +1839,9 @@ extension Equities_V1_FactorContribution: SwiftProtobuf.Message, SwiftProtobuf._
     if self.contribution.bitPattern != 0 {
       try visitor.visitSingularDoubleField(value: self.contribution, fieldNumber: 3)
     }
+    if self.premium.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.premium, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1840,6 +1849,7 @@ extension Equities_V1_FactorContribution: SwiftProtobuf.Message, SwiftProtobuf._
     if lhs.characteristic != rhs.characteristic {return false}
     if lhs.rank != rhs.rank {return false}
     if lhs.contribution != rhs.contribution {return false}
+    if lhs.premium != rhs.premium {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

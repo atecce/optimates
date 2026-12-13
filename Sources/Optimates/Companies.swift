@@ -661,10 +661,13 @@ struct FactorModelCard: View {
     var body: some View {
         let month = Date(timeIntervalSince1970: Double(reading.monthEpochDay) * 86_400)
         let market = reading.contributions.first { $0.characteristic == "the market" }
-        let own = reading.contributions.filter { $0.characteristic != "the market" }
-        let up = own.filter { $0.contribution > 0 }.prefix(4)
-        let down = own.filter { $0.contribution < 0 }.prefix(4)
-        let widest = max(own.prefix(8).map { abs($0.contribution) }.max() ?? 0, 1e-9)
+        let all = reading.contributions.filter { $0.characteristic != "the market" }
+        // The three the model pays most for, across every company.
+        let heaviest = Array(all.sorted { abs($0.premium) > abs($1.premium) }.prefix(3))
+        let own = all.filter { c in !heaviest.contains { $0.characteristic == c.characteristic } }
+        let up = own.filter { $0.contribution > 0 }.prefix(3)
+        let down = own.filter { $0.contribution < 0 }.prefix(3)
+        let widest = max((heaviest + own.prefix(6)).map { abs($0.contribution) }.max() ?? 0, 1e-9)
         VStack(alignment: .leading, spacing: 6) {
             Label("Conditional factor model", systemImage: "function").font(.headline)
             HStack(alignment: .firstTextBaseline) {
@@ -674,6 +677,24 @@ struct FactorModelCard: View {
             Text("\(ordinal(Int((reading.percentile * 100).rounded()))) percentile of \(reading.companies) companies, as of \(month.formatted(.dateTime.month(.wide).year()))"
                  + (market.map { "; \(percent($0.contribution)) of it is every company's" } ?? ""))
                 .font(.subheadline).foregroundStyle(.secondary)
+            if !heaviest.isEmpty && heaviest[0].premium != 0 {
+                Text("What the model weighs most").font(.subheadline.bold()).padding(.top, 4)
+                ForEach(heaviest, id: \.characteristic) { c in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(c.characteristic.prefix(1).uppercased() + c.characteristic.dropFirst()).font(.body.weight(.semibold))
+                            Spacer()
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(c.contribution > 0 ? Color.green : Color.orange)
+                                .frame(width: 60 * abs(c.contribution) / widest, height: 8)
+                            Text(percent(c.contribution)).monospacedDigit()
+                        }
+                        Text("\(ordinal(Int(((c.rank + 0.5) * 100).rounded()))) percentile here; bottom to top of every company is worth \(percent(c.premium)) a month")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Text("And its other largest parts").font(.subheadline.bold()).padding(.top, 4)
+            }
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 3) {
                 ForEach(Array(up) + Array(down), id: \.characteristic) { c in
                     GridRow {

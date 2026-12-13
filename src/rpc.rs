@@ -261,9 +261,11 @@ async fn dashboard(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes)
              WHERE e.ticker = upper($1) ORDER BY e.month DESC LIMIT 1", &[&req.ticker]).await? {
             let month: NaiveDate = r.get(0);
             let contributions = client.query(
-                "SELECT characteristic, rank, contribution FROM factor_contribution
-                 WHERE month = $1 AND ticker = upper($2) ORDER BY abs(contribution) DESC", &[&month, &req.ticker]).await?
-                .iter().map(|c| pb::FactorContribution { characteristic: c.get(0), rank: c.get(1), contribution: c.get(2) }).collect();
+                "SELECT c.characteristic, c.rank, c.contribution, coalesce(p.premium, 0) FROM factor_contribution c
+                 LEFT JOIN (SELECT characteristic, avg(contribution / rank) AS premium FROM factor_contribution
+                            WHERE month = $1 AND abs(rank) > 0.05 GROUP BY characteristic) p USING (characteristic)
+                 WHERE c.month = $1 AND c.ticker = upper($2) ORDER BY abs(c.contribution) DESC", &[&month, &req.ticker]).await?
+                .iter().map(|c| pb::FactorContribution { characteristic: c.get(0), rank: c.get(1), contribution: c.get(2), premium: c.get(3) }).collect();
             factor_model = Some(pb::FactorReading {
                 month_epoch_day: (month - epoch).num_days() as i32, expected: r.get(1), contributions,
                 factors: r.get(2), companies: r.get(3), total_r2: r.get(4), predictive_r2: r.get(5), percentile: r.get(6),
@@ -859,6 +861,7 @@ mod tests {
             market_days: true,
             labor: false,
             metrics: false,
+            factor_model: false,
         };
         let response = pb::DashboardResponse {
             series: vec![
@@ -875,6 +878,7 @@ mod tests {
             }],
             labor: vec![],
             metrics: vec![],
+            factor_model: None,
         };
         (request, response)
     }
