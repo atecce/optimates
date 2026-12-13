@@ -1,10 +1,13 @@
 //! The conditional factor model for the dashboards (lib's backtest::ipca,
-//! load's factors panel, 34 characteristics): fitted with three factors on
+//! load's factors panel, its 27 fundamentals: the seven price-action
+//! characteristics left out, as they add nothing out of sample): fitted with three factors on
 //! every month whose next returns are known; each company in the latest
 //! month scored, its expected excess return for the next month (its
 //! loadings, z'Γ, times the factors' mean) and each characteristic's part
 //! in it (z_l (Γλ)_l: its rank times what the model pays for it); and the
-//! model's out-of-sample record (refitted each January from 2017). Written
+//! model's out-of-sample record (refitted each January from 2017), beside
+//! the market alone's (no characteristics: what the characteristics add is
+//! the difference). Written
 //! to factor_model, factor_expectation and factor_contribution, once per
 //! month (a month already written is left).
 //!
@@ -14,7 +17,7 @@
 use std::error::Error;
 
 use backtest::ipca::{expected, factors_given, fit, rank_scale, Month};
-use load::factors::{month_end, panel, NAMES};
+use load::factors::{fundamentals_only, month_end, panel, NAMES, PRICE_ACTION};
 use postgres::{Client, NoTls};
 
 const FACTORS: usize = 3;
@@ -27,7 +30,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut db = Client::connect(&load::default_url(), NoTls)?;
     // Only months that have ended: a month part-way through is scored once it's over.
     let today = chrono::Local::now().date_naive();
-    let months: Vec<_> = panel(&mut db, &path, true)?.into_iter().filter(|pm| month_end(&pm.month) < today).collect();
+    let months: Vec<_> = panel(&mut db, &path, true)?.into_iter().filter(|pm| month_end(&pm.month) < today)
+        .map(|mut pm| { pm.raw = fundamentals_only(&pm.raw); pm }).collect();
+    let names: Vec<&str> = NAMES.iter().copied().filter(|n| !PRICE_ACTION.contains(n)).collect();
     let Some(latest) = months.last() else { return Err("no months".into()) };
     let scored = month_end(&latest.month);
     if db.query_opt("SELECT 1 FROM factor_model WHERE month = $1", &[&scored])?.is_some() {
@@ -45,23 +50,26 @@ fn main() -> Result<(), Box<dyn Error>> {
     // What the model pays for each characteristic: Γλ.
     let price: Vec<f64> = model.gamma.iter().map(|row| row.iter().zip(&lambda).map(|(g, l)| g * l).sum()).collect();
     let (total, predictive) = out_of_sample(&train, FACTORS);
+    // The market alone: no characteristics, one factor, the constant.
+    let bare: Vec<(String, Month)> = train.iter().map(|(m, t)| (m.clone(), Month { z: t.z.iter().map(|z| vec![*z.last().unwrap_or(&1.0)]).collect(), r: t.r.clone() })).collect();
+    let (_, market_alone) = out_of_sample(&bare, 1);
     // The latest month, every company with characteristics, scored.
     let z = rank_scale(&latest.raw);
     let mut tx = db.transaction()?;
-    tx.execute("INSERT INTO factor_model (month, factors, months, companies, total_r2, predictive_r2) VALUES ($1, $2, $3, $4, $5, $6)",
-               &[&scored, &(FACTORS as i32), &(all.len() as i32), &(latest.tickers.len() as i32), &total, &predictive])?;
+    tx.execute("INSERT INTO factor_model (month, factors, months, companies, total_r2, predictive_r2, market_r2, characteristics) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+               &[&scored, &(FACTORS as i32), &(all.len() as i32), &(latest.tickers.len() as i32), &total, &predictive, &market_alone, &(names.len() as i32)])?;
     for (ticker, zi) in latest.tickers.iter().zip(&z) {
         tx.execute("INSERT INTO factor_expectation (month, ticker, expected) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
                    &[&scored, ticker, &expected(&model.gamma, zi, &lambda)])?;
         for (l, (v, p)) in zi.iter().zip(&price).enumerate() {
-            let name = NAMES.get(l).copied().unwrap_or("the market");
+            let name = names.get(l).copied().unwrap_or("the market");
             tx.execute("INSERT INTO factor_contribution (month, ticker, characteristic, rank, contribution) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING",
                        &[&scored, ticker, &name, v, &(v * p)])?;
         }
     }
     tx.commit()?;
-    eprintln!("{}: {} companies scored by {} factors fitted on {} months; out of sample, total R² {:.1}%, predictive {:.2}%",
-              scored, latest.tickers.len(), FACTORS, all.len(), 100.0 * total, 100.0 * predictive);
+    eprintln!("{}: {} companies scored by {} factors fitted on {} months; out of sample, total R² {:.1}%, predictive {:.2}% (the market alone {:.2}%)",
+              scored, latest.tickers.len(), FACTORS, all.len(), 100.0 * total, 100.0 * predictive, 100.0 * market_alone);
     Ok(())
 }
 

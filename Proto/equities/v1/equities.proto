@@ -139,6 +139,11 @@ message FactorReading {
   double predictive_r2 = 7;
   // Where its expected return ranks among the companies scored, 0 to 1.
   double percentile = 8;
+  // The market alone's predictive R² over the same months (no
+  // characteristics): what the characteristics add is the difference.
+  double market_r2 = 9;
+  // How many characteristics it was fitted on.
+  int32 characteristics = 10;
 }
 
 message FactorContribution {

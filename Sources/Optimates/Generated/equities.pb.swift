@@ -339,6 +339,13 @@ struct Equities_V1_FactorReading: Sendable {
   /// Where its expected return ranks among the companies scored, 0 to 1.
   var percentile: Double = 0
 
+  /// The market alone's predictive R² over the same months (no
+  /// characteristics): what the characteristics add is the difference.
+  var marketR2: Double = 0
+
+  /// How many characteristics it was fitted on.
+  var characteristics: Int32 = 0
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
@@ -1747,7 +1754,7 @@ extension Equities_V1_CompanyMetric: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 extension Equities_V1_FactorReading: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".FactorReading"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}month_epoch_day\0\u{1}expected\0\u{1}contributions\0\u{1}factors\0\u{1}companies\0\u{3}total_r2\0\u{3}predictive_r2\0\u{1}percentile\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}month_epoch_day\0\u{1}expected\0\u{1}contributions\0\u{1}factors\0\u{1}companies\0\u{3}total_r2\0\u{3}predictive_r2\0\u{1}percentile\0\u{3}market_r2\0\u{1}characteristics\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1763,6 +1770,8 @@ extension Equities_V1_FactorReading: SwiftProtobuf.Message, SwiftProtobuf._Messa
       case 6: try { try decoder.decodeSingularDoubleField(value: &self.totalR2) }()
       case 7: try { try decoder.decodeSingularDoubleField(value: &self.predictiveR2) }()
       case 8: try { try decoder.decodeSingularDoubleField(value: &self.percentile) }()
+      case 9: try { try decoder.decodeSingularDoubleField(value: &self.marketR2) }()
+      case 10: try { try decoder.decodeSingularInt32Field(value: &self.characteristics) }()
       default: break
       }
     }
@@ -1793,6 +1802,12 @@ extension Equities_V1_FactorReading: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if self.percentile.bitPattern != 0 {
       try visitor.visitSingularDoubleField(value: self.percentile, fieldNumber: 8)
     }
+    if self.marketR2.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.marketR2, fieldNumber: 9)
+    }
+    if self.characteristics != 0 {
+      try visitor.visitSingularInt32Field(value: self.characteristics, fieldNumber: 10)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1805,6 +1820,8 @@ extension Equities_V1_FactorReading: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if lhs.totalR2 != rhs.totalR2 {return false}
     if lhs.predictiveR2 != rhs.predictiveR2 {return false}
     if lhs.percentile != rhs.percentile {return false}
+    if lhs.marketR2 != rhs.marketR2 {return false}
+    if lhs.characteristics != rhs.characteristics {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

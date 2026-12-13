@@ -664,6 +664,21 @@ struct FactorModelCard: View {
         (v >= 0 ? "+" : "") + v.formatted(.percent.precision(.fractionLength(digits)))
     }
 
+    /// What the model is and how well it did: what the characteristics add
+    /// over the market alone, where the reading says (from December 2026).
+    private var footer: String {
+        let n = reading.characteristics > 0 ? Int(reading.characteristics) : 34
+        let r2 = { (v: Double, d: Int) in v.formatted(.percent.precision(.fractionLength(d))) }
+        let what = "\(reading.factors) factors whose loadings follow from \(n) characteristics (IPCA)"
+            + (n < 34 ? ", the fundamentals: the price action left out, as it added nothing out of sample" : "")
+        let explained = "Out of sample since 2017 they explain \(r2(reading.totalR2, 0)) of a month's returns once the month's factors are known."
+        guard reading.marketR2 != 0 else {
+            return "\(what). \(explained) Ahead of them, \(r2(reading.predictiveR2, 1)): a tilt, not a forecast."
+        }
+        let added = reading.predictiveR2 - reading.marketR2
+        return "\(what). \(explained) As a forecast, \(r2(reading.predictiveR2, 2)), of which the market alone (every company the same) gets \(r2(reading.marketR2, 2)): the characteristics add \(r2(added, 2)). A tilt, not a forecast."
+    }
+
     var body: some View {
         let month = Date(timeIntervalSince1970: Double(reading.monthEpochDay) * 86_400)
         let market = reading.contributions.first { $0.characteristic == "the market" }
@@ -730,7 +745,7 @@ struct FactorModelCard: View {
                 }
             }
             .font(.subheadline)
-            Text("\(reading.factors) factors whose loadings follow from 34 characteristics (IPCA). Out of sample since 2017 they explain \(reading.totalR2.formatted(.percent.precision(.fractionLength(0)))) of a month's returns once the month's factors are known, and \(reading.predictiveR2.formatted(.percent.precision(.fractionLength(1)))) ahead of them: a tilt, not a forecast.")
+            Text(footer)
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(12)
