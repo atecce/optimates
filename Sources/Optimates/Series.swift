@@ -131,8 +131,11 @@ func dashboardRequest(_ ticker: String, sources: [Source], periods: [Equities_V1
         case .metric: request.metrics = true
         }
     }
-    // Small, and every company page shows it.
+    // Small, and every company page shows them: the factor model's
+    // reading, and the metrics (product lines' revenue and cost, for any
+    // company whose filings tag them).
     request.factorModel = true
+    request.metrics = true
     request.items = items.sorted { $0.rawValue < $1.rawValue }
     return request
 }
@@ -176,6 +179,17 @@ func companyData(_ response: Equities_V1_DashboardResponse) -> CompanyData {
         }
         metrics[.metric(AutomakerPage.unsoldQuarter)] = quarter
         metrics[.metric(AutomakerPage.unsoldTotal)] = running
+    }
+    // Each product line's gross margin, where its filings give both its
+    // revenue and its cost: "margin:<line>", in percent.
+    for case let (.metric(name), revenue) in metrics where name.hasPrefix("revenue:") {
+        let line = name.dropFirst("revenue:".count)
+        guard let cost = metrics[.metric("cost:\(line)")] else { continue }
+        let costs = Dictionary(cost.map { ($0.time, $0.value) }, uniquingKeysWith: { a, _ in a })
+        metrics[.metric("margin:\(line)")] = revenue.compactMap { r in
+            guard let c = costs[r.time], r.value > 0 else { return nil }
+            return Point(time: r.time, value: (r.value - c) / r.value * 100)
+        }
     }
     for (source, points) in metrics {
         data["USD", default: [:]][source] = points.sorted { $0.time < $1.time }
@@ -361,4 +375,27 @@ func describe(_ error: Error) -> String {
     case let APIError.server(message): return message
     default: return error.localizedDescription
     }
+}
+
+/// A product line's member name, as a company tags it in XBRL, for people:
+/// its words split at the capitals ("AutomotiveRegulatoryCredits" →
+/// "Automotive Regulatory Credits"), a leading lone I joined and lowercased
+/// ("IPhone" → "iPhone"). A member whose words run together, where the
+/// split can't tell ("Homeand"), is named here.
+func productLineName(_ member: String) -> String {
+    let named = ["WearablesHomeandAccessories": "Wearables, Home and Accessories"]
+    if let name = named[member] { return name }
+    var words: [String] = []
+    var word = ""
+    for c in member {
+        if c.isUppercase, !word.isEmpty, !(word == "I" && words.isEmpty) {
+            words.append(word)
+            word = ""
+        }
+        word.append(c)
+    }
+    if !word.isEmpty { words.append(word) }
+    let text = words.joined(separator: " ")
+    if text.hasPrefix("I"), let second = text.dropFirst().first, second.isUppercase { return "i" + text.dropFirst() }
+    return text
 }

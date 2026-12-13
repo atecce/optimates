@@ -436,7 +436,30 @@ struct Dashboard: View {
     private var metricPanels: [PanelSpec] {
         CompanyPages.page(for: ticker).metricPanels.map { p in
             PanelSpec(title: p.title, lines: p.lines.map { ($0.0, .metric($0.1)) }, format: .ratio)
+        } + productLinePanels
+    }
+
+    /// Its product lines, where its filings tag them (lib's ixbrl, the
+    /// inline XBRL's product axis): revenue each quarter, largest first,
+    /// and gross margin where the cost is given too. Lines the filings
+    /// stopped tagging two years before the latest are left out.
+    private var productLinePanels: [PanelSpec] {
+        let lines = data?["USD"] ?? [:]
+        func named(_ prefix: String) -> [(String, Source)] {
+            let found: [(String, Source, Point)] = lines.compactMap { source, points in
+                guard case let .metric(name) = source, name.hasPrefix(prefix), let last = points.last else { return nil }
+                return (productLineName(String(name.dropFirst(prefix.count))), source, last)
+            }
+            guard let newest = found.map(\.2.time).max() else { return [] }
+            return found.filter { $0.2.time >= newest.addingTimeInterval(-2 * 365 * 86_400) }
+                .sorted { $0.2.value > $1.2.value }.map { ($0.0, $0.1) }
         }
+        var out: [PanelSpec] = []
+        let revenue = named("revenue:")
+        if !revenue.isEmpty { out.append(PanelSpec(title: "revenue by product line, each quarter", lines: revenue, format: .money("USD"))) }
+        let margin = named("margin:")
+        if !margin.isEmpty { out.append(PanelSpec(title: "gross margin by product line (%)", lines: margin, format: .points)) }
+        return out
     }
 
     // Price-to-earnings first (the card above, then the chart), as

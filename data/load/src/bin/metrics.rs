@@ -111,9 +111,15 @@ fn from_filings(db: &mut Client, cache: &Cache, ticker: &str, given: Option<u64>
     let mut written: BTreeMap<&'static str, BTreeMap<String, (f64, String, chrono::NaiveDate)>> = BTreeMap::new();
     let mut filings = cache.filings(cik, &["10-K", "10-Q"])?;
     filings.sort_by_key(|f| f.filing_date);
+    // Product lines' revenue and cost (the inline XBRL's product axis), the
+    // latest filing's figure for each period, and the filing that gave it.
+    let mut lines: BTreeMap<(String, equities::ixbrl::Measure, chrono::NaiveDate, chrono::NaiveDate), (f64, String, chrono::NaiveDate)> = BTreeMap::new();
     for f in &filings {
         let path = cache.filing_path(f).join(&f.primary_document);
         let Ok(html) = std::fs::read_to_string(&path) else { continue };
+        for p in equities::ixbrl::product_lines(&html) {
+            lines.insert((p.member, p.measure, p.start, p.end), (p.value, f.accession.clone(), f.filing_date));
+        }
         let text = equities::html::text(&html);
         for m in equities::metrics::read_filing(&text) {
             let sentence: String = m.sentence.chars().take(600).collect();
@@ -123,6 +129,22 @@ fn from_filings(db: &mut Client, cache: &Cache, ticker: &str, given: Option<u64>
             // A later filing's figure for the same period replaces an earlier one.
             written.entry(m.name).or_default().insert(m.period, (m.value, f.accession.clone(), f.filing_date));
         }
+    }
+    // Each line's quarters, as filed or as the year-to-date totals imply,
+    // under the filing of the period's latest figure: "revenue:IPhone",
+    // "cost:AutomotiveSales", by the calendar quarter the period ends in.
+    let facts: Vec<equities::ixbrl::ProductFact> = lines.iter().map(|((member, measure, start, end), (value, _, _))|
+        equities::ixbrl::ProductFact { member: member.clone(), measure: *measure, start: *start, end: *end, value: *value }).collect();
+    for (member, measure, end, value, derived) in equities::ixbrl::quarters(&facts) {
+        let Some((_, accession, filed)) = lines.iter().filter(|(k, _)| k.0 == member && k.1 == measure && k.3 == end)
+            .map(|(_, v)| v).max_by_key(|v| v.2) else { continue };
+        let name = format!("{}:{}", match measure { equities::ixbrl::Measure::Revenue => "revenue", equities::ixbrl::Measure::Cost => "cost" }, member);
+        let period = format!("Q{} {}", (end.month() - 1) / 3 + 1, end.year());
+        let sentence = if derived { format!("Derived: the year to date less the quarters before it, ending {}.", end) }
+            else { format!("The quarter ending {}, as filed (inline XBRL, the product axis).", end) };
+        found += db.execute("INSERT INTO company_metric (accession, cik, ticker, filed, metric, period, value, sentence)
+                             VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING",
+            &[accession, &(cik as i64), &ticker, filed, &name, &period, &value, &sentence])?;
     }
     for (name, by_period) in &written {
         let values: Vec<(String, f64)> = by_period.iter().map(|(p, (v, _, _))| (p.clone(), *v)).collect();
