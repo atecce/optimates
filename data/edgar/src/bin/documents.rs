@@ -2,11 +2,13 @@
 //! proxy statement's primary document, for what only the prose says (the
 //! headcount, the median employee's pay: load-labor reads them).
 //!
-//!     edgar-documents [--exhibits] [--list FILE ...] [TICKER ...]
+//!     edgar-documents [--exhibits | --quarterly] [--list FILE ...] [TICKER ...]
 //!
 //! 10-Ks from 2019, when the human capital disclosure began to be asked
 //! for (required from November 2020), and proxy statements (DEF 14A) from
 //! 2018, the pay ratio's first year. A document already cached is kept.
+//! With --quarterly, the 10-Qs from 2019 too, for what the quarters' prose
+//! says (the automakers' vehicles produced and delivered: load-metrics).
 
 use std::error::Error;
 
@@ -16,12 +18,15 @@ use edgar::{Cache, Client, USER_AGENT};
 fn main() -> Result<(), Box<dyn Error>> {
     let mut tickers: Vec<String> = Vec::new();
     let mut exhibits = false;
+    let mut quarterly = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         if a == "--list" {
             tickers.extend(edgar::read_list(args.next().ok_or("--list needs a file")?)?);
         } else if a == "--exhibits" {
             exhibits = true;
+        } else if a == "--quarterly" {
+            quarterly = true;
         } else {
             tickers.push(a.to_uppercase());
         }
@@ -31,13 +36,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err("usage: edgar-documents [--list FILE ...] [TICKER ...]".into());
     }
     let client = Client::new(USER_AGENT, Cache::new(Cache::default_dir()))?;
-    let since = |form: &str| if form == "10-K" { NaiveDate::from_ymd_opt(2019, 1, 1).unwrap() } else { NaiveDate::from_ymd_opt(2018, 1, 1).unwrap() };
+    let since = |form: &str| if form == "10-K" || form == "10-Q" { NaiveDate::from_ymd_opt(2019, 1, 1).unwrap() } else { NaiveDate::from_ymd_opt(2018, 1, 1).unwrap() };
     for ticker in &tickers {
         let before = client.requests();
         // With --exhibits: the 8-Ks' press releases and shareholder letters
         // (EX-99), where companies report the operating metrics no
         // statement carries.
-        let forms: &[&str] = if exhibits { &["8-K"] } else { &["10-K", "DEF 14A"] };
+        let forms: &[&str] = if exhibits { &["8-K"] } else if quarterly { &["10-K", "10-Q"] } else { &["10-K", "DEF 14A"] };
         let result = client.cik(ticker).and_then(|cik| client.filings(cik, forms));
         let filings = match result {
             Ok(f) => f,

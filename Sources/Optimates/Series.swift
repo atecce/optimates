@@ -162,6 +162,21 @@ func companyData(_ response: Equities_V1_DashboardResponse) -> CompanyData {
         else { continue }
         metrics[.metric(m.metric), default: []].append(Point(time: end, value: m.value))
     }
+    // Vehicles built and not delivered, where a maker reports both: each
+    // quarter's production less its deliveries, and their running total.
+    if let made = metrics[.metric("vehicles_produced")], let sold = metrics[.metric("vehicles_delivered")] {
+        let delivered = Dictionary(sold.map { ($0.time, $0.value) }, uniquingKeysWith: { a, _ in a })
+        var total = 0.0
+        var quarter: [Point] = [], running: [Point] = []
+        for p in made.sorted(by: { $0.time < $1.time }) {
+            guard let d = delivered[p.time] else { continue }
+            total += p.value - d
+            quarter.append(Point(time: p.time, value: p.value - d))
+            running.append(Point(time: p.time, value: total))
+        }
+        metrics[.metric(AutomakerPage.unsoldQuarter)] = quarter
+        metrics[.metric(AutomakerPage.unsoldTotal)] = running
+    }
     for (source, points) in metrics {
         data["USD", default: [:]][source] = points.sorted { $0.time < $1.time }
     }

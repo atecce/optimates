@@ -1,12 +1,19 @@
 //! Operating metrics the companies report in prose, into Postgres
 //! (company_metric): read by lib's equities::metrics from their 8-Ks'
 //! press releases and shareholder letters in the EDGAR cache
-//! (edgar-documents --exhibits fetches them).
+//! (edgar-documents --exhibits fetches them). With --filings, from their
+//! 10-Qs' and 10-Ks' own text instead (edgar-documents --quarterly): the
+//! automakers' vehicles (lib's metrics::read_filing), each total as
+//! written and the quarters it implies.
 //!
 //!     edgar-documents --exhibits ABNB
 //!     load-metrics [--list FILE ...] [TICKER ...] [TICKER=CIK ...]
+//!     edgar-documents --quarterly TSLA GM F RIVN LCID
+//!     load-metrics --filings TSLA GM F RIVN LCID
 
 use std::error::Error;
+
+use std::collections::BTreeMap;
 
 use chrono::Datelike;
 use edgar::Cache;
@@ -14,9 +21,12 @@ use postgres::{Client, NoTls};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut tickers: Vec<String> = Vec::new();
+    let mut filings_mode = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
-        if a == "--list" {
+        if a == "--filings" {
+            filings_mode = true;
+        } else if a == "--list" {
             tickers.extend(edgar::read_list(args.next().ok_or("--list needs a file")?)?);
         } else {
             tickers.push(a.to_uppercase());
@@ -39,6 +49,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             None => (arg.clone(), None),
         };
         let ticker = &ticker;
+        if filings_mode {
+            match from_filings(&mut db, &cache, ticker, given) {
+                Ok(n) => eprintln!("{}: {} metrics from its 10-Qs and 10-Ks", ticker, n),
+                Err(e) => eprintln!("{}: {}", ticker, e),
+            }
+            continue;
+        }
         let result = given.map(Ok).unwrap_or_else(|| cache.cik(ticker)).and_then(|cik| Ok((cik, cache.filings(cik, &["8-K"])?)));
         let (cik, filings) = match result {
             Ok(x) => x,
@@ -82,4 +99,42 @@ fn main() -> Result<(), Box<dyn Error>> {
         eprintln!("{}: {} metrics", ticker, found);
     }
     Ok(())
+}
+
+/// The metrics in a company's 10-Qs and 10-Ks (their primary documents in
+/// the cache), each as written; then, for each metric, the quarters its
+/// totals imply, each under the filing of the total it came from.
+fn from_filings(db: &mut Client, cache: &Cache, ticker: &str, given: Option<u64>) -> Result<u64, Box<dyn Error>> {
+    let cik = match given { Some(c) => c, None => cache.cik(ticker)? };
+    let mut found = 0;
+    // metric → period → (value, accession, filed)
+    let mut written: BTreeMap<&'static str, BTreeMap<String, (f64, String, chrono::NaiveDate)>> = BTreeMap::new();
+    let mut filings = cache.filings(cik, &["10-K", "10-Q"])?;
+    filings.sort_by_key(|f| f.filing_date);
+    for f in &filings {
+        let path = cache.filing_path(f).join(&f.primary_document);
+        let Ok(html) = std::fs::read_to_string(&path) else { continue };
+        let text = equities::html::text(&html);
+        for m in equities::metrics::read_filing(&text) {
+            let sentence: String = m.sentence.chars().take(600).collect();
+            found += db.execute("INSERT INTO company_metric (accession, cik, ticker, filed, metric, period, value, sentence)
+                                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING",
+                &[&f.accession, &(cik as i64), &ticker, &f.filing_date, &m.name, &m.period, &m.value, &sentence])?;
+            // A later filing's figure for the same period replaces an earlier one.
+            written.entry(m.name).or_default().insert(m.period, (m.value, f.accession.clone(), f.filing_date));
+        }
+    }
+    for (name, by_period) in &written {
+        let values: Vec<(String, f64)> = by_period.iter().map(|(p, (v, _, _))| (p.clone(), *v)).collect();
+        for (period, value, source) in equities::metrics::quarters(&values) {
+            // Under the filing of the total it came from: the latest-dated of them.
+            let total = source.split(" less ").next().unwrap_or(&source);
+            let Some((_, accession, filed)) = by_period.get(total) else { continue };
+            let sentence = format!("Derived: {} (the quarters the totals imply).", source);
+            found += db.execute("INSERT INTO company_metric (accession, cik, ticker, filed, metric, period, value, sentence)
+                                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING",
+                &[accession, &(cik as i64), &ticker, filed, name, &period, &value, &sentence])?;
+        }
+    }
+    Ok(found)
 }

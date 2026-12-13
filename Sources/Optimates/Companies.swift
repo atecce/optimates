@@ -347,6 +347,8 @@ enum CompanyPages {
         "TSLA": AutomakerPage(ticker: "TSLA", tagline: "An automaker that mostly doesn't lend: it sells, and leases a few", financier: false),
         "GM": AutomakerPage(ticker: "GM", tagline: "An automaker and a lender: GM Financial", financier: true),
         "F": AutomakerPage(ticker: "F", tagline: "An automaker and a lender: Ford Credit", financier: true),
+        "RIVN": AutomakerPage(ticker: "RIVN", tagline: "An electric automaker still building to scale", financier: false),
+        "LCID": AutomakerPage(ticker: "LCID", tagline: "An electric automaker still building to scale", financier: false),
     ]
 
     /// Every report there is (lib's, compiled in).
@@ -576,12 +578,38 @@ struct BankPage: CompanyPage {
     var kind: CompanyKind { .bookAccumulator(leveraged: true) }
 }
 
-/// An automaker, which lends to its buyers or doesn't.
+/// An automaker, which lends to its buyers or doesn't. Its vehicles each
+/// quarter, from its 10-Qs and 10-Ks (lib's metrics::read_filing): what it
+/// built and delivered (Tesla, Rivian, Lucid), or shipped to its dealers
+/// (GM, Ford: wholesale; neither reports production or dealer stocks);
+/// and where it reports both, what it built and didn't deliver, its own
+/// inventory's change.
 struct AutomakerPage: CompanyPage {
     let ticker: String
     let tagline: String?
     let financier: Bool
     var kind: CompanyKind { .automaker(financier: financier) }
+    /// Shipped to dealers, not delivered to buyers.
+    private var wholesale: Bool { ["GM", "F"].contains(ticker) }
+    var metricPanels: [MetricPanel] {
+        wholesale ? [
+            MetricPanel(title: "vehicles shipped to dealers each quarter (wholesale)", lines: [
+                ("wholesale", "wholesale_units"),
+            ]),
+        ] : [
+            MetricPanel(title: "vehicles each quarter: produced and delivered", lines: [
+                ("produced", "vehicles_produced"),
+                ("delivered", "vehicles_delivered"),
+            ]),
+            MetricPanel(title: "vehicles built and not delivered: each quarter's, and the total since the first quarter on record", lines: [
+                ("this quarter", Self.unsoldQuarter),
+                ("since the first", Self.unsoldTotal),
+            ]),
+        ]
+    }
+    /// Derived where both are reported (Series.swift).
+    static let unsoldQuarter = "vehicles_built_not_delivered"
+    static let unsoldTotal = "vehicles_built_not_delivered_total"
 }
 
 struct AirbnbPage: CompanyPage {
