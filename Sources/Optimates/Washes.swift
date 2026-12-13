@@ -199,7 +199,7 @@ struct PositionCard: View {
                     note("arrow.uturn.forward", .secondary, "\(money(p.optionsDeferred)) of washed losses ride in them.")
                 }
             }
-            Text("Your brokerage records, first in, first out\(p.incomplete ? "; they miss some of the stock's trades, so the broker's basis is the one to trust" : ""). A purchase of its options can wash a loss on the stock, which these records don't yet count. The 1099-B is the record. Not tax advice.")
+            Text("Your brokerage records, first in, first out\(p.incomplete ? "; they miss some of the stock's trades, so the broker's basis is the one to trust" : ""). A call bought on the stock washes a loss on it, as a purchase of the stock would. The 1099-B is the record. Not tax advice.")
                 .font(.caption2).foregroundStyle(.secondary)
         }
         .padding(12)
