@@ -231,6 +231,10 @@ struct Dashboard: View {
     @State private var data: CompanyData?
     /// The conditional factor model's reading of the company, when the reply had one.
     @State private var factorReading: Equities_V1_FactorReading?
+    /// The owner's position in it, where there are brokerage records (Washes.swift).
+    @State private var position: Equities.Position?
+    /// The last market day's close, in dollars: what the position is valued at.
+    private var latestClose: Double? { data?["USD"]?[.market(.close)]?.last?.value }
     /// When the API sent what's shown, if it came from the device's cache and
     /// the API hasn't answered since; why not, if it failed.
     @State private var keptFrom: Date?
@@ -486,6 +490,8 @@ struct Dashboard: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                // The owner's own position first, where they hold or traded it.
+                if let position { PositionCard(position: position, price: latestClose) }
                 // What this company's page adds: its report, its own views
                 // (Companies.swift).
                 CompanyBranches(page: CompanyPages.page(for: ticker))
@@ -598,6 +604,8 @@ struct Dashboard: View {
         }
         .refreshable { reloads += 1 }
         .task { if breakpoints == nil { breakpoints = await PublishedBreakpoints.latest() } }
+        // Again once the price is in, to value the lots at it.
+        .task(id: latestClose) { position = await PortfolioMirror.position(ticker, price: latestClose) }
         .task(id: reloads) {
             // The read layers, in order (LRU.md): the device (the last reply,
             // kept, or the company as the device's store keeps it); then

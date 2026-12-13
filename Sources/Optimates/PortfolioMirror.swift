@@ -23,6 +23,46 @@ enum PortfolioMirror {
 
     /// What to watch for wash sales today, computed here from the mirrored
     /// records; nil without them (the Mac: the server's then).
+    /// One security as the owner holds it (lib's lots::position) at
+    /// `price`, from the brokerage records; nil without records, or when
+    /// the owner has never held or traded it. The phone reads the rows it
+    /// mirrors; the Mac, with no iCloud yet, asks the server (owner-only)
+    /// once a launch and keeps them in memory, never on disk.
+    static func position(_ security: String, price: Double?) async -> Equities.Position? {
+        #if os(iOS)
+        guard let rows = await rows(), !rows.isEmpty else { return nil }
+        #else
+        guard let rows = await MacRows.shared.rows(), !rows.isEmpty else { return nil }
+        #endif
+        let today = Int32(Date.now.timeIntervalSince1970 / 86_400)
+        let p = Equities.position(today: today, rows: rows, security: security.uppercased(), price: price)
+        let empty = p.lots.isEmpty && p.iraShares == 0 && p.watch == nil && p.realizedShortThisYear == 0 && p.realizedLongThisYear == 0
+        return empty ? nil : p
+    }
+
+    #if !os(iOS)
+    /// The Mac's rows: the server's Transactions, fetched once a launch.
+    actor MacRows {
+        static let shared = MacRows()
+        private var kept: [Row]?
+        private var tried = false
+
+        func rows() async -> [Row]? {
+            if let kept { return kept }
+            if tried { return nil }
+            tried = true
+            var request = Equities_V1_TransactionsRequest()
+            request.sinceEpochDay = 0
+            guard let reply = try? await API.current().call(.transactions, request) else { return nil }
+            let rows = reply.transactions.filter { !$0.security.isEmpty }.sorted { ($0.epochDay, $0.id) < ($1.epochDay, $1.id) }
+                .map { Row(account: $0.account, security: $0.security, kind: $0.kind, date: $0.epochDay,
+                           ty: $0.type, quantity: $0.quantity, amount: $0.amount, ira: $0.ira) }
+            kept = rows
+            return rows
+        }
+    }
+    #endif
+
     static func washWatch() async -> [Equities_V1_WashWatch]? {
         #if os(iOS)
         guard let rows = await rows(), !rows.isEmpty else { return nil }

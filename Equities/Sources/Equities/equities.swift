@@ -2189,6 +2189,97 @@ public func FfiConverterTypeHeld_lower(_ value: Held) -> RustBuffer {
 
 
 /**
+ * A lot still held, as a device shows it under its company.
+ */
+public struct HeldLot: Equatable, Hashable {
+    public var account: String
+    public var acquired: NaiveDate
+    /**
+     * Negative: short.
+     */
+    public var quantity: Double
+    public var cost: Double
+    /**
+     * The first day a sale is long-term.
+     */
+    public var longTermFrom: NaiveDate
+    /**
+     * At `price`, where one was given.
+     */
+    public var gain: Double?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(account: String, acquired: NaiveDate, 
+        /**
+         * Negative: short.
+         */quantity: Double, cost: Double, 
+        /**
+         * The first day a sale is long-term.
+         */longTermFrom: NaiveDate, 
+        /**
+         * At `price`, where one was given.
+         */gain: Double?) {
+        self.account = account
+        self.acquired = acquired
+        self.quantity = quantity
+        self.cost = cost
+        self.longTermFrom = longTermFrom
+        self.gain = gain
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension HeldLot: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHeldLot: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> HeldLot {
+        return
+            try HeldLot(
+                account: FfiConverterString.read(from: &buf), 
+                acquired: FfiConverterTypeNaiveDate.read(from: &buf), 
+                quantity: FfiConverterDouble.read(from: &buf), 
+                cost: FfiConverterDouble.read(from: &buf), 
+                longTermFrom: FfiConverterTypeNaiveDate.read(from: &buf), 
+                gain: FfiConverterOptionDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: HeldLot, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.account, into: &buf)
+        FfiConverterTypeNaiveDate.write(value.acquired, into: &buf)
+        FfiConverterDouble.write(value.quantity, into: &buf)
+        FfiConverterDouble.write(value.cost, into: &buf)
+        FfiConverterTypeNaiveDate.write(value.longTermFrom, into: &buf)
+        FfiConverterOptionDouble.write(value.gain, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHeldLot_lift(_ buf: RustBuffer) throws -> HeldLot {
+    return try FfiConverterTypeHeldLot.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHeldLot_lower(_ value: HeldLot) -> RustBuffer {
+    return FfiConverterTypeHeldLot.lower(value)
+}
+
+
+/**
  * A reply: its status and body.
  */
 public struct HttpReply: Equatable, Hashable {
@@ -3037,6 +3128,110 @@ public func FfiConverterTypePlacement_lift(_ buf: RustBuffer) throws -> Placemen
 #endif
 public func FfiConverterTypePlacement_lower(_ value: Placement) -> RustBuffer {
     return FfiConverterTypePlacement.lower(value)
+}
+
+
+/**
+ * One security as the owner holds it on `today`: the taxable accounts'
+ * open lots, oldest first, and what they'd realize at `price`, short- and
+ * long-term; the shares in IRAs (not taxed); the gains realized this year;
+ * and its wash-sale watch, if it has one.
+ */
+public struct Position: Equatable, Hashable {
+    public var security: String
+    public var shares: Double
+    public var cost: Double
+    public var lots: [HeldLot]
+    public var unrealizedShort: Double
+    public var unrealizedLong: Double
+    public var iraShares: Double
+    public var realizedShortThisYear: Double
+    public var realizedLongThisYear: Double
+    public var watch: Watch?
+    /**
+     * The records don't cover some of its trades (shares transferred in,
+     * a sale beyond the lots): the broker's basis is the one to trust.
+     */
+    public var incomplete: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(security: String, shares: Double, cost: Double, lots: [HeldLot], unrealizedShort: Double, unrealizedLong: Double, iraShares: Double, realizedShortThisYear: Double, realizedLongThisYear: Double, watch: Watch?, 
+        /**
+         * The records don't cover some of its trades (shares transferred in,
+         * a sale beyond the lots): the broker's basis is the one to trust.
+         */incomplete: Bool) {
+        self.security = security
+        self.shares = shares
+        self.cost = cost
+        self.lots = lots
+        self.unrealizedShort = unrealizedShort
+        self.unrealizedLong = unrealizedLong
+        self.iraShares = iraShares
+        self.realizedShortThisYear = realizedShortThisYear
+        self.realizedLongThisYear = realizedLongThisYear
+        self.watch = watch
+        self.incomplete = incomplete
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Position: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePosition: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Position {
+        return
+            try Position(
+                security: FfiConverterString.read(from: &buf), 
+                shares: FfiConverterDouble.read(from: &buf), 
+                cost: FfiConverterDouble.read(from: &buf), 
+                lots: FfiConverterSequenceTypeHeldLot.read(from: &buf), 
+                unrealizedShort: FfiConverterDouble.read(from: &buf), 
+                unrealizedLong: FfiConverterDouble.read(from: &buf), 
+                iraShares: FfiConverterDouble.read(from: &buf), 
+                realizedShortThisYear: FfiConverterDouble.read(from: &buf), 
+                realizedLongThisYear: FfiConverterDouble.read(from: &buf), 
+                watch: FfiConverterOptionTypeWatch.read(from: &buf), 
+                incomplete: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Position, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.security, into: &buf)
+        FfiConverterDouble.write(value.shares, into: &buf)
+        FfiConverterDouble.write(value.cost, into: &buf)
+        FfiConverterSequenceTypeHeldLot.write(value.lots, into: &buf)
+        FfiConverterDouble.write(value.unrealizedShort, into: &buf)
+        FfiConverterDouble.write(value.unrealizedLong, into: &buf)
+        FfiConverterDouble.write(value.iraShares, into: &buf)
+        FfiConverterDouble.write(value.realizedShortThisYear, into: &buf)
+        FfiConverterDouble.write(value.realizedLongThisYear, into: &buf)
+        FfiConverterOptionTypeWatch.write(value.watch, into: &buf)
+        FfiConverterBool.write(value.incomplete, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePosition_lift(_ buf: RustBuffer) throws -> Position {
+    return try FfiConverterTypePosition.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePosition_lower(_ value: Position) -> RustBuffer {
+    return FfiConverterTypePosition.lower(value)
 }
 
 
@@ -5402,6 +5597,30 @@ fileprivate struct FfiConverterOptionTypeReport: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeWatch: FfiConverterRustBuffer {
+    typealias SwiftType = Watch?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeWatch.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeWatch.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeNaiveDate: FfiConverterRustBuffer {
     typealias SwiftType = NaiveDate?
 
@@ -5718,6 +5937,31 @@ fileprivate struct FfiConverterSequenceTypeHeld: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeHeld.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeHeldLot: FfiConverterRustBuffer {
+    typealias SwiftType = [HeldLot]
+
+    public static func write(_ value: [HeldLot], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeHeldLot.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [HeldLot] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [HeldLot]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeHeldLot.read(from: &buf))
         }
         return seq
     }
@@ -6471,6 +6715,20 @@ public func lagged(target: [Observation], features: [[Observation]], lag: UInt32
 })
 }
 /**
+ * `security`'s position from the brokerages' rows (see `Position`); an
+ * empty one when the owner has never traded it.
+ */
+public func position(today: NaiveDate, rows: [Row], security: String, price: Double?) -> Position  {
+    return try!  FfiConverterTypePosition_lift(try! rustCall() {
+    uniffi_equities_fn_func_position(
+        FfiConverterTypeNaiveDate_lower(today),
+        FfiConverterSequenceTypeRow.lower(rows),
+        FfiConverterString.lower(security),
+        FfiConverterOptionDouble.lower(price),$0
+    )
+})
+}
+/**
  * The whole chain from the brokerages' rows to what to watch on `today`:
  * the lots, their washes, where the washed losses went (an IRA's
  * purchases lose them), and each security's watch. What the server's
@@ -6859,6 +7117,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_lagged() != 16877) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_position() != 47492) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_wash_watch() != 30392) {
