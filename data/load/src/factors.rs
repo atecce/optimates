@@ -25,7 +25,7 @@ pub const NAMES: [&str; 34] = [
     "last month's return", "volatility",
     "gross profitability", "operating margin", "accruals", "asset growth", "sales growth", "R&D to sales", "SG&A to sales",
     "capex to assets", "cash to assets", "debt to assets", "payout yield", "stock pay to revenue", "receivables to revenue",
-    "inventory to assets", "current ratio", "interest coverage", "share issuance", "goodwill to assets",
+    "inventory to assets", "current ratio", "share issuance", "goodwill to assets", "interest coverage",
     "six-month momentum", "long-term reversal", "dollar volume",
 ];
 
