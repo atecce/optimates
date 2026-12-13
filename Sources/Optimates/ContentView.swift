@@ -605,7 +605,11 @@ struct Dashboard: View {
         .refreshable { reloads += 1 }
         .task { if breakpoints == nil { breakpoints = await PublishedBreakpoints.latest() } }
         // Again once the price is in, to value the lots at it.
-        .task(id: latestClose) { position = await PortfolioMirror.position(ticker, price: latestClose) }
+        .task(id: latestClose) {
+            let p = await PortfolioMirror.position(ticker, price: latestClose)
+            // A load the price has overtaken mustn't overwrite the newer one.
+            if !Task.isCancelled { position = p }
+        }
         .task(id: reloads) {
             // The read layers, in order (LRU.md): the device (the last reply,
             // kept, or the company as the device's store keeps it); then

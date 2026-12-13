@@ -44,20 +44,23 @@ enum PortfolioMirror {
     /// The Mac's rows: the server's Transactions, fetched once a launch.
     actor MacRows {
         static let shared = MacRows()
-        private var kept: [Row]?
-        private var tried = false
+        /// One fetch, shared by every caller while it runs and after.
+        private var fetch: Task<[Row]?, Never>?
 
         func rows() async -> [Row]? {
-            if let kept { return kept }
-            if tried { return nil }
-            tried = true
-            var request = Equities_V1_TransactionsRequest()
-            request.sinceEpochDay = 0
-            guard let reply = try? await API.current().call(.transactions, request) else { return nil }
-            let rows = reply.transactions.filter { !$0.security.isEmpty }.sorted { ($0.epochDay, $0.id) < ($1.epochDay, $1.id) }
-                .map { Row(account: $0.account, security: $0.security, kind: $0.kind, date: $0.epochDay,
-                           ty: $0.type, quantity: $0.quantity, amount: $0.amount, ira: $0.ira) }
-            kept = rows
+            if let fetch { return await fetch.value }
+            let task = Task<[Row]?, Never> {
+                var request = Equities_V1_TransactionsRequest()
+                request.sinceEpochDay = 0
+                guard let reply = try? await API.current().call(.transactions, request) else { return nil }
+                return reply.transactions.filter { !$0.security.isEmpty }.sorted { ($0.epochDay, $0.id) < ($1.epochDay, $1.id) }
+                    .map { Row(account: $0.account, security: $0.security, kind: $0.kind, date: $0.epochDay,
+                               ty: $0.type, quantity: $0.quantity, amount: $0.amount, ira: $0.ira) }
+            }
+            fetch = task
+            let rows = await task.value
+            // Failed (offline, signed out): the next caller tries again.
+            if rows == nil { fetch = nil }
             return rows
         }
     }
