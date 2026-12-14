@@ -473,6 +473,22 @@ fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterInt64: FfiConverterPrimitive {
+    typealias FfiType = Int64
+    typealias SwiftType = Int64
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Int64 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: Int64, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterDouble: FfiConverterPrimitive {
     typealias FfiType = Double
     typealias SwiftType = Double
@@ -1250,6 +1266,69 @@ public func FfiConverterTypeSyncProgress_lower(_ value: SyncProgress) -> UInt64 
 
 
 /**
+ * One of a company's breakdowns from the library: its chart name
+ * ("revenue:product=iPhone") and each quarter's end (seconds since 1970)
+ * and figure.
+ */
+public struct LibrarySeries: Equatable, Hashable {
+    public var name: String
+    public var times: [Int64]
+    public var values: [Double]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: String, times: [Int64], values: [Double]) {
+        self.name = name
+        self.times = times
+        self.values = values
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension LibrarySeries: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeLibrarySeries: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> LibrarySeries {
+        return
+            try LibrarySeries(
+                name: FfiConverterString.read(from: &buf), 
+                times: FfiConverterSequenceInt64.read(from: &buf), 
+                values: FfiConverterSequenceDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: LibrarySeries, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterSequenceInt64.write(value.times, into: &buf)
+        FfiConverterSequenceDouble.write(value.values, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLibrarySeries_lift(_ buf: RustBuffer) throws -> LibrarySeries {
+    return try FfiConverterTypeLibrarySeries.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLibrarySeries_lower(_ value: LibrarySeries) -> RustBuffer {
+    return FfiConverterTypeLibrarySeries.lower(value)
+}
+
+
+/**
  * One model's value of a company: its name and description, as the menus
  * show them, its value (None where it can't value the company), and the
  * market's, on `date`; `fitted_on` is the date the published fit is of.
@@ -1673,6 +1752,56 @@ fileprivate struct FfiConverterOptionTypeHabit: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceInt64: FfiConverterRustBuffer {
+    typealias SwiftType = [Int64]
+
+    public static func write(_ value: [Int64], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterInt64.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Int64] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Int64]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterInt64.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceDouble: FfiConverterRustBuffer {
+    typealias SwiftType = [Double]
+
+    public static func write(_ value: [Double], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterDouble.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Double] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Double]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterDouble.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
     typealias SwiftType = [String]
 
@@ -1798,6 +1927,31 @@ fileprivate struct FfiConverterSequenceTypeVisit: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeLibrarySeries: FfiConverterRustBuffer {
+    typealias SwiftType = [LibrarySeries]
+
+    public static func write(_ value: [LibrarySeries], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeLibrarySeries.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [LibrarySeries] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [LibrarySeries]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeLibrarySeries.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeModelValue: FfiConverterRustBuffer {
     typealias SwiftType = [ModelValue]
 
@@ -1868,6 +2022,18 @@ fileprivate func uniffiFutureContinuationCallback(handle: UInt64, pollResult: In
     }
 }
 /**
+ * `ticker`'s revenue (and income, margin) by product, region and segment,
+ * each quarter, from the library's own filed tables (lib's companies'
+ * breakdowns): Apple's, NVIDIA's, Tesla's; none for others.
+ */
+public func libraryBreakdowns(ticker: String) -> [LibrarySeries]  {
+    return try!  FfiConverterSequenceTypeLibrarySeries.lift(try! rustCall() {
+    uniffi_equities_apple_fn_func_library_breakdowns(
+        FfiConverterString.lower(ticker),$0
+    )
+})
+}
+/**
  * A kept listing's issuer, the source its reports are from, and the
  * issuer's id in the store: an SEC filer's (by CIK) from EDGAR, a Taiwan
  * company's (by MOPS code) from MOPS, a Japanese company's (by EDINET
@@ -1908,6 +2074,9 @@ private let initializationResult: InitializationResult = {
     let scaffolding_contract_version = ffi_equities_apple_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
+    }
+    if (uniffi_equities_apple_checksum_func_library_breakdowns() != 50983) {
+        return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_func_library_carries() != 3458) {
         return InitializationResult.apiChecksumMismatch
