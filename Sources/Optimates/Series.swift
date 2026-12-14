@@ -379,23 +379,30 @@ func describe(_ error: Error) -> String {
 
 /// A product line's member name, as a company tags it in XBRL, for people:
 /// its words split at the capitals ("AutomotiveRegulatoryCredits" →
-/// "Automotive Regulatory Credits"), a leading lone I joined and lowercased
-/// ("IPhone" → "iPhone"). A member whose words run together, where the
+/// "Automotive Regulatory Credits", "US" whole), a leading lone I joined
+/// and lowercased ("IPhone" → "iPhone"), a trailing "Segment" dropped. A member whose words run together, where the
 /// split can't tell ("Homeand"), is named here.
 func productLineName(_ member: String) -> String {
     let named = ["WearablesHomeandAccessories": "Wearables, Home and Accessories"]
     if let name = named[member] { return name }
+    // A word starts at a capital after a small letter ("GreaterChina"), or
+    // at the last capital of a run before a small letter ("USSales" → "US
+    // Sales"); a run of capitals ("US") stays whole.
+    let chars = Array(member)
     var words: [String] = []
     var word = ""
-    for c in member {
-        if c.isUppercase, !word.isEmpty, !(word == "I" && words.isEmpty) {
-            words.append(word)
-            word = ""
-        }
+    for (i, c) in chars.enumerated() {
+        let previous = i > 0 ? chars[i - 1] : nil
+        let next = i + 1 < chars.count ? chars[i + 1] : nil
+        let starts = c.isUppercase && !word.isEmpty
+            && (previous?.isLowercase == true || (previous?.isUppercase == true && next?.isLowercase == true))
+        if starts { words.append(word); word = "" }
         word.append(c)
     }
     if !word.isEmpty { words.append(word) }
-    let text = words.joined(separator: " ")
-    if text.hasPrefix("I"), let second = text.dropFirst().first, second.isUppercase { return "i" + text.dropFirst() }
-    return text
+    // Apple's "iPhone", "iPad": a lone leading I, lowercased and joined.
+    if words.count > 1, words[0] == "I" { words = ["i" + words[1]] + words.dropFirst(2) }
+    // Apple's geographic segments: "Americas Segment" → "Americas".
+    if words.count > 1, words.last == "Segment" { words.removeLast() }
+    return words.joined(separator: " ")
 }

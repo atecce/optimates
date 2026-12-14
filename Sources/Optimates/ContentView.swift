@@ -448,26 +448,46 @@ struct Dashboard: View {
         } + productLinePanels
     }
 
-    /// Its product lines, where its filings tag them (lib's ixbrl, the
-    /// inline XBRL's product axis): revenue each quarter, largest first,
-    /// and gross margin where the cost is given too. Lines the filings
-    /// stopped tagging two years before the latest are left out.
+    /// The lines its filings tag (lib's ixbrl): revenue, gross margin
+    /// (where the cost is given too) and operating income, each quarter, by
+    /// product, geography, business segment, or a pair of them; a panel
+    /// for each, its ten largest lines first. Other axes (consolidation
+    /// items, related parties) stay in the store, uncharted; lines the
+    /// filings stopped tagging two years before the latest are left out.
     private var productLinePanels: [PanelSpec] {
         let lines = data?["USD"] ?? [:]
-        func named(_ prefix: String) -> [(String, Source)] {
-            let found: [(String, Source, Point)] = lines.compactMap { source, points in
-                guard case let .metric(name) = source, name.hasPrefix(prefix), let last = points.last else { return nil }
-                return (productLineName(String(name.dropFirst(prefix.count))), source, last)
-            }
-            guard let newest = found.map(\.2.time).max() else { return [] }
-            return found.filter { $0.2.time >= newest.addingTimeInterval(-2 * 365 * 86_400) }
-                .sorted { $0.2.value > $1.2.value }.map { ($0.0, $0.1) }
+        let shown: Set<String> = ["product", "geography", "segment"]
+        // (measure, axes) → [(name, source, latest)]
+        var groups: [String: [String: [(String, Source, Point)]]] = [:]
+        for (source, points) in lines {
+            guard case let .metric(name) = source, let last = points.last,
+                  let colon = name.firstIndex(of: ":") else { continue }
+            let measure = String(name[..<colon])
+            guard ["revenue", "margin", "income"].contains(measure) else { continue }
+            let rest = String(name[name.index(after: colon)...])
+            // "IPhone" is a product line; "geography=US|product=Mac", axes and members.
+            let pairs: [(String, String)] = rest.contains("=")
+                ? rest.split(separator: "|").compactMap { p in
+                    let kv = p.split(separator: "=", maxSplits: 1)
+                    return kv.count == 2 ? (String(kv[0]), String(kv[1])) : nil }
+                : [("product", rest)]
+            guard !pairs.isEmpty, pairs.allSatisfy({ shown.contains($0.0) }) else { continue }
+            let axes = pairs.map(\.0).joined(separator: " and ")
+            let label = pairs.map { productLineName($0.1) }.joined(separator: " · ")
+            groups[measure, default: [:]][axes, default: []].append((label, source, last))
         }
         var out: [PanelSpec] = []
-        let revenue = named("revenue:")
-        if !revenue.isEmpty { out.append(PanelSpec(title: "revenue by product line, each quarter", lines: revenue, format: .money("USD"))) }
-        let margin = named("margin:")
-        if !margin.isEmpty { out.append(PanelSpec(title: "gross margin by product line (%)", lines: margin, format: .points)) }
+        let titles = ["revenue": "revenue", "margin": "gross margin (%)", "income": "operating income"]
+        for measure in ["revenue", "margin", "income"] {
+            for (axes, found) in (groups[measure] ?? [:]).sorted(by: { $0.key < $1.key }) {
+                guard let newest = found.map(\.2.time).max() else { continue }
+                let lines = found.filter { $0.2.time >= newest.addingTimeInterval(-2 * 365 * 86_400) }
+                    .sorted { $0.2.value > $1.2.value }.prefix(10).map { ($0.0, $0.1) }
+                guard !lines.isEmpty else { continue }
+                out.append(PanelSpec(title: "\(titles[measure]!) by \(axes), each quarter", lines: Array(lines),
+                                     format: measure == "margin" ? .points : .money("USD")))
+            }
+        }
         return out
     }
 

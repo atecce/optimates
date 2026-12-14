@@ -190,24 +190,53 @@ struct RateTradeView: View {
 
     // MARK: loading
 
+    /// The read layers, each as far as it gets: the legs from the
+    /// brokerage records on the device; the fund's closes and the yield
+    /// from the device's last copy, then iCloud's (the files the Mac uploads
+    /// each morning: Stooq's, read by lib's stooq_daily; FRED's), then the
+    /// server. What one layer found stays when a later one fails.
     private func load() async {
         let s = symbol
+        holdings = await PortfolioMirror.holdings(s)
+        let pricesKey = "prices-rate-\(s)", macroKey = "macro-\(Self.yield)"
+        let day = { (d: Int32) in Date(timeIntervalSince1970: TimeInterval(d) * 86_400) }
+        // The device.
+        if let (kept, _) = await ReplyCache.shared.get(Equities_V1_PricesResponse.self, pricesKey) {
+            closes = (kept.series.first { $0.symbol == s }?.closes ?? []).map { Point(time: day($0.epochDay), value: $0.value) }
+        } else {
+            closes = []
+        }
+        if let (kept, _) = await ReplyCache.shared.get(Equities_V1_MacroResponse.self, macroKey) {
+            yields = macroData(kept)[Self.yield] ?? []
+        }
+        // iCloud.
+        #if os(iOS)
+        let name = "stooq/\(s.lowercased()).us.txt"
+        if let bytes = await PublicFiles.fetch([name]).file(name), let text = String(data: bytes, encoding: .utf8) {
+            let cloud = stooqDaily(text: text).map { Point(time: day($0.day), value: $0.close) }
+            if (cloud.last?.time ?? .distantPast) > (closes.last?.time ?? .distantPast) { closes = cloud }
+        }
+        if let cloud = await fredFromCloud([Self.yield])[Self.yield], (cloud.last?.time ?? .distantPast) > (yields.last?.time ?? .distantPast) {
+            yields = cloud
+        }
+        #endif
+        // The server.
         var prices = Equities_V1_PricesRequest()
         prices.symbols = [s]
         prices.sinceEpochDay = Int32(Date.now.timeIntervalSince1970 / 86_400) - 4 * 366
         var macro = Equities_V1_MacroRequest()
         macro.series = [Self.yield]
         do {
-            let p = try await ReplyCache.shared.fetch("prices-rate-\(s)", .prices, prices)
-            closes = (p.series.first { $0.symbol == s }?.closes ?? []).map { Point(time: Date(timeIntervalSince1970: TimeInterval($0.epochDay) * 86_400), value: $0.value) }
-            let m = try await ReplyCache.shared.fetch("macro-\(Self.yield)", .macro, macro)
-            yields = macroData(m)[Self.yield] ?? []
+            let p = try await ReplyCache.shared.fetch(pricesKey, .prices, prices)
+            let fetched = (p.series.first { $0.symbol == s }?.closes ?? []).map { Point(time: day($0.epochDay), value: $0.value) }
+            if !fetched.isEmpty { closes = fetched }
+            let m = try await ReplyCache.shared.fetch(macroKey, .macro, macro)
+            if let fetched = macroData(m)[Self.yield], !fetched.isEmpty { yields = fetched }
             error = closes.isEmpty ? "No daily closes for \(s)." : nil
         } catch where isCancellation(error) {
             return
         } catch {
-            self.error = describe(error)
+            self.error = closes.isEmpty ? describe(error) : "Not updated from the server (\(describe(error))): the device's and iCloud's copies."
         }
-        holdings = await PortfolioMirror.holdings(s)
     }
 }

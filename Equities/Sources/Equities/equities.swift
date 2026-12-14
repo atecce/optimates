@@ -1742,6 +1742,63 @@ public func FfiConverterTypeCharacteristics_lower(_ value: Characteristics) -> R
 
 
 /**
+ * A day's close.
+ */
+public struct DailyClose: Equatable, Hashable {
+    public var day: NaiveDate
+    public var close: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(day: NaiveDate, close: Double) {
+        self.day = day
+        self.close = close
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension DailyClose: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDailyClose: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DailyClose {
+        return
+            try DailyClose(
+                day: FfiConverterTypeNaiveDate.read(from: &buf), 
+                close: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: DailyClose, into buf: inout [UInt8]) {
+        FfiConverterTypeNaiveDate.write(value.day, into: &buf)
+        FfiConverterDouble.write(value.close, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDailyClose_lift(_ buf: RustBuffer) throws -> DailyClose {
+    return try FfiConverterTypeDailyClose.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDailyClose_lower(_ value: DailyClose) -> RustBuffer {
+    return FfiConverterTypeDailyClose.lower(value)
+}
+
+
+/**
  * What the rule says: whom to drop (first to go first), and whom the
  * cache keeps (their pins highlighted).
  */
@@ -6035,6 +6092,31 @@ fileprivate struct FfiConverterSequenceTypeCached: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeDailyClose: FfiConverterRustBuffer {
+    typealias SwiftType = [DailyClose]
+
+    public static func write(_ value: [DailyClose], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeDailyClose.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [DailyClose] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [DailyClose]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeDailyClose.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeEvent: FfiConverterRustBuffer {
     typealias SwiftType = [Event]
 
@@ -7277,6 +7359,17 @@ public func fredSeries(http: Http, ids: [String])async  -> [FredSeries]  {
         )
 }
 /**
+ * The closes in a Stooq daily file, oldest first; lines it can't read
+ * (the header, a blank) left out.
+ */
+public func stooqDaily(text: String) -> [DailyClose]  {
+    return try!  FfiConverterSequenceTypeDailyClose.lift(try! rustCall() {
+    uniffi_equities_fn_func_stooq_daily(
+        FfiConverterString.lower(text),$0
+    )
+})
+}
+/**
  * The persistence the price implies (VALUATION.md 8): ω = R (m − 1) /
  * ((ROE − r) + (m − 1)), m the price-to-book: the inverse of
  * `ohlson_price_to_book`. Meaningful only where ROE > r and m > 1 (a
@@ -7443,6 +7536,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_fred_series() != 50613) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_stooq_daily() != 50229) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_implied_persistence() != 45458) {

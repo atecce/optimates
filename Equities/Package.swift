@@ -19,9 +19,9 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "equities_appleFFI",
-            // release-library.sh in atecce/optimates, equities-20261213-be2ee6f (be2ee6f58c010b8d260827ad8bca33552d20821d)
-            url: "https://github.com/atecce/optimates/releases/download/equities-20261213-be2ee6f/equities_appleFFI.xcframework.zip",
-            checksum: "d91299563d9c42833cb591c81204799a520671b7d6589d6238c48ad710c02cbb"
+            // release-library.sh in atecce/optimates, equities-20261213-4d60e67 (4d60e6755bb185c4407724762e07f41e0f0e57ce)
+            url: "https://github.com/atecce/optimates/releases/download/equities-20261213-4d60e67/equities_appleFFI.xcframework.zip",
+            checksum: "e652c800588a3900f8a8c5123fc9332bd8208b8c3c6ffcc97df5e91890284adb"
         ),
         .target(
             name: "Equities",
