@@ -1868,6 +1868,22 @@ fileprivate func uniffiFutureContinuationCallback(handle: UInt64, pollResult: In
     }
 }
 /**
+ * A kept listing's issuer, the source its reports are from, and the
+ * issuer's id in the store: an SEC filer's (by CIK) from EDGAR, a Taiwan
+ * company's (by MOPS code) from MOPS, a Japanese company's (by EDINET
+ * code) from EDINET.
+ * Whether the library itself carries `ticker`'s statements and closes
+ * (compiled in: Apple's, NVIDIA's, Tesla's), so the device can show the
+ * company without a sync or a network.
+ */
+public func libraryCarries(ticker: String) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_equities_apple_fn_func_library_carries(
+        FfiConverterString.lower(ticker),$0
+    )
+})
+}
+/**
  * The budget when the app sets none (exported, so the app and the store
  * agree).
  */
@@ -1892,6 +1908,9 @@ private let initializationResult: InitializationResult = {
     let scaffolding_contract_version = ffi_equities_apple_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
+    }
+    if (uniffi_equities_apple_checksum_func_library_carries() != 3458) {
+        return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_func_default_cache_budget() != 35887) {
         return InitializationResult.apiChecksumMismatch

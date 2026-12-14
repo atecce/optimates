@@ -1927,6 +1927,155 @@ public func FfiConverterTypeDistribution_lower(_ value: Distribution) -> RustBuf
 
 
 /**
+ * One taxable event and the year's state after it.
+ */
+public struct Entry: Equatable, Hashable {
+    public var day: NaiveDate
+    public var account: String
+    public var security: String
+    /**
+     * "sale", "expiry", "claim" (a deferred loss claimed with no sale on
+     * record), "dividend".
+     */
+    public var what: String
+    /**
+     * Its own gain or income, as reported: after the loss it had washed
+     * added back, and the deferred losses it claimed taken off.
+     */
+    public var shortTerm: Double
+    public var longTerm: Double
+    public var ordinary: Double
+    /**
+     * Loss disallowed at it (deferred into a replacement), and deferred
+     * loss it claimed.
+     */
+    public var washed: Double
+    public var claimed: Double
+    /**
+     * The year so far, after it: netted with the losses carried in.
+     */
+    public var taxedShort: Double
+    public var taxedLong: Double
+    public var deduction: Double
+    public var ordinarySoFar: Double
+    /**
+     * What it changed.
+     */
+    public var changeTaxedShort: Double
+    public var changeTaxedLong: Double
+    public var changeDeduction: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(day: NaiveDate, account: String, security: String, 
+        /**
+         * "sale", "expiry", "claim" (a deferred loss claimed with no sale on
+         * record), "dividend".
+         */what: String, 
+        /**
+         * Its own gain or income, as reported: after the loss it had washed
+         * added back, and the deferred losses it claimed taken off.
+         */shortTerm: Double, longTerm: Double, ordinary: Double, 
+        /**
+         * Loss disallowed at it (deferred into a replacement), and deferred
+         * loss it claimed.
+         */washed: Double, claimed: Double, 
+        /**
+         * The year so far, after it: netted with the losses carried in.
+         */taxedShort: Double, taxedLong: Double, deduction: Double, ordinarySoFar: Double, 
+        /**
+         * What it changed.
+         */changeTaxedShort: Double, changeTaxedLong: Double, changeDeduction: Double) {
+        self.day = day
+        self.account = account
+        self.security = security
+        self.what = what
+        self.shortTerm = shortTerm
+        self.longTerm = longTerm
+        self.ordinary = ordinary
+        self.washed = washed
+        self.claimed = claimed
+        self.taxedShort = taxedShort
+        self.taxedLong = taxedLong
+        self.deduction = deduction
+        self.ordinarySoFar = ordinarySoFar
+        self.changeTaxedShort = changeTaxedShort
+        self.changeTaxedLong = changeTaxedLong
+        self.changeDeduction = changeDeduction
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Entry: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEntry: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Entry {
+        return
+            try Entry(
+                day: FfiConverterTypeNaiveDate.read(from: &buf), 
+                account: FfiConverterString.read(from: &buf), 
+                security: FfiConverterString.read(from: &buf), 
+                what: FfiConverterString.read(from: &buf), 
+                shortTerm: FfiConverterDouble.read(from: &buf), 
+                longTerm: FfiConverterDouble.read(from: &buf), 
+                ordinary: FfiConverterDouble.read(from: &buf), 
+                washed: FfiConverterDouble.read(from: &buf), 
+                claimed: FfiConverterDouble.read(from: &buf), 
+                taxedShort: FfiConverterDouble.read(from: &buf), 
+                taxedLong: FfiConverterDouble.read(from: &buf), 
+                deduction: FfiConverterDouble.read(from: &buf), 
+                ordinarySoFar: FfiConverterDouble.read(from: &buf), 
+                changeTaxedShort: FfiConverterDouble.read(from: &buf), 
+                changeTaxedLong: FfiConverterDouble.read(from: &buf), 
+                changeDeduction: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Entry, into buf: inout [UInt8]) {
+        FfiConverterTypeNaiveDate.write(value.day, into: &buf)
+        FfiConverterString.write(value.account, into: &buf)
+        FfiConverterString.write(value.security, into: &buf)
+        FfiConverterString.write(value.what, into: &buf)
+        FfiConverterDouble.write(value.shortTerm, into: &buf)
+        FfiConverterDouble.write(value.longTerm, into: &buf)
+        FfiConverterDouble.write(value.ordinary, into: &buf)
+        FfiConverterDouble.write(value.washed, into: &buf)
+        FfiConverterDouble.write(value.claimed, into: &buf)
+        FfiConverterDouble.write(value.taxedShort, into: &buf)
+        FfiConverterDouble.write(value.taxedLong, into: &buf)
+        FfiConverterDouble.write(value.deduction, into: &buf)
+        FfiConverterDouble.write(value.ordinarySoFar, into: &buf)
+        FfiConverterDouble.write(value.changeTaxedShort, into: &buf)
+        FfiConverterDouble.write(value.changeTaxedLong, into: &buf)
+        FfiConverterDouble.write(value.changeDeduction, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEntry_lift(_ buf: RustBuffer) throws -> Entry {
+    return try FfiConverterTypeEntry.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEntry_lower(_ value: Entry) -> RustBuffer {
+    return FfiConverterTypeEntry.lower(value)
+}
+
+
+/**
  * An event: its day and what happened.
  */
 public struct Event: Equatable, Hashable {
@@ -4652,6 +4801,10 @@ public enum Item: Equatable, Hashable {
     case principalPaymentsOnPropertyAndEquipmentAndIntangibleAssets
     case repaymentOfDebt
     case changeInCashAndCashEquivalents
+    case restrictedCashCurrent
+    case restrictedCashNoncurrent
+    case longTermAccountsNotesAndLoansReceivableNetNoncurrent
+    case equitySecuritiesFvNi
 
 
 
@@ -4868,6 +5021,14 @@ public struct FfiConverterTypeItem: FfiConverterRustBuffer {
         case 97: return .repaymentOfDebt
         
         case 98: return .changeInCashAndCashEquivalents
+        
+        case 99: return .restrictedCashCurrent
+        
+        case 100: return .restrictedCashNoncurrent
+        
+        case 101: return .longTermAccountsNotesAndLoansReceivableNetNoncurrent
+        
+        case 102: return .equitySecuritiesFvNi
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -5267,6 +5428,22 @@ public struct FfiConverterTypeItem: FfiConverterRustBuffer {
         
         case .changeInCashAndCashEquivalents:
             writeInt(&buf, Int32(98))
+        
+        
+        case .restrictedCashCurrent:
+            writeInt(&buf, Int32(99))
+        
+        
+        case .restrictedCashNoncurrent:
+            writeInt(&buf, Int32(100))
+        
+        
+        case .longTermAccountsNotesAndLoansReceivableNetNoncurrent:
+            writeInt(&buf, Int32(101))
+        
+        
+        case .equitySecuritiesFvNi:
+            writeInt(&buf, Int32(102))
         
         }
     }
@@ -6109,6 +6286,31 @@ fileprivate struct FfiConverterSequenceTypeDailyClose: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeDailyClose.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeEntry: FfiConverterRustBuffer {
+    typealias SwiftType = [Entry]
+
+    public static func write(_ value: [Entry], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeEntry.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Entry] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Entry]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeEntry.read(from: &buf))
         }
         return seq
     }
@@ -7037,6 +7239,21 @@ public func lagged(target: [Observation], features: [[Observation]], lag: UInt32
 })
 }
 /**
+ * The ledger of `rows` (every account's, the IRAs' trades counting only
+ * for washes), from the losses carried into the first year (`limit`: the
+ * deduction's, 3,000 or 1,500 married filing separately).
+ */
+public func ledger(rows: [Row], shortCarryover: Double, longCarryover: Double, limit: Double) -> [Entry]  {
+    return try!  FfiConverterSequenceTypeEntry.lift(try! rustCall() {
+    uniffi_equities_fn_func_ledger(
+        FfiConverterSequenceTypeRow.lower(rows),
+        FfiConverterDouble.lower(shortCarryover),
+        FfiConverterDouble.lower(longCarryover),
+        FfiConverterDouble.lower(limit),$0
+    )
+})
+}
+/**
  * `security` in each account that has traded it, the IRAs' too (rows of
  * type "dividend" carry the distributions: received positive, paid
  * negative), for a position held on both sides: long in one account,
@@ -7464,6 +7681,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_lagged() != 16877) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_ledger() != 25771) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_holdings() != 5124) {
