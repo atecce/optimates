@@ -2,7 +2,7 @@
 //! proxy statement's primary document, for what only the prose says (the
 //! headcount, the median employee's pay: load-labor reads them).
 //!
-//!     edgar-documents [--exhibits | --quarterly] [--list FILE ...] [TICKER ...]
+//!     edgar-documents [--exhibits | --quarterly [--since YEAR]] [--list FILE ...] [TICKER ...]
 //!
 //! 10-Ks from 2019, when the human capital disclosure began to be asked
 //! for (required from November 2020), and proxy statements (DEF 14A) from
@@ -19,6 +19,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut tickers: Vec<String> = Vec::new();
     let mut exhibits = false;
     let mut quarterly = false;
+    // --since YEAR: 10-Ks and 10-Qs from that year (2019 otherwise).
+    let mut from_year = 2019;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         if a == "--list" {
@@ -27,6 +29,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             exhibits = true;
         } else if a == "--quarterly" {
             quarterly = true;
+        } else if a == "--since" {
+            from_year = args.next().and_then(|y| y.parse().ok()).ok_or("--since needs a year")?;
         } else {
             tickers.push(a.to_uppercase());
         }
@@ -36,7 +40,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err("usage: edgar-documents [--list FILE ...] [TICKER ...]".into());
     }
     let client = Client::new(USER_AGENT, Cache::new(Cache::default_dir()))?;
-    let since = |form: &str| if form == "10-K" || form == "10-Q" { NaiveDate::from_ymd_opt(2019, 1, 1).unwrap() } else { NaiveDate::from_ymd_opt(2018, 1, 1).unwrap() };
+    let since = |form: &str| if form == "10-K" || form == "10-Q" { NaiveDate::from_ymd_opt(from_year, 1, 1).unwrap() } else { NaiveDate::from_ymd_opt(2018, 1, 1).unwrap() };
     for ticker in &tickers {
         let before = client.requests();
         // With --exhibits: the 8-Ks' press releases and shareholder letters
