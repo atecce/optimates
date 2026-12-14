@@ -1,0 +1,3 @@
+# The companies whose daily closes are compiled into the binaries built
+# here (lib's equities::prices): the ones with filings synthesized as Rust.
+TSLA NVDA AAPL BRK-B GS JPM

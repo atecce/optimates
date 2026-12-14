@@ -46,7 +46,8 @@ work=$ROOT/target/library-worktree
 git worktree remove --force $work 2>/dev/null || rm -rf $work
 git worktree add -q --detach $work $sha
 trap 'git -C $ROOT worktree remove --force $work 2>/dev/null || true' EXIT
-(cd $work/apple && IPHONEOS_DEPLOYMENT_TARGET=17.0 MACOSX_DEPLOYMENT_TARGET=14.0 CARGO_TARGET_DIR=$ROOT/target cargo swift package -p macos@14 ios@17 -n Equities -y -r --swift-tools-version 5.9)
+# The published library without the closes the local builds compile in (.cargo/config.toml).
+(cd $work/apple && EQUITIES_PRICES= IPHONEOS_DEPLOYMENT_TARGET=17.0 MACOSX_DEPLOYMENT_TARGET=14.0 CARGO_TARGET_DIR=$ROOT/target cargo swift package -p macos@14 ios@17 -n Equities -y -r --swift-tools-version 5.9)
 crate=$work/apple
 
 framework=$(cd $crate/Equities && ls -d *.xcframework | head -1)
