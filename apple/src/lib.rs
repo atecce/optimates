@@ -65,6 +65,28 @@ fn store_error(e: impl std::fmt::Display) -> LocalError {
 /// issuer's id in the store: an SEC filer's (by CIK) from EDGAR, a Taiwan
 /// company's (by MOPS code) from MOPS, a Japanese company's (by EDINET
 /// code) from EDINET.
+/// `ticker`'s closes as traded from the library itself, where it has them
+/// (Apple's, NVIDIA's, Tesla's: lib's companies' actual_closes, compiled
+/// in, with their splits), then `stored`'s for the days after: the device
+/// needs no sync, no network, for those companies' history. Other tickers:
+/// `stored`.
+fn compiled_prices(ticker: &str, stored: Vec<equities::store::Price>) -> Vec<equities::store::Price> {
+    use equities::companies::{aapl, nvda, tsla};
+    let (closes, splits) = match ticker {
+        "AAPL" => (aapl::actual_closes(), aapl::SPLITS),
+        "NVDA" => (nvda::actual_closes(), nvda::SPLITS),
+        "TSLA" => (tsla::actual_closes(), tsla::SPLITS),
+        _ => return stored,
+    };
+    let Some(&(last, _)) = closes.last() else { return stored };
+    let last = equities::prices::date(last);
+    closes.iter().map(|&(day, close)| {
+        let date = equities::prices::date(day);
+        let split_factor = splits.iter().find(|(d, _)| *d == date).map(|(_, r)| *r).unwrap_or(1.0);
+        equities::store::Price { ticker: ticker.to_string(), date, close, adj_close: None, split_factor, dividend: 0.0 }
+    }).chain(stored.into_iter().filter(|p| p.date > last)).collect()
+}
+
 fn kept_issuer(store: &mut sqlite::Store, ticker: &str) -> Result<(Issuer, Source, i32), LocalError> {
     let not_kept = || LocalError::NotKept { ticker: ticker.to_string() };
     let listing = store.listing(ticker).map_err(store_error)?.ok_or_else(not_kept)?;
@@ -188,13 +210,16 @@ impl LocalStore {
     /// `ticker`'s daily market values from the prices and reports kept here,
     /// valued as the server values them (equities::local::market), with the
     /// FRED series that takes fetched through `http` (without them, no cost
-    /// of equity or model price-to-book). Empty without prices.
+    /// of equity or model price-to-book). The prices are the library's
+    /// compiled closes where it has them (compiled_prices), the store's for
+    /// the days since. Empty without prices.
     pub fn market_now(&self, http: Arc<dyn Http>, ticker: String) -> Result<Vec<Market>, LocalError> {
         let ticker = ticker.to_uppercase();
         let (issuer, source, prices, reports) = {
             let mut store = self.store.lock().unwrap();
             let (issuer, source, id) = kept_issuer(&mut store, &ticker)?;
-            (issuer, source, store.prices(&ticker).map_err(store_error)?, store.reports(id, source.as_str()).map_err(store_error)?)
+            let prices = compiled_prices(&ticker, store.prices(&ticker).map_err(store_error)?);
+            (issuer, source, prices, store.reports(id, source.as_str()).map_err(store_error)?)
         };
         if prices.is_empty() { return Ok(Vec::new()) }
         let ids = market_series_ids(issuer).into_iter().map(String::from).collect();
@@ -204,5 +229,29 @@ impl LocalStore {
         }).collect();
         let t = Ticker::new(&ticker);
         Ok(market(t, issuer, &prices, &reported(t, issuer, source, reports), &fred))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::compiled_prices;
+
+    /// Where the closes are compiled in (this workspace's
+    /// .cargo/config.toml), Tesla's come from the library, its 5-for-1
+    /// split on its day, and the store's only after them; another ticker's
+    /// are the store's.
+    #[test]
+    fn compiled_closes_come_first() {
+        let prices = compiled_prices("TSLA", Vec::new());
+        if prices.is_empty() { return } // a build without the closes
+        let split = chrono::NaiveDate::from_ymd_opt(2020, 8, 31).unwrap();
+        assert_eq!(prices.iter().find(|p| p.date == split).map(|p| p.split_factor), Some(5.0));
+        let later = equities::store::Price { ticker: "TSLA".into(), date: prices.last().unwrap().date + chrono::Duration::days(1),
+                                            close: 1.0, adj_close: None, split_factor: 1.0, dividend: 0.0 };
+        let earlier = equities::store::Price { date: prices[0].date, ..later.clone() };
+        let merged = compiled_prices("TSLA", vec![earlier, later.clone()]);
+        assert_eq!(merged.len(), prices.len() + 1);
+        assert_eq!(merged.last(), Some(&later));
+        assert_eq!(compiled_prices("MSFT", vec![later.clone()]), vec![later]);
     }
 }
