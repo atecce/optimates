@@ -4805,6 +4805,9 @@ public enum Item: Equatable, Hashable {
     case restrictedCashNoncurrent
     case longTermAccountsNotesAndLoansReceivableNetNoncurrent
     case equitySecuritiesFvNi
+    case minorityInterest
+    case redeemableNoncontrollingInterestEquityCarryingAmount
+    case temporaryEquityCarryingAmountAttributableToParent
 
 
 
@@ -5029,6 +5032,12 @@ public struct FfiConverterTypeItem: FfiConverterRustBuffer {
         case 101: return .longTermAccountsNotesAndLoansReceivableNetNoncurrent
         
         case 102: return .equitySecuritiesFvNi
+        
+        case 103: return .minorityInterest
+        
+        case 104: return .redeemableNoncontrollingInterestEquityCarryingAmount
+        
+        case 105: return .temporaryEquityCarryingAmountAttributableToParent
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -5444,6 +5453,18 @@ public struct FfiConverterTypeItem: FfiConverterRustBuffer {
         
         case .equitySecuritiesFvNi:
             writeInt(&buf, Int32(102))
+        
+        
+        case .minorityInterest:
+            writeInt(&buf, Int32(103))
+        
+        
+        case .redeemableNoncontrollingInterestEquityCarryingAmount:
+            writeInt(&buf, Int32(104))
+        
+        
+        case .temporaryEquityCarryingAmountAttributableToParent:
+            writeInt(&buf, Int32(105))
         
         }
     }
