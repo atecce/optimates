@@ -117,7 +117,9 @@ fn from_filings(db: &mut Client, cache: &Cache, ticker: &str, given: Option<u64>
     for f in &filings {
         let path = cache.filing_path(f).join(&f.primary_document);
         let Ok(html) = std::fs::read_to_string(&path) else { continue };
-        for p in equities::ixbrl::product_lines(&html) {
+        // Product lines by name ("IPhone"); every other tagged line by its
+        // axes and members ("geography=US").
+        for p in equities::ixbrl::product_lines(&html).into_iter().chain(equities::ixbrl::dimensional(&html)) {
             lines.insert((p.member, p.measure, p.start, p.end), (p.value, f.accession.clone(), f.filing_date));
         }
         let text = equities::html::text(&html);
@@ -138,7 +140,7 @@ fn from_filings(db: &mut Client, cache: &Cache, ticker: &str, given: Option<u64>
     for (member, measure, end, value, derived) in equities::ixbrl::quarters(&facts) {
         let Some((_, accession, filed)) = lines.iter().filter(|(k, _)| k.0 == member && k.1 == measure && k.3 == end)
             .map(|(_, v)| v).max_by_key(|v| v.2) else { continue };
-        let name = format!("{}:{}", match measure { equities::ixbrl::Measure::Revenue => "revenue", equities::ixbrl::Measure::Cost => "cost" }, member);
+        let name = format!("{}:{}", measure.name(), member);
         let period = format!("Q{} {}", (end.month() - 1) / 3 + 1, end.year());
         let sentence = if derived { format!("Derived: the year to date less the quarters before it, ending {}.", end) }
             else { format!("The quarter ending {}, as filed (inline XBRL, the product axis).", end) };
