@@ -747,6 +747,8 @@ struct Dashboard: View {
     }
 
     private func show(_ fetched: CompanyData) {
+        // The library's own breakdowns, where it carries the company.
+        let fetched = withLibraryBreakdowns(ticker, fetched)
         // On first showing, the company's reporting currency: the one with
         // the most series (Toyota's yen, not the dollars of two old 20-Fs);
         // after that, whichever was picked, unless the data lacks it.

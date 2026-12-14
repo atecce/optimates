@@ -73,6 +73,35 @@ pub fn library_carries(ticker: String) -> bool {
     matches!(ticker.to_uppercase().as_str(), "AAPL" | "NVDA" | "TSLA")
 }
 
+/// One of a company's breakdowns from the library: its chart name
+/// ("revenue:product=iPhone") and each quarter's end (seconds since 1970)
+/// and figure.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct LibrarySeries {
+    pub name: String,
+    pub times: Vec<i64>,
+    pub values: Vec<f64>,
+}
+
+/// `ticker`'s revenue (and income, margin) by product, region and segment,
+/// each quarter, from the library's own filed tables (lib's companies'
+/// breakdowns): Apple's, NVIDIA's, Tesla's; none for others.
+#[uniffi::export]
+pub fn library_breakdowns(ticker: String) -> Vec<LibrarySeries> {
+    use equities::companies::{aapl, nvda, tsla};
+    let found = match ticker.to_uppercase().as_str() {
+        "AAPL" => aapl::breakdowns(),
+        "NVDA" => nvda::breakdowns(),
+        "TSLA" => tsla::breakdowns(),
+        _ => Vec::new(),
+    };
+    found.into_iter().map(|(name, quarters)| LibrarySeries {
+        name,
+        times: quarters.iter().map(|(d, _)| d.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp()).collect(),
+        values: quarters.iter().map(|(_, v)| *v).collect(),
+    }).collect()
+}
+
 /// `ticker`'s closes as traded from the library itself, where it has them
 /// (Apple's, NVIDIA's, Tesla's: lib's companies' actual_closes, compiled
 /// in, with their splits), then `stored`'s for the days after: the device

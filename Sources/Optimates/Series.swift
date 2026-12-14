@@ -377,6 +377,29 @@ func describe(_ error: Error) -> String {
     }
 }
 
+/// `data` with the library's own breakdowns of `ticker` (Apple's, NVIDIA's,
+/// Tesla's revenue by product, region and segment, read from their filed
+/// tables, compiled in: library_breakdowns) in the dollars, in place of the
+/// lines their filings' XBRL tags gave for the same: the same charts, on
+/// any device, offline included. Others' data as it was.
+func withLibraryBreakdowns(_ ticker: String, _ data: CompanyData) -> CompanyData {
+    let found = libraryBreakdowns(ticker: ticker)
+    guard !found.isEmpty else { return data }
+    var usd = data["USD"] ?? [:]
+    // The tagged lines the library's replace: revenue, margin and income
+    // by product, geography or segment.
+    for source in usd.keys {
+        guard case let .metric(name) = source, let colon = name.firstIndex(of: ":") else { continue }
+        if ["revenue", "margin", "income"].contains(String(name[..<colon])) { usd[source] = nil }
+    }
+    for s in found {
+        usd[.metric(s.name)] = zip(s.times, s.values).map { Point(time: Date(timeIntervalSince1970: TimeInterval($0)), value: $1) }
+    }
+    var out = data
+    out["USD"] = usd
+    return out
+}
+
 /// A product line's member name, as a company tags it in XBRL, for people:
 /// its words split at the capitals ("AutomotiveRegulatoryCredits" →
 /// "Automotive Regulatory Credits", "US" whole), a leading lone I joined
@@ -385,6 +408,9 @@ func describe(_ error: Error) -> String {
 func productLineName(_ member: String) -> String {
     let named = ["WearablesHomeandAccessories": "Wearables, Home and Accessories"]
     if let name = named[member] { return name }
+    // A line as a filing's table prints it (the library's breakdowns,
+    // withLibraryBreakdowns): already for people.
+    if member.contains(" ") || member.first?.isLowercase == true { return member }
     // A word starts at a capital after a small letter ("GreaterChina"), or
     // at the last capital of a run before a small letter ("USSales" → "US
     // Sales"); a run of capitals ("US") stays whole.
