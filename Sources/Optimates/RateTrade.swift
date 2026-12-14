@@ -25,6 +25,10 @@ struct RateTradeView: View {
     @State private var closes: [Point] = []
     @State private var yields: [Point] = []
     @State private var error: String?
+    /// Each part's reading, shown while it runs; and where the closes came from.
+    @State private var readingLegs = false
+    @State private var readingPrices = false
+    @State private var pricesFrom = ""
 
     private static let yield = "DGS30"
 
@@ -38,7 +42,13 @@ struct RateTradeView: View {
                     }
                 }
                 if let error { Text(error).font(.caption).foregroundStyle(.red) }
+                if readingLegs { reading("Reading the legs from the brokerage records…") }
                 legs
+                if readingPrices { reading("Reading \(symbol)'s closes and the 30-year yield…") }
+                if !pricesFrom.isEmpty, let last = closes.last {
+                    Text("\(symbol)'s closes from \(pricesFrom), to \(last.time.formatted(date: .abbreviated, time: .omitted)).")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 rates
                 chart
                 Text("Your brokerage records for the legs; Stooq's daily closes (adjusted) for the fund; FRED's DGS30 for the 30-year yield. Margin interest is the account's, not this trade's, so it isn't counted here. Not advice: the short's gains are taxed while the IRA's losses aren't deductible, and holding the same fund long and short can raise a constructive sale (§1259) or a wash sale: a CPA's question.")
@@ -48,6 +58,8 @@ struct RateTradeView: View {
         }
         .navigationTitle("Rate trade")
         .onAppear { field = symbol }
+        // Apart, so a slow one (the records over one bar) doesn't hold up the other.
+        .task(id: symbol) { await loadLegs() }
         .task(id: symbol) { await load() }
     }
 
@@ -99,7 +111,10 @@ struct RateTradeView: View {
             .padding(12)
             .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
         } else {
-            Text("The legs come from the brokerage records, on the owner's devices.").font(.caption).foregroundStyle(.secondary)
+            if !readingLegs {
+                Text("No brokerage records on this device yet (they come from iCloud, or the server when it's reached): the legs show once they're here.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -190,6 +205,18 @@ struct RateTradeView: View {
 
     // MARK: loading
 
+    /// The legs: the brokerage records on the device (iCloud's, or the
+    /// server's when the device has none).
+    @MainActor private func loadLegs() async {
+        readingLegs = true
+        defer { readingLegs = false }
+        holdings = await PortfolioMirror.holdings(symbol)
+    }
+
+    private func reading(_ what: String) -> some View {
+        HStack(spacing: 8) { ProgressView().controlSize(.small); Text(what).font(.caption).foregroundStyle(.secondary) }
+    }
+
     /// The read layers, each as far as it gets: the legs from the
     /// brokerage records on the device; the fund's closes and the yield
     /// from the device's last copy, then iCloud's (the files the Mac uploads
@@ -197,12 +224,15 @@ struct RateTradeView: View {
     /// server. What one layer found stays when a later one fails.
     @MainActor private func load() async {
         let s = symbol
-        holdings = await PortfolioMirror.holdings(s)
+        readingPrices = true
+        defer { readingPrices = false }
+        pricesFrom = ""
         let pricesKey = "prices-rate-\(s)", macroKey = "macro-\(Self.yield)"
         let day = { (d: Int32) in Date(timeIntervalSince1970: TimeInterval(d) * 86_400) }
         // The device.
         if let (kept, _) = ReplyCache.shared.get(Equities_V1_PricesResponse.self, pricesKey) {
             closes = (kept.series.first { $0.symbol == s }?.closes ?? []).map { Point(time: day($0.epochDay), value: $0.value) }
+            if !closes.isEmpty { pricesFrom = "this device's last copy" }
         } else {
             closes = []
         }
@@ -214,7 +244,7 @@ struct RateTradeView: View {
         let name = "stooq/\(s.lowercased()).us.txt"
         if let bytes = await PublicFiles.fetch([name]).file(name), let text = String(data: bytes, encoding: .utf8) {
             let cloud = stooqDaily(text: text).map { Point(time: day($0.day), value: $0.close) }
-            if (cloud.last?.time ?? .distantPast) > (closes.last?.time ?? .distantPast) { closes = cloud }
+            if (cloud.last?.time ?? .distantPast) > (closes.last?.time ?? .distantPast) { (closes, pricesFrom) = (cloud, "iCloud") }
         }
         if let cloud = await fredFromCloud([Self.yield])[Self.yield], (cloud.last?.time ?? .distantPast) > (yields.last?.time ?? .distantPast) {
             yields = cloud
@@ -229,7 +259,7 @@ struct RateTradeView: View {
         do {
             let p = try await ReplyCache.shared.fetch(pricesKey, .prices, prices)
             let fetched = (p.series.first { $0.symbol == s }?.closes ?? []).map { Point(time: day($0.epochDay), value: $0.value) }
-            if !fetched.isEmpty { closes = fetched }
+            if !fetched.isEmpty { (closes, pricesFrom) = (fetched, "the server") }
             let m = try await ReplyCache.shared.fetch(macroKey, .macro, macro)
             if let fetched = macroData(m)[Self.yield], !fetched.isEmpty { yields = fetched }
             error = closes.isEmpty ? "No daily closes for \(s)." : nil
