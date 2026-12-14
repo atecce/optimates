@@ -214,6 +214,15 @@ message LaggedRow {
   repeated double features = 3;
 }
 
+// One of a company's breakdowns from the library: its chart name
+// ("revenue:product=iPhone") and each quarter's end (seconds since 1970)
+// and figure.
+message LibrarySeries {
+  string name = 1;
+  repeated int64 times = 2;
+  repeated double values = 3;
+}
+
 message ListItem {
   string text = 1;
   // A checkbox's state; None for a plain item.
@@ -608,6 +617,9 @@ enum Item {
   ITEM_RESTRICTED_CASH_NONCURRENT = 100;
   ITEM_LONG_TERM_ACCOUNTS_NOTES_AND_LOANS_RECEIVABLE_NET_NONCURRENT = 101;
   ITEM_EQUITY_SECURITIES_FV_NI = 102;
+  ITEM_MINORITY_INTEREST = 103;
+  ITEM_REDEEMABLE_NONCONTROLLING_INTEREST_EQUITY_CARRYING_AMOUNT = 104;
+  ITEM_TEMPORARY_EQUITY_CARRYING_AMOUNT_ATTRIBUTABLE_TO_PARENT = 105;
 }
 
 enum Period {
