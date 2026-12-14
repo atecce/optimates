@@ -31,6 +31,9 @@ fn report() {
             long_term_debt: 8_463_000_000.0,
             long_term_operating_lease_liabilities: 1_519_000_000.0,
             other_long_term_liabilities: 4_245_000_000.0,
+
+            marketable_equity_securities: None,
+            non_marketable_securities: None,
         },
         BalanceSheet {
             date: chrono::NaiveDate::from_ymd_opt(2025, 10, 26).unwrap(),
@@ -55,6 +58,9 @@ fn report() {
             long_term_debt: 7_468_000_000.0,
             long_term_operating_lease_liabilities: 2_014_000_000.0,
             other_long_term_liabilities: 6_694_000_000.0,
+
+            marketable_equity_securities: None,
+            non_marketable_securities: None,
         },
     ];
 
@@ -75,6 +81,8 @@ fn report() {
             other_income_net: 36_000_000.0,
 
             income_tax_expense: 3_007_000_000.0,
+
+            acquisition_termination_cost: None,
         },
         IncomeStatement {
             ticker: equities::Ticker::new("NVDA"),
@@ -92,6 +100,8 @@ fn report() {
             other_income_net: 301_000_000.0,
 
             income_tax_expense: 8_020_000_000.0,
+
+            acquisition_termination_cost: None,
         },
 
         IncomeStatement {
@@ -110,6 +120,8 @@ fn report() {
             other_income_net: 1_363_000_000.0,
 
             income_tax_expense: 6_026_000_000.0,
+
+            acquisition_termination_cost: None,
         },
         IncomeStatement {
             ticker: equities::Ticker::new("NVDA"),
@@ -127,6 +139,8 @@ fn report() {
             other_income_net: 3_418_000_000.0,
 
             income_tax_expense: 13_945_000_000.0,
+
+            acquisition_termination_cost: None,
         },
     ];
 
