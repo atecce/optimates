@@ -41,6 +41,17 @@ fn q3_2020() {
             other_long_term_liabilities: 3_049_000_000.0,
 
             stockholders_equity: 16_031_000_000.0,
+
+
+            restricted_cash: None,
+
+            mypower_customer_notes_receivable_net_of_current_portion: None,
+
+            restricted_cash_net_of_current_portion: None,
+
+            resale_value_guarantees: None,
+
+            resale_value_guarantees_net_of_current_portion: None,
         },
     ];
 

@@ -40,6 +40,17 @@ fn report() {
             other_long_term_liabilities: 10_495_000_000.0,
 
             stockholders_equity: 72_913_000_000.0,
+
+
+            restricted_cash: None,
+
+            mypower_customer_notes_receivable_net_of_current_portion: None,
+
+            restricted_cash_net_of_current_portion: None,
+
+            resale_value_guarantees: None,
+
+            resale_value_guarantees_net_of_current_portion: None,
         },
         BalanceSheet {
             date: chrono::NaiveDate::from_ymd_opt(2025, 9, 30).unwrap(),
@@ -72,6 +83,17 @@ fn report() {
             other_long_term_liabilities: 12_205_000_000.0,
 
             stockholders_equity: 79_970_000_000.0,
+
+
+            restricted_cash: None,
+
+            mypower_customer_notes_receivable_net_of_current_portion: None,
+
+            restricted_cash_net_of_current_portion: None,
+
+            resale_value_guarantees: None,
+
+            resale_value_guarantees_net_of_current_portion: None,
         },
     ];
 
