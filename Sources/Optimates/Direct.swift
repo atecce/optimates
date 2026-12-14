@@ -94,7 +94,12 @@ func companyDirect(_ ticker: String, sources: [Source], periods: [Equities_V1_Pe
         do { _ = try await store.indexEdinet(http: http, key: edinetKey, days: kept ? 14 : 400) }
         catch { lines.line(text: "EDINET not reached: \(error)") }
     }
-    if !kept {
+    if !kept && libraryCarries(ticker: ticker) {
+        // The library carries its statements and closes: a sync adds the
+        // rest (cover pages' shares, other items) when it can.
+        do { _ = try await store.sync(http: http, contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker, progress: lines) }
+        catch { lines.line(text: "\(source) not reached: the library's own statements and closes") }
+    } else if !kept {
         _ = try await store.sync(http: http, contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker, progress: lines)
     } else if sync {
         // Only the filings it lacks; offline, what's kept is read.
@@ -146,6 +151,13 @@ extension LocalCompanies {
     static func has(_ ticker: String) async -> Bool {
         guard let store else { return false }
         return await Task.detached { (try? store.has(ticker: ticker)) ?? false }.value
+    }
+
+    /// Whether the device can show the company without a network: it keeps
+    /// it, or the library carries it (Apple, NVIDIA, Tesla).
+    static func available(_ ticker: String) async -> Bool {
+        if libraryCarries(ticker: ticker) { return store != nil }
+        return await has(ticker)
     }
 
     /// After a visit to the company's screen, however it was shown: the

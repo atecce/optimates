@@ -65,6 +65,14 @@ fn store_error(e: impl std::fmt::Display) -> LocalError {
 /// issuer's id in the store: an SEC filer's (by CIK) from EDGAR, a Taiwan
 /// company's (by MOPS code) from MOPS, a Japanese company's (by EDINET
 /// code) from EDINET.
+/// Whether the library itself carries `ticker`'s statements and closes
+/// (compiled in: Apple's, NVIDIA's, Tesla's), so the device can show the
+/// company without a sync or a network.
+#[uniffi::export]
+pub fn library_carries(ticker: String) -> bool {
+    matches!(ticker.to_uppercase().as_str(), "AAPL" | "NVDA" | "TSLA")
+}
+
 /// `ticker`'s closes as traded from the library itself, where it has them
 /// (Apple's, NVIDIA's, Tesla's: lib's companies' actual_closes, compiled
 /// in, with their splits), then `stored`'s for the days after: the device
@@ -85,6 +93,36 @@ fn compiled_prices(ticker: &str, stored: Vec<equities::store::Price>) -> Vec<equ
         let split_factor = splits.iter().find(|(d, _)| *d == date).map(|(_, r)| *r).unwrap_or(1.0);
         equities::store::Price { ticker: ticker.to_string(), date, close, adj_close: None, split_factor, dividend: 0.0 }
     }).chain(stored.into_iter().filter(|p| p.date > last)).collect()
+}
+
+/// `stored` (a ticker's reported items from the store) with the library's
+/// own filed statements first, where it has them (Apple's, NVIDIA's,
+/// Tesla's: lib's companies' filed_reported, compiled in; local::with_filed).
+fn compiled_reported(ticker: &str, stored: Vec<equities::item::Reported>) -> Vec<equities::item::Reported> {
+    use equities::companies::{aapl, nvda, tsla};
+    let filed = match ticker {
+        "AAPL" => aapl::filed_reported(),
+        "NVDA" => nvda::filed_reported(),
+        "TSLA" => tsla::filed_reported(),
+        _ => return stored,
+    };
+    equities::local::with_filed(stored, filed)
+}
+
+/// `ticker`'s issuer and the reports kept of it; for a company the library
+/// carries (Apple, NVIDIA, Tesla) not kept here, its issuer and no
+/// reports: its statements and closes are the library's own.
+fn issuer_and_reports(store: &mut sqlite::Store, ticker: &str) -> Result<(Issuer, Source, Vec<equities::listing::Report>), LocalError> {
+    use equities::companies::{aapl, nvda, tsla};
+    match kept_issuer(store, ticker) {
+        Ok((issuer, source, id)) => Ok((issuer, source, store.reports(id, source.as_str()).map_err(store_error)?)),
+        Err(not_kept) => match ticker {
+            "AAPL" => Ok((aapl::ISSUERS[0], Source::Edgar, Vec::new())),
+            "NVDA" => Ok((nvda::ISSUERS[0], Source::Edgar, Vec::new())),
+            "TSLA" => Ok((tsla::ISSUERS[0], Source::Edgar, Vec::new())),
+            _ => Err(not_kept),
+        },
+    }
 }
 
 fn kept_issuer(store: &mut sqlite::Store, ticker: &str) -> Result<(Issuer, Source, i32), LocalError> {
@@ -146,9 +184,8 @@ impl LocalStore {
     pub fn series(&self, ticker: String, items: Vec<String>, periods: Vec<String>) -> Result<Vec<LocalSeries>, LocalError> {
         let ticker = ticker.to_uppercase();
         let mut store = self.store.lock().unwrap();
-        let (issuer, source, id) = kept_issuer(&mut store, &ticker)?;
-        let reports = store.reports(id, source.as_str()).map_err(store_error)?;
-        let read = latest(reported(Ticker::new(&ticker), issuer, source, reports));
+        let (issuer, source, reports) = issuer_and_reports(&mut store, &ticker)?;
+        let read = latest(compiled_reported(&ticker, reported(Ticker::new(&ticker), issuer, source, reports)));
         Ok(series(&read, &items, &periods))
     }
 }
@@ -217,9 +254,9 @@ impl LocalStore {
         let ticker = ticker.to_uppercase();
         let (issuer, source, prices, reports) = {
             let mut store = self.store.lock().unwrap();
-            let (issuer, source, id) = kept_issuer(&mut store, &ticker)?;
+            let (issuer, source, reports) = issuer_and_reports(&mut store, &ticker)?;
             let prices = compiled_prices(&ticker, store.prices(&ticker).map_err(store_error)?);
-            (issuer, source, prices, store.reports(id, source.as_str()).map_err(store_error)?)
+            (issuer, source, prices, reports)
         };
         if prices.is_empty() { return Ok(Vec::new()) }
         let ids = market_series_ids(issuer).into_iter().map(String::from).collect();
@@ -228,7 +265,7 @@ impl LocalStore {
             (s.id, stats::Series::new(points))
         }).collect();
         let t = Ticker::new(&ticker);
-        Ok(market(t, issuer, &prices, &reported(t, issuer, source, reports), &fred))
+        Ok(market(t, issuer, &prices, &compiled_reported(&ticker, reported(t, issuer, source, reports)), &fred))
     }
 }
 

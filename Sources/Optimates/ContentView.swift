@@ -694,7 +694,7 @@ struct Dashboard: View {
                 models = kept.valuationModels
                 factorReading = kept.hasFactorModel ? kept.factorModel : nil
                 keptFrom = fetched
-            } else if data == nil, await LocalCompanies.has(ticker),
+            } else if data == nil, await LocalCompanies.available(ticker),
                       let (local, note) = try? await companyDirect(ticker, sources: allSources, periods: periods, sync: false, progress: { _ in }) {
                 show(local)
                 notUpdated = note
