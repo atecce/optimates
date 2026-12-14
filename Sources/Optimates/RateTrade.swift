@@ -195,18 +195,18 @@ struct RateTradeView: View {
     /// from the device's last copy, then iCloud's (the files the Mac uploads
     /// each morning: Stooq's, read by lib's stooq_daily; FRED's), then the
     /// server. What one layer found stays when a later one fails.
-    private func load() async {
+    @MainActor private func load() async {
         let s = symbol
         holdings = await PortfolioMirror.holdings(s)
         let pricesKey = "prices-rate-\(s)", macroKey = "macro-\(Self.yield)"
         let day = { (d: Int32) in Date(timeIntervalSince1970: TimeInterval(d) * 86_400) }
         // The device.
-        if let (kept, _) = await ReplyCache.shared.get(Equities_V1_PricesResponse.self, pricesKey) {
+        if let (kept, _) = ReplyCache.shared.get(Equities_V1_PricesResponse.self, pricesKey) {
             closes = (kept.series.first { $0.symbol == s }?.closes ?? []).map { Point(time: day($0.epochDay), value: $0.value) }
         } else {
             closes = []
         }
-        if let (kept, _) = await ReplyCache.shared.get(Equities_V1_MacroResponse.self, macroKey) {
+        if let (kept, _) = ReplyCache.shared.get(Equities_V1_MacroResponse.self, macroKey) {
             yields = macroData(kept)[Self.yield] ?? []
         }
         // iCloud.

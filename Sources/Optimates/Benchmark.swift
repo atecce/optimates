@@ -165,7 +165,8 @@ struct BenchmarkView: View {
                 let m = try MLBoostedTreeClassifier(trainingData: frame(train, label: true), targetColumn: "y", parameters: p)
                 return try m.predictions(from: testFrame).compactMap { ($0 as? String).map { $0 == "1" ? 1 : 0 } }
             }
-            var p = MLBoostedTreeRegressor.ModelParameters()
+            // Naming validation picks the current initializer (the bare one is deprecated).
+            var p = MLBoostedTreeRegressor.ModelParameters(validation: .none)
             (p.maxIterations, p.maxDepth, p.stepSize, p.validation) = (Int(rounds), Int(depth), step, .none)
             let m = try MLBoostedTreeRegressor(trainingData: frame(train, label: false), targetColumn: "y", parameters: p)
             return try m.predictions(from: testFrame).compactMap { $0 as? Double }

@@ -256,13 +256,13 @@ struct PairsView: View {
 
     // MARK: loading
 
-    private func load() async {
+    @MainActor private func load() async {
         loading = true
         defer { loading = false }
         let symbols = [long, short, Self.market]
         let key = "prices-pair-\(symbols.joined(separator: "-"))-\(openedDay)"
         // The device's copy of this pair first, if it has one; never the last pair's.
-        if let (kept, _) = await ReplyCache.shared.get(Equities_V1_PricesResponse.self, key) {
+        if let (kept, _) = ReplyCache.shared.get(Equities_V1_PricesResponse.self, key) {
             series = Dictionary(kept.series.map { ($0.symbol, $0.closes) }, uniquingKeysWith: { x, _ in x })
         } else {
             series = [:]
