@@ -83,6 +83,10 @@ fn report() {
             income_tax_expense: 3_007_000_000.0,
 
             acquisition_termination_cost: None,
+
+            other_operating_charges: None,
+            cumulative_effect_of_accounting_change: None,
+            other_non_operating_charges: None,
         },
         IncomeStatement {
             ticker: equities::Ticker::new("NVDA"),
@@ -102,6 +106,10 @@ fn report() {
             income_tax_expense: 8_020_000_000.0,
 
             acquisition_termination_cost: None,
+
+            other_operating_charges: None,
+            cumulative_effect_of_accounting_change: None,
+            other_non_operating_charges: None,
         },
 
         IncomeStatement {
@@ -122,6 +130,10 @@ fn report() {
             income_tax_expense: 6_026_000_000.0,
 
             acquisition_termination_cost: None,
+
+            other_operating_charges: None,
+            cumulative_effect_of_accounting_change: None,
+            other_non_operating_charges: None,
         },
         IncomeStatement {
             ticker: equities::Ticker::new("NVDA"),
@@ -141,6 +153,10 @@ fn report() {
             income_tax_expense: 13_945_000_000.0,
 
             acquisition_termination_cost: None,
+
+            other_operating_charges: None,
+            cumulative_effect_of_accounting_change: None,
+            other_non_operating_charges: None,
         },
     ];
 
