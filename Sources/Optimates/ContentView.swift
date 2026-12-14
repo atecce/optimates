@@ -8,6 +8,9 @@ struct ContentView: View {
     @State private var search = ""
     @State private var error: String?
     @State private var loading = true
+    /// Asking the API now, and when it last failed.
+    @State private var trying = false
+    @State private var lastTried: Date?
     @State private var showSettings = false
     /// The server couldn't be reached, or wants a sign-in: said in a line at
     /// the top of the list, never in a sheet over it. The app keeps working
@@ -34,10 +37,13 @@ struct ContentView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(needsSignIn ? "Signed out of the server: showing what's on this device" : "Server unreachable: showing what's on this device")
                                 .font(.caption)
-                            Text(error).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                            Text(error + (lastTried.map { " · tried \($0.formatted(date: .omitted, time: .standard))" } ?? ""))
+                                .font(.caption2).foregroundStyle(.secondary).lineLimit(3)
                         }
                         Spacer()
-                        if needsSignIn {
+                        if trying {
+                            ProgressView().controlSize(.small)
+                        } else if needsSignIn {
                             Button("Sign in") { showSettings = true }.font(.caption).buttonStyle(.borderless)
                         } else {
                             Button("Retry") { loads += 1 }.font(.caption).buttonStyle(.borderless)
@@ -124,7 +130,9 @@ struct ContentView: View {
                 openFromEnvironment()
             }
             loading = tickers.isEmpty
-            defer { loading = false }
+            // Shown at the line, so a retry that fails again is seen to have tried.
+            trying = true
+            defer { (loading, trying) = (false, false) }
             do {
                 let reply = try await ReplyCache.shared.fetch("tickers", .tickers, Equities_V1_TickersRequest())
                 tickers = reply.tickers + Self.onDevice().filter { !reply.tickers.contains($0) }
@@ -138,6 +146,7 @@ struct ContentView: View {
                 // Said in a line at the top; the list stays what the device
                 // has. The settings open only when asked (the line's button).
                 self.error = describe(error)
+                lastTried = .now
                 if case APIError.signIn = error { needsSignIn = true } else { needsSignIn = false }
             }
         }
