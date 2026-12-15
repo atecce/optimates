@@ -461,19 +461,32 @@ struct Dashboard: View {
     /// A company's page leads with what it is, on either tab. An operator:
     /// how it makes its money, revenue by product line and by geography,
     /// the margins it earns and its operating income, each quarter. An
-    /// asset manager: what it holds, by industry and by company, and what
-    /// its businesses earn beside its investment gains.
+    /// asset manager: what it holds (by industry and by company; a bank's
+    /// assets by kind), what it earns (its businesses beside its investment
+    /// gains; a bank's net interest income beside its fees), and its return
+    /// on equity.
     @ViewBuilder private var lead: some View {
         if leads, let business {
             VStack(alignment: .leading, spacing: 24) {
                 Text(business == .operator ? "What it sells, where, and what it earns on it"
-                                           : "What it holds, and what its businesses earn")
+                                           : "What it holds, and what it earns on it")
                     .font(.headline)
-                ForEach(productLinePanels, id: \.title) { spec in
+                ForEach(leadPanels(business), id: \.title) { spec in
                     chart(spec, on: business == .operator ? "operations" : "portfolio")
                 }
             }
         }
+    }
+
+    /// The lead's charts: the library's breakdowns, and for an asset
+    /// manager its return on equity (the last four quarters') after them.
+    private func leadPanels(_ business: Business) -> [PanelSpec] {
+        guard business == .assetManager else { return productLinePanels }
+        return productLinePanels + [
+            PanelSpec(title: "return on equity (last four quarters)", lines: [
+                ("return on equity", .market(.returnOnEquity)),
+            ], format: .percent),
+        ]
     }
 
     /// How a library panel's figures read: in dollars, in percent (a

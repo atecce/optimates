@@ -97,14 +97,16 @@ impl LibrarySeries {
 
 /// The library's typed breakdowns of `ticker` (lib's companies' series):
 /// Apple's, NVIDIA's, Tesla's products, regions and segments; Berkshire's
-/// holdings and its businesses' earnings; none for others.
+/// holdings and its businesses' earnings; JPMorgan's revenue and assets by
+/// kind; none for others.
 fn library_series(ticker: &str) -> Vec<equities::breakdown::Series> {
-    use equities::companies::{aapl, brk, nvda, tsla};
+    use equities::companies::{aapl, brk, jpm, nvda, tsla};
     match ticker.to_uppercase().as_str() {
         "AAPL" => aapl::breakdowns::series(),
         "NVDA" => nvda::breakdowns::series(),
         "TSLA" => tsla::breakdowns::series(),
         "BRK-A" | "BRK-B" | "BRK.A" | "BRK.B" | "BRK/A" | "BRK/B" => brk::holdings::series(),
+        "JPM" => jpm::statements::series(),
         _ => Vec::new(),
     }
 }
@@ -399,6 +401,8 @@ mod tests {
         let berkshire = super::library_breakdown_panels("BRK-B".into());
         assert!(berkshire.iter().any(|p| p.unit == super::PanelUnit::Money && p.title == "holdings at fair value by industry, each quarter"),
                 "{:?}", berkshire.iter().map(|p| &p.title).collect::<Vec<_>>());
+        let jpmorgan = super::library_breakdown_panels("JPM".into());
+        assert_eq!(jpmorgan.iter().map(|p| p.title.as_str()).collect::<Vec<_>>(), ["revenue by kind, each quarter", "assets by kind, each quarter"]);
     }
 
     /// Where the closes are compiled in (this workspace's
