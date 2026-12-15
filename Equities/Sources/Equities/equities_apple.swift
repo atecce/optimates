@@ -2441,8 +2441,10 @@ public func libraryCarries(ticker: String) -> Bool  {
 })
 }
 /**
- * The banks the library reads Call Reports of, and what M1 and M2 count
- * of their deposits: JPMorgan Chase Bank's from 1984.
+ * What M1 and M2 count of the largest banks' deposits (lib's banking:
+ * their Call Reports): the ten largest together (each from when it
+ * reported: Morgan Stanley's from 1990, Goldman Sachs's from 2008), then
+ * JPMorgan Chase Bank's alone, from 1984.
  */
 public func libraryMoneyCounted() -> [MoneyCounted]  {
     return try!  FfiConverterSequenceTypeMoneyCounted.lift(try! rustCall() {
@@ -2488,7 +2490,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_equities_apple_checksum_func_library_carries() != 3458) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_equities_apple_checksum_func_library_money_counted() != 52775) {
+    if (uniffi_equities_apple_checksum_func_library_money_counted() != 60590) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_func_default_cache_budget() != 35887) {
