@@ -1603,6 +1603,139 @@ public func FfiConverterTypePin_lower(_ value: Pin) -> RustBuffer {
 }
 
 
+public struct StatementRow: Equatable, Hashable {
+    /**
+     * The item, in words ("Net cash provided by operating activities").
+     */
+    public var label: String
+    /**
+     * Each column's value, where the statement reports the line.
+     */
+    public var values: [Double?]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The item, in words ("Net cash provided by operating activities").
+         */label: String, 
+        /**
+         * Each column's value, where the statement reports the line.
+         */values: [Double?]) {
+        self.label = label
+        self.values = values
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension StatementRow: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeStatementRow: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> StatementRow {
+        return
+            try StatementRow(
+                label: FfiConverterString.read(from: &buf), 
+                values: FfiConverterSequenceOptionDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: StatementRow, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterSequenceOptionDouble.write(value.values, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStatementRow_lift(_ buf: RustBuffer) throws -> StatementRow {
+    return try FfiConverterTypeStatementRow.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStatementRow_lower(_ value: StatementRow) -> RustBuffer {
+    return FfiConverterTypeStatementRow.lower(value)
+}
+
+
+/**
+ * A statement as a table: a row a line (an item), a column a date.
+ */
+public struct StatementTable: Equatable, Hashable {
+    /**
+     * "income statement, each quarter".
+     */
+    public var title: String
+    public var times: [Int64]
+    public var rows: [StatementRow]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * "income statement, each quarter".
+         */title: String, times: [Int64], rows: [StatementRow]) {
+        self.title = title
+        self.times = times
+        self.rows = rows
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension StatementTable: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeStatementTable: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> StatementTable {
+        return
+            try StatementTable(
+                title: FfiConverterString.read(from: &buf), 
+                times: FfiConverterSequenceInt64.read(from: &buf), 
+                rows: FfiConverterSequenceTypeStatementRow.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: StatementTable, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterSequenceInt64.write(value.times, into: &buf)
+        FfiConverterSequenceTypeStatementRow.write(value.rows, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStatementTable_lift(_ buf: RustBuffer) throws -> StatementTable {
+    return try FfiConverterTypeStatementTable.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStatementTable_lower(_ value: StatementTable) -> RustBuffer {
+    return FfiConverterTypeStatementTable.lower(value)
+}
+
+
 /**
  * What a sync did.
  */
@@ -2339,6 +2472,81 @@ fileprivate struct FfiConverterSequenceTypeMoneyCounted: FfiConverterRustBuffer 
         return seq
     }
 }
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeStatementRow: FfiConverterRustBuffer {
+    typealias SwiftType = [StatementRow]
+
+    public static func write(_ value: [StatementRow], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeStatementRow.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [StatementRow] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [StatementRow]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeStatementRow.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeStatementTable: FfiConverterRustBuffer {
+    typealias SwiftType = [StatementTable]
+
+    public static func write(_ value: [StatementTable], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeStatementTable.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [StatementTable] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [StatementTable]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeStatementTable.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceOptionDouble: FfiConverterRustBuffer {
+    typealias SwiftType = [Double?]
+
+    public static func write(_ value: [Double?], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterOptionDouble.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Double?] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Double?]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterOptionDouble.read(from: &buf))
+        }
+        return seq
+    }
+}
 private let UNIFFI_RUST_FUTURE_POLL_READY: Int8 = 0
 private let UNIFFI_RUST_FUTURE_POLL_WAKE: Int8 = 1
 
@@ -2453,6 +2661,20 @@ public func libraryMoneyCounted() -> [MoneyCounted]  {
 })
 }
 /**
+ * `ticker`'s statements as the library types them, each a table of its
+ * latest eight: its income statement's quarters (a 10-K's year left out:
+ * its fourth quarter isn't filed), its balance sheet's quarter ends, its
+ * cash flows' years (a 10-Q's are its year to date). Apple's, NVIDIA's,
+ * Tesla's, Berkshire's and Goldman's; none for others.
+ */
+public func libraryStatements(ticker: String) -> [StatementTable]  {
+    return try!  FfiConverterSequenceTypeStatementTable.lift(try! rustCall() {
+    uniffi_equities_apple_fn_func_library_statements(
+        FfiConverterString.lower(ticker),$0
+    )
+})
+}
+/**
  * The budget when the app sets none (exported, so the app and the store
  * agree).
  */
@@ -2491,6 +2713,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_func_library_money_counted() != 60590) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_func_library_statements() != 21009) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_func_default_cache_budget() != 35887) {
