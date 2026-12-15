@@ -1268,19 +1268,20 @@ public func FfiConverterTypeSyncProgress_lower(_ value: SyncProgress) -> UInt64 
 /**
  * A chart of a company's breakdowns, as the library composes it: its
  * title ("revenue by product, each quarter", "Data Center revenue by part,
- * each quarter"), whether its figures are percents (a margin) rather than
- * money, and its lines, largest first by the latest quarter.
+ * each quarter", "deliveries by model, each quarter"), what its figures
+ * count, and its lines, largest first by the latest quarter (another
+ * measure's in its revenue's order).
  */
 public struct BreakdownPanel: Equatable, Hashable {
     public var title: String
-    public var percent: Bool
+    public var unit: PanelUnit
     public var lines: [LibrarySeries]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(title: String, percent: Bool, lines: [LibrarySeries]) {
+    public init(title: String, unit: PanelUnit, lines: [LibrarySeries]) {
         self.title = title
-        self.percent = percent
+        self.unit = unit
         self.lines = lines
     }
 
@@ -1301,14 +1302,14 @@ public struct FfiConverterTypeBreakdownPanel: FfiConverterRustBuffer {
         return
             try BreakdownPanel(
                 title: FfiConverterString.read(from: &buf), 
-                percent: FfiConverterBool.read(from: &buf), 
+                unit: FfiConverterTypePanelUnit.read(from: &buf), 
                 lines: FfiConverterSequenceTypeLibrarySeries.read(from: &buf)
         )
     }
 
     public static func write(_ value: BreakdownPanel, into buf: inout [UInt8]) {
         FfiConverterString.write(value.title, into: &buf)
-        FfiConverterBool.write(value.percent, into: &buf)
+        FfiConverterTypePanelUnit.write(value.unit, into: &buf)
         FfiConverterSequenceTypeLibrarySeries.write(value.lines, into: &buf)
     }
 }
@@ -1768,6 +1769,84 @@ public func FfiConverterTypeLocalError_lift(_ buf: RustBuffer) throws -> LocalEr
 public func FfiConverterTypeLocalError_lower(_ value: LocalError) -> RustBuffer {
     return FfiConverterTypeLocalError.lower(value)
 }
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * What a panel's figures count (lib's breakdown::Unit): money, percent
+ * (a margin), or units (vehicles delivered).
+ */
+
+public enum PanelUnit: Equatable, Hashable {
+    
+    case money
+    case percent
+    case units
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PanelUnit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePanelUnit: FfiConverterRustBuffer {
+    typealias SwiftType = PanelUnit
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PanelUnit {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .money
+        
+        case 2: return .percent
+        
+        case 3: return .units
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PanelUnit, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .money:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .percent:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .units:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePanelUnit_lift(_ buf: RustBuffer) throws -> PanelUnit {
+    return try FfiConverterTypePanelUnit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePanelUnit_lower(_ value: PanelUnit) -> RustBuffer {
+    return FfiConverterTypePanelUnit.lower(value)
+}
+
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
