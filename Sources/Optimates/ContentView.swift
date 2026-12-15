@@ -235,6 +235,9 @@ struct PanelSpec {
     let lines: [(String, Source)]
     var format: Format? = nil   // money in the company's currency unless set
     var log = false
+    /// Under the tab's "More charts", closed by default: what answers a
+    /// question the tab's first charts already answer in brief.
+    var more = false
 }
 
 /// The panels of equities.json for one company, stocks and flows on two
@@ -341,18 +344,21 @@ struct Dashboard: View {
             ("market cap", .market(.marketCap)),
             ("the model's: " + (models.first { $0.name == chosenModel }?.description_p ?? chosenModel), .valuation(chosenModel)),
             ("book value", pit(.stockholdersEquity)),
-        ], log: true),
+        ], log: true, more: true),
     ] + companyPanels(.stock) + [
+        // What it owns and owes, its cash among them; the rest of the
+        // balance sheet under "More charts".
         PanelSpec(title: "equity and debt", lines: [
             ("total assets", pit(.totalAssets)),
             ("total liabilities", pit(.totalLiabilities)),
             ("stockholders' equity", pit(.stockholdersEquity)),
             ("total debt", pit(.totalDebt)),
+            ("cash", pit(.cashAndCashEquivalents)),
         ]),
         PanelSpec(title: "cash", lines: [
             ("cash", pit(.cashAndCashEquivalents)),
             ("marketable securities", pit(.marketableSecurities)),
-        ]),
+        ], more: true),
         // Every company's: what its operations tie up, and what its
         // suppliers finance.
         PanelSpec(title: "working capital", lines: [
@@ -361,12 +367,12 @@ struct Dashboard: View {
             ("receivables", pit(.accountsReceivableNet)),
             ("inventories", pit(.inventories)),
             ("payables", pit(.accountsPayable)),
-        ]),
+        ], more: true),
         PanelSpec(title: "long-lived assets", lines: [
             ("property and equipment", pit(.propertyAndEquipmentNet)),
             ("goodwill", pit(.goodwill)),
             ("intangibles", pit(.intangibleAssetsNet)),
-        ]),
+        ], more: true),
         // No chart of the market over the model: tested, it predicts nothing
         // beyond the Fama-French factors (VALUATION.md, "The test"), so
         // read as cheap or dear it would mislead. Nor of r and ω over time:
@@ -431,6 +437,15 @@ struct Dashboard: View {
         return lead + specs.filter { s in !lead.contains { $0.title == s.title } }
     }
 
+    /// A tab's charts in view and under "More charts": a chart a standout
+    /// points to stays in view, wherever it would be.
+    private func split(_ specs: [PanelSpec]) -> (shown: [PanelSpec], more: [PanelSpec]) {
+        let first = standoutList.filter { $0.side == side }.map(\.chart)
+        let standing = { (s: PanelSpec) in first.contains { s.title.hasPrefix($0) } }
+        let ordered = ordered(specs)
+        return (ordered.filter { !$0.more || standing($0) }, ordered.filter { $0.more && !standing($0) })
+    }
+
     @ViewBuilder private var characteristicsLine: some View {
         if let breakpoints, let p = placement {
             let parts = [("size", p.size), ("book-to-market", p.bookToMarket), ("profitability", p.profitability), ("investment", p.investment)]
@@ -486,7 +501,7 @@ struct Dashboard: View {
     /// The lead's charts: the library's breakdowns, and for an asset
     /// manager its return on equity after them (moved from Flows).
     private func leadPanels(_ business: Business) -> [PanelSpec] {
-        business == .assetManager ? productLinePanels + [returnOnEquity] : productLinePanels
+        business == .assetManager ? productLinePanels + [returnOnEquity()] : productLinePanels
     }
 
     /// How a library panel's figures read: in dollars, in percent (a
@@ -586,27 +601,28 @@ struct Dashboard: View {
             ("buybacks", flow(.paymentsRelatedToRepurchasesOfCommonStock)),
             ("dividends", flow(.dividendsPaid)),
         ]),
+        // Its people are the card's at the top (PeopleCard), not charts.
+        // What it earns, in view; where the cash goes, under "More charts".
         PanelSpec(title: "cash", lines: [
             ("operating", flow(.netCashProvidedByOperatingActivities)),
             ("investing", flow(.netCashUsedInInvestingActivities)),
             ("financing", flow(.netCashUsedInFinancingActivities)),
-        ]),
-        // Its people are the card's at the top (PeopleCard), not charts.
+        ], more: true),
         PanelSpec(title: "investment", lines: [
             ("capex", flow(.purchasesRelatedToPropertyAndEquipmentAndIntangibleAssets)),
             ("depreciation and amortization", flow(.depreciationAndAmoritization)),
             ("acquisitions", flow(.acquisitionsNetOfCashAcquired)),
-        ]),
-    ] + (leadsWithReturnOnEquity ? [] : [returnOnEquity]) }
+        ], more: true),
+    ] + (leadsWithReturnOnEquity ? [] : [returnOnEquity(more: true)]) }
 
     /// Return on equity and earnings yield, always the last four quarters
-    /// whatever the period picked: last on Flows, or in an asset manager's
-    /// lead.
-    private var returnOnEquity: PanelSpec {
+    /// whatever the period picked: under Flows' "More charts", or in an
+    /// asset manager's lead.
+    private func returnOnEquity(more: Bool = false) -> PanelSpec {
         PanelSpec(title: "return on equity and earnings yield (last four quarters)", lines: [
             ("return on equity", .market(.returnOnEquity)),
             ("earnings yield", .market(.earningsYield)),
-        ], format: .percent)
+        ], format: .percent, more: more)
     }
 
     /// Whether the lead shows return on equity (an asset manager's does).
@@ -716,8 +732,21 @@ struct Dashboard: View {
                     // couldn't be reached): where its figures are from.
                     Text(notUpdated).font(.caption).foregroundStyle(.secondary)
                 }
-                ForEach(ordered(side == .stocks ? stocks : flows), id: \.title) { spec in
+                let tab = split(side == .stocks ? stocks : flows)
+                ForEach(tab.shown, id: \.title) { spec in
                     chart(spec, on: side.rawValue)
+                }
+                if !tab.more.isEmpty {
+                    DisclosureGroup {
+                        VStack(alignment: .leading, spacing: 24) {
+                            ForEach(tab.more, id: \.title) { spec in
+                                chart(spec, on: side.rawValue)
+                            }
+                        }
+                        .padding(.top, 12)
+                    } label: {
+                        Text("More charts (\(tab.more.count))").font(.callout)
+                    }
                 }
             }
             .padding()
