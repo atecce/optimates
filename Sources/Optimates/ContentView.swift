@@ -442,29 +442,35 @@ struct Dashboard: View {
     }
 
     /// This company's operating metrics' charts (Companies.swift), first on
-    /// Flows; then its product lines' and geographies', unless it's an
-    /// operator, whose page leads with them (operations).
+    /// Flows; then its product lines' and geographies', unless its page
+    /// leads with them (lead).
     private var metricPanels: [PanelSpec] {
         CompanyPages.page(for: ticker).metricPanels.map { p in
             PanelSpec(title: p.title, lines: p.lines.map { ($0.0, .metric($0.1)) }, format: .ratio)
-        } + (business == .operator ? [] : productLinePanels)
+        } + (leads ? [] : productLinePanels)
     }
 
     /// What the company does with its capital, as the library declares it
     /// (library_business): none for a company it doesn't carry.
     private var business: Business? { libraryBusiness(ticker: ticker) }
 
-    /// An operator's page leads with how it makes its money, on either tab:
-    /// revenue by product line and by geography, the margins it earns and
-    /// its operating income, each quarter (productLinePanels).
-    @ViewBuilder private var operations: some View {
-        if business == .operator {
-            let specs = productLinePanels
-            if !specs.isEmpty {
-                VStack(alignment: .leading, spacing: 24) {
-                    Text("What it sells, where, and what it earns on it")
-                        .font(.headline)
-                    ForEach(specs, id: \.title) { spec in chart(spec, on: "operations") }
+    /// Whether the page leads with the library's breakdowns: for a company
+    /// whose business it declares and whose tables it types.
+    private var leads: Bool { business != nil && !libraryBreakdownPanels(ticker: ticker).isEmpty }
+
+    /// A company's page leads with what it is, on either tab. An operator:
+    /// how it makes its money, revenue by product line and by geography,
+    /// the margins it earns and its operating income, each quarter. An
+    /// asset manager: what it holds, by industry and by company, and what
+    /// its businesses earn beside its investment gains.
+    @ViewBuilder private var lead: some View {
+        if leads, let business {
+            VStack(alignment: .leading, spacing: 24) {
+                Text(business == .operator ? "What it sells, where, and what it earns on it"
+                                           : "What it holds, and what its businesses earn")
+                    .font(.headline)
+                ForEach(productLinePanels, id: \.title) { spec in
+                    chart(spec, on: business == .operator ? "operations" : "portfolio")
                 }
             }
         }
@@ -611,9 +617,11 @@ struct Dashboard: View {
             VStack(alignment: .leading, spacing: 24) {
                 // The owner's own position first, where they hold or traded it.
                 if let position { PositionCard(position: position, price: latestClose) }
-                // An operator's product lines, geographies, margins and
-                // operating income, before anything else of the company.
-                operations
+                // What the company is, before anything else of it: an
+                // operator's product lines, geographies, margins and
+                // operating income; an asset manager's holdings and its
+                // businesses' earnings.
+                lead
                 // What this company's page adds: its report, its own views
                 // (Companies.swift).
                 CompanyBranches(page: CompanyPages.page(for: ticker))

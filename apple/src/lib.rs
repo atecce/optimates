@@ -96,13 +96,15 @@ impl LibrarySeries {
 }
 
 /// The library's typed breakdowns of `ticker` (lib's companies' series):
-/// Apple's, NVIDIA's, Tesla's; none for others.
+/// Apple's, NVIDIA's, Tesla's products, regions and segments; Berkshire's
+/// holdings and its businesses' earnings; none for others.
 fn library_series(ticker: &str) -> Vec<equities::breakdown::Series> {
-    use equities::companies::{aapl, nvda, tsla};
+    use equities::companies::{aapl, brk, nvda, tsla};
     match ticker.to_uppercase().as_str() {
         "AAPL" => aapl::breakdowns::series(),
         "NVDA" => nvda::breakdowns::series(),
         "TSLA" => tsla::breakdowns::series(),
+        "BRK-A" | "BRK-B" | "BRK.A" | "BRK.B" | "BRK/A" | "BRK/B" => brk::holdings::series(),
         _ => Vec::new(),
     }
 }
@@ -162,7 +164,7 @@ pub fn library_business(ticker: String) -> Option<Business> {
         "AAPL" => 320193,
         "NVDA" => 1045810,
         "TSLA" => 1318605,
-        "BRK-A" | "BRK-B" | "BRK.A" | "BRK.B" => 1067983,
+        "BRK-A" | "BRK-B" | "BRK.A" | "BRK.B" | "BRK/A" | "BRK/B" => 1067983,
         "GS" => 886982,
         "JPM" => 19617,
         _ => return None,
@@ -394,6 +396,9 @@ mod tests {
         assert_eq!(library_business("BRK-B".into()), Some(AssetManager));
         assert_eq!(library_business("JPM".into()), Some(AssetManager));
         assert_eq!(library_business("MSFT".into()), None);
+        let berkshire = super::library_breakdown_panels("BRK-B".into());
+        assert!(berkshire.iter().any(|p| p.unit == super::PanelUnit::Money && p.title == "holdings at fair value by industry, each quarter"),
+                "{:?}", berkshire.iter().map(|p| &p.title).collect::<Vec<_>>());
     }
 
     /// Where the closes are compiled in (this workspace's
