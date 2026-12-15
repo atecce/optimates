@@ -1597,6 +1597,78 @@ public func FfiConverterTypeSyncSummary_lower(_ value: SyncSummary) -> RustBuffe
     return FfiConverterTypeSyncSummary.lower(value)
 }
 
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * What a company does with its capital (lib's company::Business), which
+ * decides what its page leads with: an operator's product lines,
+ * geographies, margins and operating income; an asset manager's portfolio.
+ */
+
+public enum Business: Equatable, Hashable {
+    
+    case `operator`
+    case assetManager
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Business: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBusiness: FfiConverterRustBuffer {
+    typealias SwiftType = Business
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Business {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .`operator`
+        
+        case 2: return .assetManager
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: Business, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .`operator`:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .assetManager:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBusiness_lift(_ buf: RustBuffer) throws -> Business {
+    return try FfiConverterTypeBusiness.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBusiness_lower(_ value: Business) -> RustBuffer {
+    return FfiConverterTypeBusiness.lower(value)
+}
+
+
 
 /**
  * Why the local store couldn't do what was asked.
@@ -1812,6 +1884,30 @@ fileprivate struct FfiConverterOptionTypeHabit: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeHabit.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeBusiness: FfiConverterRustBuffer {
+    typealias SwiftType = Business?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeBusiness.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeBusiness.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -2141,6 +2237,17 @@ public func libraryBreakdowns(ticker: String) -> [LibrarySeries]  {
 })
 }
 /**
+ * `ticker`'s business, as the library's module for it declares it; none
+ * for a company the library doesn't carry.
+ */
+public func libraryBusiness(ticker: String) -> Business?  {
+    return try!  FfiConverterOptionTypeBusiness.lift(try! rustCall() {
+    uniffi_equities_apple_fn_func_library_business(
+        FfiConverterString.lower(ticker),$0
+    )
+})
+}
+/**
  * A kept listing's issuer, the source its reports are from, and the
  * issuer's id in the store: an SEC filer's (by CIK) from EDGAR, a Taiwan
  * company's (by MOPS code) from MOPS, a Japanese company's (by EDINET
@@ -2186,6 +2293,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_func_library_breakdowns() != 7206) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_func_library_business() != 36788) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_func_library_carries() != 3458) {
