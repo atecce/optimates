@@ -105,7 +105,13 @@ fn library_series(ticker: &str) -> Vec<equities::breakdown::Series> {
         "AAPL" => aapl::breakdowns::series(),
         "NVDA" => nvda::breakdowns::series(),
         "TSLA" => tsla::breakdowns::series(),
-        "BRK-A" | "BRK-B" | "BRK.A" | "BRK.B" | "BRK/A" | "BRK/B" => brk::holdings::series(),
+        "BRK-A" | "BRK-B" | "BRK.A" | "BRK.B" | "BRK/A" | "BRK/B" => {
+            // What it holds and owes its policyholders (its balance sheets),
+            // then its holdings and its businesses' earnings.
+            let mut all = brk::statements::series();
+            all.extend(brk::holdings::series());
+            all
+        }
         "JPM" => jpm::statements::series(),
         "GS" => gs::breakdowns::series(),
         _ => Vec::new(),
@@ -425,8 +431,10 @@ mod tests {
         assert_eq!(library_business("JPM".into()), Some(AssetManager));
         assert_eq!(library_business("MSFT".into()), None);
         let berkshire = super::library_breakdown_panels("BRK-B".into());
-        assert!(berkshire.iter().any(|p| p.unit == super::PanelUnit::Money && p.title == "holdings at fair value by industry, each quarter"),
-                "{:?}", berkshire.iter().map(|p| &p.title).collect::<Vec<_>>());
+        let titles: Vec<&str> = berkshire.iter().map(|p| p.title.as_str()).collect();
+        // What it holds, its float, its holdings, then what its businesses earn.
+        assert_eq!(&titles[..3], ["assets by kind, each quarter", "float by kind, each quarter", "holdings at fair value by industry, each quarter"], "{titles:?}");
+        assert!(berkshire.iter().all(|p| p.unit == super::PanelUnit::Money));
         for bank in ["JPM", "GS"] {
             assert_eq!(super::library_business(bank.into()), Some(AssetManager), "{bank}");
         }
