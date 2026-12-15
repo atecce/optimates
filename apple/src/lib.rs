@@ -74,31 +74,70 @@ pub fn library_carries(ticker: String) -> bool {
 }
 
 /// One of a company's breakdowns from the library: its chart name
-/// ("revenue:product=iPhone") and each quarter's end (seconds since 1970)
-/// and figure.
+/// ("revenue:product=iPhone"), the line as people name it ("iPhone"), and
+/// each quarter's end (seconds since 1970) and figure.
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct LibrarySeries {
     pub name: String,
+    pub label: String,
     pub times: Vec<i64>,
     pub values: Vec<f64>,
 }
 
+impl LibrarySeries {
+    fn of(s: &equities::breakdown::Series) -> LibrarySeries {
+        LibrarySeries {
+            name: s.charted_name(),
+            label: s.name.to_string(),
+            times: s.quarters.iter().map(|(d, _)| d.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp()).collect(),
+            values: s.quarters.iter().map(|(_, v)| *v).collect(),
+        }
+    }
+}
+
+/// The library's typed breakdowns of `ticker` (lib's companies' series):
+/// Apple's, NVIDIA's, Tesla's; none for others.
+fn library_series(ticker: &str) -> Vec<equities::breakdown::Series> {
+    use equities::companies::{aapl, nvda, tsla};
+    match ticker.to_uppercase().as_str() {
+        "AAPL" => aapl::breakdowns::series(),
+        "NVDA" => nvda::breakdowns::series(),
+        "TSLA" => tsla::breakdowns::series(),
+        _ => Vec::new(),
+    }
+}
+
 /// `ticker`'s revenue (and income, margin) by product, region and segment,
-/// each quarter, from the library's own filed tables (lib's companies'
-/// breakdowns): Apple's, NVIDIA's, Tesla's; none for others.
+/// each quarter, from the library's own filed tables, typed (lib's
+/// crate::breakdown): Apple's, NVIDIA's, Tesla's; none for others.
 #[uniffi::export]
 pub fn library_breakdowns(ticker: String) -> Vec<LibrarySeries> {
-    use equities::companies::{aapl, nvda, tsla};
-    let found = match ticker.to_uppercase().as_str() {
-        "AAPL" => aapl::breakdowns(),
-        "NVDA" => nvda::breakdowns(),
-        "TSLA" => tsla::breakdowns(),
-        _ => Vec::new(),
-    };
-    found.into_iter().map(|(name, quarters)| LibrarySeries {
-        name,
-        times: quarters.iter().map(|(d, _)| d.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp()).collect(),
-        values: quarters.iter().map(|(_, v)| *v).collect(),
+    library_series(&ticker).iter().map(LibrarySeries::of).collect()
+}
+
+/// A chart of a company's breakdowns, as the library composes it: its
+/// title ("revenue by product, each quarter", "Data Center revenue by part,
+/// each quarter"), whether its figures are percents (a margin) rather than
+/// money, and its lines, largest first by the latest quarter.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct BreakdownPanel {
+    pub title: String,
+    pub percent: bool,
+    pub lines: Vec<LibrarySeries>,
+}
+
+/// `ticker`'s breakdown charts from the library (lib's breakdown::panels):
+/// one per measure and axis, one per line's parts (NVIDIA's data center),
+/// the lines it stopped filing left out. The view model of the company's
+/// product line, geography and segment charts, for the companies the
+/// library carries; none for others.
+#[uniffi::export]
+pub fn library_breakdown_panels(ticker: String) -> Vec<BreakdownPanel> {
+    use equities::breakdown::{panels, Measure};
+    panels(&library_series(&ticker)).iter().map(|p| BreakdownPanel {
+        title: p.title(),
+        percent: p.measure == Measure::GrossMargin,
+        lines: p.lines.iter().map(LibrarySeries::of).collect(),
     }).collect()
 }
 
@@ -301,6 +340,26 @@ impl LocalStore {
 #[cfg(test)]
 mod tests {
     use super::compiled_prices;
+
+    /// The breakdown charts the library composes: Apple's by product and
+    /// by region, its regions' operating income; Tesla's segments'
+    /// margins in percent; none for a company it doesn't carry. Each line's
+    /// chart name is the one library_breakdowns puts its points under.
+    #[test]
+    fn breakdown_panels() {
+        let apple = super::library_breakdown_panels("AAPL".into());
+        let titles: Vec<&str> = apple.iter().map(|p| p.title.as_str()).collect();
+        for t in ["revenue by product, each quarter", "revenue by geography, each quarter", "operating income by geography, each quarter"] {
+            assert!(titles.contains(&t), "{titles:?}");
+        }
+        let products = apple.iter().find(|p| p.title.starts_with("revenue by product")).unwrap();
+        assert_eq!(products.lines[0].label, "iPhone");
+        assert!(products.lines.iter().all(|l| l.name == format!("revenue:product={}", l.label)));
+        assert!(!products.lines.iter().any(|l| l.label == "iPod"));
+        let tesla = super::library_breakdown_panels("tsla".into());
+        assert!(tesla.iter().any(|p| p.percent && p.title == "gross margin (%) by segment, each quarter"));
+        assert!(super::library_breakdown_panels("MSFT".into()).is_empty());
+    }
 
     /// Where the closes are compiled in (this workspace's
     /// .cargo/config.toml), Tesla's come from the library, its 5-for-1

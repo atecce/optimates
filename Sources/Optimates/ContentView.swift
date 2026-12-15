@@ -448,13 +448,25 @@ struct Dashboard: View {
         } + productLinePanels
     }
 
-    /// The lines its filings tag (lib's ixbrl): revenue, gross margin
+    /// The library's breakdowns of the companies it carries (Apple's,
+    /// NVIDIA's, Tesla's: typed in lib, read from their filed tables);
+    /// for the others, the lines their filings tag (lib's ixbrl): revenue, gross margin
     /// (where the cost is given too) and operating income, each quarter, by
     /// product, geography, business segment, or a pair of them; a panel
     /// for each, its ten largest lines first. Other axes (consolidation
     /// items, related parties) stay in the store, uncharted; lines the
     /// filings stopped tagging two years before the latest are left out.
     private var productLinePanels: [PanelSpec] {
+        // The library's own, typed, where it carries the company: its
+        // tables' lines as charts (library_breakdown_panels), whose points
+        // withLibraryBreakdowns put in the data.
+        let library = libraryBreakdownPanels(ticker: ticker)
+        if !library.isEmpty {
+            return library.map { p in
+                PanelSpec(title: p.title, lines: p.lines.map { ($0.label, .metric($0.name)) },
+                          format: p.percent ? .points : .money("USD"))
+            }
+        }
         let lines = data?["USD"] ?? [:]
         let shown: Set<String> = ["product", "geography", "segment"]
         // (measure, axes) → [(name, source, latest)]
