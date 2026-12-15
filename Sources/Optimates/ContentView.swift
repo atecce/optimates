@@ -498,6 +498,24 @@ struct Dashboard: View {
         }
     }
 
+    /// What else there is to know about the company, closed by default (as
+    /// "More charts" is): its people (each 10-K, each proxy), the
+    /// conditional factor model's tilt, the models this device learns it
+    /// with, and its percentiles among the listings.
+    @ViewBuilder private var moreAbout: some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 16) {
+                if let lines = data?["USD"] { PeopleCard(lines: lines) }
+                if let factorReading { FactorModelCard(reading: factorReading) }
+                LearnersView(page: CompanyPages.page(for: ticker), data: data)
+                characteristicsLine
+            }
+            .padding(.top, 12)
+        } label: {
+            Text("More about \(ticker.uppercased())").font(.callout)
+        }
+    }
+
     /// The lead's charts: the library's breakdowns, and for an asset
     /// manager its return on equity after them (moved from Flows).
     private func leadPanels(_ business: Business) -> [PanelSpec] {
@@ -639,24 +657,21 @@ struct Dashboard: View {
             VStack(alignment: .leading, spacing: 24) {
                 // The owner's own position first, where they hold or traded it.
                 if let position { PositionCard(position: position, price: latestClose) }
-                // What the company is, before anything else of it: an
-                // operator's product lines, geographies, margins and
-                // operating income; an asset manager's holdings and its
-                // businesses' earnings.
+                // The company in brief (Companies.swift), and what sets it
+                // apart; which valuation model fits it best is the Stocks
+                // tab's picker's.
+                CompanyBrief(page: CompanyPages.page(for: ticker), data: data)
+                StandoutsView(standouts: standoutList)
+                // What the company is: an operator's product lines,
+                // geographies, margins and operating income; an asset
+                // manager's holdings and its businesses' earnings.
                 lead
                 // What this company's page adds: its report, its own views
                 // (Companies.swift).
                 CompanyBranches(page: CompanyPages.page(for: ticker))
-                // Every company's people at a glance (Companies.swift).
-                if let lines = data?["USD"] { PeopleCard(lines: lines) }
-                CompanyBrief(page: CompanyPages.page(for: ticker), data: data)
-                LearnersView(page: CompanyPages.page(for: ticker), data: data)
-                // Every company's (Companies.swift): the conditional factor model's tilt.
-                if let factorReading { FactorModelCard(reading: factorReading) }
-                // Every company's (Companies.swift): what sets it apart,
-                // and which models value it best.
-                StandoutsView(standouts: standoutList)
-                ModelFitsView(fits: modelFits, describe: describeModel, chosen: $chosenModel)
+                // The rest about it, closed: its people, its factor tilt,
+                // what learns it, its percentiles.
+                moreAbout
                 Picker("Side", selection: $side) {
                     ForEach(Side.allCases) { Text($0.rawValue.capitalized).tag($0) }
                 }
@@ -686,7 +701,9 @@ struct Dashboard: View {
                         }, id: \.name) { m in
                             let all = "typically ×" + m.typicalError.formatted(.number.precision(.fractionLength(2)))
                             if let fit = fits.first(where: { $0.name == m.name }) {
-                                Text("\(m.description_p) (×\(fit.typical.formatted(.number.precision(.fractionLength(2)))) here, \(all))").tag(m.name)
+                                // Here: its typical error and which way it leans.
+                                let here = "×\(fit.typical.formatted(.number.precision(.fractionLength(2)))) here" + (lean(fit).map { ", \($0)" } ?? "")
+                                Text("\(m.description_p) (\(here); \(all))").tag(m.name)
                             } else {
                                 Text("\(m.description_p) (\(all))").tag(m.name)
                             }
@@ -700,7 +717,6 @@ struct Dashboard: View {
                 if side == .stocks { valuationModel }
                 // And price-to-earnings, first on Flows.
                 if side == .flows { earningsModel }
-                if side == .stocks { characteristicsLine }
                 if side == .stocks, models.isEmpty, let first = deviceModels.first {
                     // Valued here: each published model's value today, and
                     // the market's over it.

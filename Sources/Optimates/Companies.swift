@@ -456,50 +456,13 @@ struct StandoutsView: View {
     }
 }
 
-/// Which backtested models value this company best (equities'
-/// rank_models over its own month-ends): each one's typical error and
-/// which way it leans; a tap shows it on the charts.
-struct ModelFitsView: View {
-    let fits: [ModelFit]
-    let describe: (String) -> String
-    @Binding var chosen: String
-    @State private var all = false
-
-    var body: some View {
-        if !fits.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Which models fit").font(.headline)
-                Text("Each valuation model's typical error against this company's market value, over the month-ends it valued it, best first. A tap charts it. Choosing a company's model by its own record beats one model for every company, out of sample: 1.50× typical error against 1.58× across 442 companies, 1.30× against 1.45× for financials (the Machine learning report).")
-                    .font(.caption).foregroundStyle(.secondary)
-                ForEach(Array((all ? fits : Array(fits.prefix(4))).enumerated()), id: \.element.name) { i, f in
-                    Button { chosen = f.name } label: {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("\(i + 1)").font(.caption).foregroundStyle(.secondary).frame(width: 16, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(describe(f.name)).font(.subheadline).foregroundStyle(.primary).multilineTextAlignment(.leading)
-                                Text(lean(f) + " · \(f.months) months").font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Text("×\(f.typical.formatted(.number.precision(.fractionLength(2))))").monospacedDigit().bold()
-                            if f.name == chosen { Image(systemName: "checkmark").font(.caption).foregroundStyle(.tint) }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                    .buttonStyle(.plain)
-                }
-                if fits.count > 4 {
-                    Button(all ? "The best four" : "All \(fits.count)") { all.toggle() }.font(.caption)
-                }
-            }
-        }
-    }
-
-    /// Which way a model leans: its mean log(model / market).
-    private func lean(_ f: ModelFit) -> String {
-        let m = exp(f.bias)
-        if abs(f.bias) < 0.05 { return "no lean" }
-        return m < 1 ? "values it \(Int(((1 - m) * 100).rounded()))% below the market" : "values it \(Int(((m - 1) * 100).rounded()))% above the market"
-    }
+/// Which way a model leans on a company, from its record (equities'
+/// rank_models: its mean log(model / market)): "12% low", "8% high", or
+/// none within 5%.
+func lean(_ f: ModelFit) -> String? {
+    let m = exp(f.bias)
+    if abs(f.bias) < 0.05 { return nil }
+    return m < 1 ? "\(Int(((1 - m) * 100).rounded()))% low" : "\(Int(((m - 1) * 100).rounded()))% high"
 }
 
 /// A chart of a company's operating metrics, its lines by metric name.
