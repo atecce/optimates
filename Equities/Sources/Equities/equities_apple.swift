@@ -1266,19 +1266,85 @@ public func FfiConverterTypeSyncProgress_lower(_ value: SyncProgress) -> UInt64 
 
 
 /**
+ * A chart of a company's breakdowns, as the library composes it: its
+ * title ("revenue by product, each quarter", "Data Center revenue by part,
+ * each quarter"), whether its figures are percents (a margin) rather than
+ * money, and its lines, largest first by the latest quarter.
+ */
+public struct BreakdownPanel: Equatable, Hashable {
+    public var title: String
+    public var percent: Bool
+    public var lines: [LibrarySeries]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(title: String, percent: Bool, lines: [LibrarySeries]) {
+        self.title = title
+        self.percent = percent
+        self.lines = lines
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension BreakdownPanel: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBreakdownPanel: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> BreakdownPanel {
+        return
+            try BreakdownPanel(
+                title: FfiConverterString.read(from: &buf), 
+                percent: FfiConverterBool.read(from: &buf), 
+                lines: FfiConverterSequenceTypeLibrarySeries.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: BreakdownPanel, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterBool.write(value.percent, into: &buf)
+        FfiConverterSequenceTypeLibrarySeries.write(value.lines, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBreakdownPanel_lift(_ buf: RustBuffer) throws -> BreakdownPanel {
+    return try FfiConverterTypeBreakdownPanel.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBreakdownPanel_lower(_ value: BreakdownPanel) -> RustBuffer {
+    return FfiConverterTypeBreakdownPanel.lower(value)
+}
+
+
+/**
  * One of a company's breakdowns from the library: its chart name
- * ("revenue:product=iPhone") and each quarter's end (seconds since 1970)
- * and figure.
+ * ("revenue:product=iPhone"), the line as people name it ("iPhone"), and
+ * each quarter's end (seconds since 1970) and figure.
  */
 public struct LibrarySeries: Equatable, Hashable {
     public var name: String
+    public var label: String
     public var times: [Int64]
     public var values: [Double]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(name: String, times: [Int64], values: [Double]) {
+    public init(name: String, label: String, times: [Int64], values: [Double]) {
         self.name = name
+        self.label = label
         self.times = times
         self.values = values
     }
@@ -1300,6 +1366,7 @@ public struct FfiConverterTypeLibrarySeries: FfiConverterRustBuffer {
         return
             try LibrarySeries(
                 name: FfiConverterString.read(from: &buf), 
+                label: FfiConverterString.read(from: &buf), 
                 times: FfiConverterSequenceInt64.read(from: &buf), 
                 values: FfiConverterSequenceDouble.read(from: &buf)
         )
@@ -1307,6 +1374,7 @@ public struct FfiConverterTypeLibrarySeries: FfiConverterRustBuffer {
 
     public static func write(_ value: LibrarySeries, into buf: inout [UInt8]) {
         FfiConverterString.write(value.name, into: &buf)
+        FfiConverterString.write(value.label, into: &buf)
         FfiConverterSequenceInt64.write(value.times, into: &buf)
         FfiConverterSequenceDouble.write(value.values, into: &buf)
     }
@@ -1927,6 +1995,31 @@ fileprivate struct FfiConverterSequenceTypeVisit: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeBreakdownPanel: FfiConverterRustBuffer {
+    typealias SwiftType = [BreakdownPanel]
+
+    public static func write(_ value: [BreakdownPanel], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeBreakdownPanel.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [BreakdownPanel] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [BreakdownPanel]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeBreakdownPanel.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeLibrarySeries: FfiConverterRustBuffer {
     typealias SwiftType = [LibrarySeries]
 
@@ -2022,9 +2115,23 @@ fileprivate func uniffiFutureContinuationCallback(handle: UInt64, pollResult: In
     }
 }
 /**
+ * `ticker`'s breakdown charts from the library (lib's breakdown::panels):
+ * one per measure and axis, one per line's parts (NVIDIA's data center),
+ * the lines it stopped filing left out. The view model of the company's
+ * product line, geography and segment charts, for the companies the
+ * library carries; none for others.
+ */
+public func libraryBreakdownPanels(ticker: String) -> [BreakdownPanel]  {
+    return try!  FfiConverterSequenceTypeBreakdownPanel.lift(try! rustCall() {
+    uniffi_equities_apple_fn_func_library_breakdown_panels(
+        FfiConverterString.lower(ticker),$0
+    )
+})
+}
+/**
  * `ticker`'s revenue (and income, margin) by product, region and segment,
- * each quarter, from the library's own filed tables (lib's companies'
- * breakdowns): Apple's, NVIDIA's, Tesla's; none for others.
+ * each quarter, from the library's own filed tables, typed (lib's
+ * crate::breakdown): Apple's, NVIDIA's, Tesla's; none for others.
  */
 public func libraryBreakdowns(ticker: String) -> [LibrarySeries]  {
     return try!  FfiConverterSequenceTypeLibrarySeries.lift(try! rustCall() {
@@ -2075,7 +2182,10 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_equities_apple_checksum_func_library_breakdowns() != 50983) {
+    if (uniffi_equities_apple_checksum_func_library_breakdown_panels() != 53136) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_func_library_breakdowns() != 7206) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_func_library_carries() != 3458) {
