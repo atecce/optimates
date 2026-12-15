@@ -176,6 +176,89 @@ pub struct MoneyCounted {
     pub m2: Vec<f64>,
 }
 
+/// A statement as a table: a row a line (an item), a column a date.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct StatementTable {
+    /// "income statement, each quarter".
+    pub title: String,
+    pub times: Vec<i64>,
+    pub rows: Vec<StatementRow>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct StatementRow {
+    /// The item, in words ("Net cash provided by operating activities").
+    pub label: String,
+    /// Each column's value, where the statement reports the line.
+    pub values: Vec<Option<f64>>,
+}
+
+/// An item's name in words: "NetCashProvidedByOperatingActivities", "Net
+/// cash provided by operating activities".
+fn item_words(item: equities::item::Item) -> String {
+    let name = format!("{item:?}");
+    let mut out = String::new();
+    for (i, c) in name.chars().enumerate() {
+        if c.is_uppercase() && i > 0 { out.push(' '); out.extend(c.to_lowercase()) } else { out.push(c) }
+    }
+    out
+}
+
+/// One statement's last `columns` periods of the kind `keep` takes, as a
+/// table: its rows in the order the latest reports them.
+fn statement_table(title: &str, statements: Vec<Vec<equities::item::Reported>>, keep: impl Fn(equities::Period) -> bool, columns: usize) -> Option<StatementTable> {
+    let mut kept: Vec<Vec<equities::item::Reported>> = statements.into_iter()
+        .filter(|s| s.first().is_some_and(|r| keep(r.p))).collect();
+    kept.sort_by_key(|s| s[0].date);
+    let kept: Vec<_> = kept.split_off(kept.len().saturating_sub(columns));
+    let last = kept.last()?;
+    let mut items: Vec<equities::item::Item> = last.iter().map(|r| r.item).collect();
+    for s in &kept { for r in s { if !items.contains(&r.item) { items.push(r.item) } } }
+    Some(StatementTable {
+        title: title.to_string(),
+        times: kept.iter().map(|s| s[0].date.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp()).collect(),
+        rows: items.iter().map(|i| StatementRow {
+            label: item_words(*i),
+            values: kept.iter().map(|s| s.iter().find(|r| r.item == *i).map(|r| r.val)).collect(),
+        }).collect(),
+    })
+}
+
+/// `ticker`'s statements as the library types them, each a table of its
+/// latest eight: its income statement's quarters (a 10-K's year left out:
+/// its fourth quarter isn't filed), its balance sheet's quarter ends, its
+/// cash flows' years (a 10-Q's are its year to date). Apple's, NVIDIA's,
+/// Tesla's, Berkshire's and Goldman's; none for others.
+#[uniffi::export]
+pub fn library_statements(ticker: String) -> Vec<StatementTable> {
+    use equities::companies::{aapl, brk, gs, nvda, tsla};
+    use equities::Period;
+    let (income, balance, flows): (Vec<_>, Vec<_>, Vec<_>) = match ticker.to_uppercase().as_str() {
+        "AAPL" => (aapl::filed::income_statements().iter().map(|s| s.reported()).collect(),
+                   aapl::filed::balance_sheets().iter().map(|s| s.reported()).collect(),
+                   aapl::filed::cash_flow_statements().iter().map(|s| s.reported()).collect()),
+        "NVDA" => (nvda::filed::income_statements().iter().map(|s| s.reported()).collect(),
+                   nvda::filed::balance_sheets().iter().map(|s| s.reported()).collect(),
+                   nvda::filed::cash_flow_statements().iter().map(|s| s.reported()).collect()),
+        "TSLA" => (tsla::filed::income_statements().iter().map(|s| s.reported()).collect(),
+                   tsla::filed::balance_sheets().iter().map(|s| s.reported()).collect(),
+                   tsla::filed::cash_flow_statements().iter().map(|s| s.reported()).collect()),
+        "GS" => (gs::filed::income_statements().iter().map(|s| s.reported()).collect(),
+                 gs::filed::balance_sheets().iter().map(|s| s.reported()).collect(),
+                 gs::filed::cash_flow_statements().iter().map(|s| s.reported()).collect()),
+        "BRK-A" | "BRK-B" | "BRK.A" | "BRK.B" | "BRK/A" | "BRK/B" =>
+            (brk::statements::income_statements().iter().map(|s| s.reported()).collect(),
+             brk::statements::balance_sheets().iter().map(|s| s.reported()).collect(),
+             brk::statements::cash_flow_statements().iter().map(|s| s.reported()).collect()),
+        _ => return Vec::new(),
+    };
+    [
+        statement_table("income statement, each quarter", income, |p| p == Period::ThreeMonths, 8),
+        statement_table("balance sheet, each quarter's end", balance, |p| p == Period::PointInTime, 8),
+        statement_table("cash flows, each year", flows, |p| p == Period::TwelveMonths, 8),
+    ].into_iter().flatten().collect()
+}
+
 /// What M1 and M2 count of the largest banks' deposits (lib's banking:
 /// their Call Reports): the ten largest together (each from when it
 /// reported: Morgan Stanley's from 1990, Goldman Sachs's from 2008), then

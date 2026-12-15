@@ -153,11 +153,13 @@ extension CompanyPage {
         }
     }
 
-    /// By default: its report, if one's been written (lib's reports), then
-    /// every report that names it (a pair, a thesis).
+    /// By default: its statements, where the library types them, its
+    /// report, if one's been written (lib's reports), then every report
+    /// that names it (a pair, a thesis).
     var branches: [CompanyBranch] {
         let t = ticker.uppercased()
-        return CompanyPages.reports
+        let statements: [CompanyBranch] = CompanyPages.hasStatements(t) ? [.statements(t)] : []
+        return statements + CompanyPages.reports
             .filter { $0.ticker == t || $0.companies.contains(t) }
             .sorted { ($0.ticker != t ? 1 : 0, $0.ticker) < ($1.ticker != t ? 1 : 0, $1.ticker) }
             .map { .report($0) }
@@ -167,34 +169,41 @@ extension CompanyPage {
 /// A view off a company's: a screen of its own, reached from a row.
 enum CompanyBranch: Identifiable {
     case report(Report)
+    /// Its statements as the library types them (Statements.swift).
+    case statements(String)
 
     var id: String {
         switch self {
         case let .report(r): "report/\(r.ticker)"
+        case let .statements(t): "statements/\(t)"
         }
     }
 
     var title: String {
         switch self {
         case let .report(r): r.title
+        case .statements: "Statements"
         }
     }
 
     var subtitle: String {
         switch self {
         case let .report(r): "Report · \(r.date)"
+        case .statements: "Income, balance sheet and cash flows, as filed"
         }
     }
 
     var systemImage: String {
         switch self {
         case .report: "doc.text"
+        case .statements: "tablecells"
         }
     }
 
     @ViewBuilder var destination: some View {
         switch self {
         case let .report(r): ReportView(report: r)
+        case let .statements(t): StatementsView(ticker: t)
         }
     }
 }
@@ -318,6 +327,7 @@ enum CompanyPages {
         "ABNB": AirbnbPage(),
         "DUOL": DuolingoPage(),
         "AAPL": ApplePage(),
+        "NVDA": NvidiaPage(),
         "BRK-B": BerkshirePage(),
         "JPM": BankPage(ticker: "JPM", tagline: "A bank: a book accumulated on a lot of leverage, deposits lent and traded"),
         "GS": BankPage(ticker: "GS", tagline: "A bank: a book accumulated on a lot of leverage, mostly trading and advising"),
@@ -343,6 +353,10 @@ enum CompanyPages {
 
     /// Whether the company has a page of its own, beyond the default.
     static func hasOwnPage(_ ticker: String) -> Bool { special[ticker.uppercased()] != nil }
+
+    /// Whether the library types the company's statements
+    /// (library_statements): its page branches to them.
+    static func hasStatements(_ ticker: String) -> Bool { !libraryStatements(ticker: ticker).isEmpty }
 
     /// Whether the library types the company's tables (library_breakdown_panels):
     /// its page leads with them, and what they show isn't drawn again.
@@ -505,6 +519,16 @@ struct ApplePage: CompanyPage {
                        features: [("operating income", .reported(.operatingIncome, .quarter)),
                                   ("revenue", .reported(.revenue, .quarter))]),
     ]}
+}
+
+/// NVIDIA: an operation that designs its chips and has them made (TSMC
+/// fabricates them), its margins a designer's; its data centers' revenue
+/// the most of it since fiscal 2024.
+struct NvidiaPage: CompanyPage {
+    let ticker = "NVDA"
+    var tagline: String? { "An operation that designs chips and has them made: its margins a designer's, most of its revenue its data centers'" }
+    var kind: CompanyKind { .operation }
+    var briefContext: String? { "A fabless chip designer: TSMC makes its chips, so its costs are what it buys and its margins are high; since fiscal 2024 most of its revenue is from data centers, sold to a few large buyers." }
 }
 
 /// Berkshire Hathaway: a book that accumulates, with little leverage; a
