@@ -441,11 +441,45 @@ struct Dashboard: View {
         }
     }
 
-    /// This company's operating metrics' charts (Companies.swift), first on Flows.
+    /// This company's operating metrics' charts (Companies.swift), first on
+    /// Flows; then its product lines' and geographies', unless it's an
+    /// operator, whose page leads with them (operations).
     private var metricPanels: [PanelSpec] {
         CompanyPages.page(for: ticker).metricPanels.map { p in
             PanelSpec(title: p.title, lines: p.lines.map { ($0.0, .metric($0.1)) }, format: .ratio)
-        } + productLinePanels
+        } + (business == .operator ? [] : productLinePanels)
+    }
+
+    /// What the company does with its capital, as the library declares it
+    /// (library_business): none for a company it doesn't carry.
+    private var business: Business? { libraryBusiness(ticker: ticker) }
+
+    /// An operator's page leads with how it makes its money, on either tab:
+    /// revenue by product line and by geography, the margins it earns and
+    /// its operating income, each quarter (productLinePanels).
+    @ViewBuilder private var operations: some View {
+        if business == .operator {
+            let specs = productLinePanels
+            if !specs.isEmpty {
+                VStack(alignment: .leading, spacing: 24) {
+                    Text("What it sells, where, and what it earns on it")
+                        .font(.headline)
+                    ForEach(specs, id: \.title) { spec in chart(spec, on: "operations") }
+                }
+            }
+        }
+    }
+
+    /// A panel of the page: its lines from the data, in the range picked.
+    private func chart(_ spec: PanelSpec, on part: String) -> some View {
+        Panel(title: "\(ticker.uppercased()) \(part): \(spec.title) (\(currency))",
+              series: spec.lines.map { name, source in
+                  Series(name: name, points: data?[currency]?[source] ?? [])
+              },
+              loading: data == nil && error == nil,
+              format: spec.format ?? .money(currency), log: spec.log,
+              range: range.dates(from: Date(timeIntervalSince1970: rangeFrom), to: Date(timeIntervalSince1970: rangeTo)),
+              selected: $selected)
     }
 
     /// The library's breakdowns of the companies it carries (Apple's,
@@ -564,6 +598,9 @@ struct Dashboard: View {
             VStack(alignment: .leading, spacing: 24) {
                 // The owner's own position first, where they hold or traded it.
                 if let position { PositionCard(position: position, price: latestClose) }
+                // An operator's product lines, geographies, margins and
+                // operating income, before anything else of the company.
+                operations
                 // What this company's page adds: its report, its own views
                 // (Companies.swift).
                 CompanyBranches(page: CompanyPages.page(for: ticker))
@@ -653,14 +690,7 @@ struct Dashboard: View {
                     Text(notUpdated).font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(ordered(side == .stocks ? stocks : flows), id: \.title) { spec in
-                    Panel(title: "\(ticker.uppercased()) \(side.rawValue): \(spec.title) (\(currency))",
-                          series: spec.lines.map { name, source in
-                              Series(name: name, points: data?[currency]?[source] ?? [])
-                          },
-                          loading: data == nil && error == nil,
-                          format: spec.format ?? .money(currency), log: spec.log,
-                          range: range.dates(from: Date(timeIntervalSince1970: rangeFrom), to: Date(timeIntervalSince1970: rangeTo)),
-                          selected: $selected)
+                    chart(spec, on: side.rawValue)
                 }
             }
             .padding()

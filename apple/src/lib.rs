@@ -141,6 +141,29 @@ pub fn library_breakdown_panels(ticker: String) -> Vec<BreakdownPanel> {
     }).collect()
 }
 
+/// What a company does with its capital (lib's company::Business), which
+/// decides what its page leads with: an operator's product lines,
+/// geographies, margins and operating income; an asset manager's portfolio.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Business { Operator, AssetManager }
+
+/// `ticker`'s business, as the library's module for it declares it; none
+/// for a company the library doesn't carry.
+#[uniffi::export]
+pub fn library_business(ticker: String) -> Option<Business> {
+    use equities::company::{business, Business as B};
+    let cik = match ticker.to_uppercase().as_str() {
+        "AAPL" => 320193,
+        "NVDA" => 1045810,
+        "TSLA" => 1318605,
+        "BRK-A" | "BRK-B" | "BRK.A" | "BRK.B" => 1067983,
+        "GS" => 886982,
+        "JPM" => 19617,
+        _ => return None,
+    };
+    business(equities::Issuer::Sec(cik)).map(|b| match b { B::Operator => Business::Operator, B::AssetManager => Business::AssetManager })
+}
+
 /// `ticker`'s closes as traded from the library itself, where it has them
 /// (Apple's, NVIDIA's, Tesla's: lib's companies' actual_closes, compiled
 /// in, with their splits), then `stored`'s for the days after: the device
@@ -359,6 +382,11 @@ mod tests {
         let tesla = super::library_breakdown_panels("tsla".into());
         assert!(tesla.iter().any(|p| p.percent && p.title == "gross margin (%) by segment, each quarter"));
         assert!(super::library_breakdown_panels("MSFT".into()).is_empty());
+        use super::{library_business, Business::*};
+        assert_eq!(library_business("aapl".into()), Some(Operator));
+        assert_eq!(library_business("BRK-B".into()), Some(AssetManager));
+        assert_eq!(library_business("JPM".into()), Some(AssetManager));
+        assert_eq!(library_business("MSFT".into()), None);
     }
 
     /// Where the closes are compiled in (this workspace's
