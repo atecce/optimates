@@ -94,41 +94,18 @@ extension CompanyPage {
     /// Its kind's panels, then its own: what the dashboard draws first.
     var allPanels: [CompanyPanel] { kindPanels + panels }
 
-    /// The panels every company of its kind shares.
+    /// The panels every company of its kind shares, where the general ones
+    /// don't already draw them: an operation's and a book's are the
+    /// dashboard's own ("income and returns to shareholders", "equity and
+    /// debt", "cash"), and a company the library types leads its page with
+    /// its own breakdowns (ContentView's lead), so its kind's revenue chart
+    /// would repeat them.
     var kindPanels: [CompanyPanel] {
         switch kind {
-        case .unknown:
+        case .unknown, .operation, .bookAccumulator:
             return []
-        case .operation:
-            return [
-                CompanyPanel(title: "an operation: earnings against what's returned to shareholders", kind: .flow, lines: [
-                    ("net income", .netIncome),
-                    ("buybacks", .paymentsRelatedToRepurchasesOfCommonStock),
-                    ("dividends", .dividendsPaid),
-                    ("operating cash flow", .netCashProvidedByOperatingActivities),
-                ]),
-                CompanyPanel(title: "the book it keeps, against its cash and securities", kind: .stock, lines: [
-                    ("stockholders' equity", .stockholdersEquity),
-                    ("cash", .cashAndCashEquivalents),
-                    ("marketable securities", .marketableSecurities),
-                    ("total debt", .totalDebt),
-                ]),
-            ]
-        case let .bookAccumulator(leveraged):
-            return [
-                CompanyPanel(title: leveraged ? "a leveraged book: equity against the liabilities it carries" : "a book that accumulates: equity against what it holds",
-                             kind: .stock, lines: [
-                    ("stockholders' equity", .stockholdersEquity),
-                    ("marketable securities", .marketableSecurities),
-                    ("total assets", .totalAssets),
-                    ("total liabilities", .totalLiabilities),
-                ], log: true),
-                CompanyPanel(title: leveraged ? "what the book earns: interest and the rest" : "what the book earns, and what it pays out", kind: .flow, lines:
-                    leveraged ? [("net interest income", .netInterestIncome), ("noninterest income", .noninterestIncome), ("net income", .netIncome)]
-                              : [("net income", .netIncome), ("operating cash flow", .netCashProvidedByOperatingActivities), ("buybacks", .paymentsRelatedToRepurchasesOfCommonStock), ("dividends", .dividendsPaid)]),
-            ]
         case let .automaker(financier):
-            var p = [
+            var p = CompanyPages.typed(ticker) ? [] : [
                 CompanyPanel(title: "what it makes and sells, against its margin", kind: .flow, lines: [
                     ("automotive revenue", .automotiveRevenue),
                     ("revenue", .revenue),
@@ -366,6 +343,10 @@ enum CompanyPages {
 
     /// Whether the company has a page of its own, beyond the default.
     static func hasOwnPage(_ ticker: String) -> Bool { special[ticker.uppercased()] != nil }
+
+    /// Whether the library types the company's tables (library_breakdown_panels):
+    /// its page leads with them, and what they show isn't drawn again.
+    static func typed(_ ticker: String) -> Bool { !libraryBreakdownPanels(ticker: ticker).isEmpty }
 }
 
 /// A company's branches as rows, at the top of its view.
@@ -596,11 +577,13 @@ struct AutomakerPage: CompanyPage {
             MetricPanel(title: "vehicles shipped to dealers each quarter (wholesale)", lines: [
                 ("wholesale", "wholesale_units"),
             ]),
-        ] : [
+        ] : (CompanyPages.typed(ticker) ? [] : [
+            // Where the library types them (Tesla's, by model), the lead's.
             MetricPanel(title: "vehicles each quarter: produced and delivered", lines: [
                 ("produced", "vehicles_produced"),
                 ("delivered", "vehicles_delivered"),
             ]),
+        ]) + [
             MetricPanel(title: "vehicles built and not delivered: each quarter's, and the total since the first quarter on record", lines: [
                 ("this quarter", Self.unsoldQuarter),
                 ("since the first", Self.unsoldTotal),
@@ -629,6 +612,9 @@ struct AirbnbPage: CompanyPage {
 /// it), and the CEO's pay over the median employee's.
 struct PeopleCard: View {
     let lines: [Source: [Point]]
+
+    /// What it reads, for the page to fetch (it draws no chart of them).
+    static let sources: [Source] = [.labor(.employees), .labor(.medianPay), .labor(.revenuePerEmployee), .labor(.payRatio)]
 
     var body: some View {
         let employees = lines[.labor(.employees)] ?? []

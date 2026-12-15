@@ -288,15 +288,20 @@ struct Dashboard: View {
     private var allSources: [Source] {
         // What the page's learners read (Learners.swift).
         let learned: [Source] = CompanyPages.page(for: ticker).learners.flatMap(\.sources)
-        return (stocks + flows).flatMap { $0.lines.map(\.1) }
-            // Every model's market values come together, so the menu switches
-            // without a fetch.
-            + [.valuation(chosenModel)]
-            + learned
-            + flows.flatMap { $0.lines.map(\.1) }.compactMap {
-                if case let .reported(item, _) = $0 { return .reported(item, .year) }
-                return nil
-            }
+        // The lead's (return on equity, for an asset manager) and the
+        // People card's, which aren't the tabs' charts.
+        let leading: [PanelSpec] = leads ? (business.map(leadPanels) ?? []) : []
+        let lead: [Source] = leading.flatMap { $0.lines.map(\.1) }
+        let tabs: [Source] = (stocks + flows).flatMap { $0.lines.map(\.1) }
+        // Every model's market values come together, so the menu switches
+        // without a fetch.
+        let valuation: [Source] = [.valuation(chosenModel)]
+        // Flows' lines over the year too, for the period picker.
+        let years: [Source] = flows.flatMap { $0.lines.map(\.1) }.compactMap {
+            if case let .reported(item, _) = $0 { return .reported(item, .year) }
+            return nil
+        }
+        return tabs + lead + PeopleCard.sources + valuation + learned + years
     }
 
     private var currencies: [String] { (data?.keys).map { $0.sorted() } ?? [] }
@@ -479,14 +484,9 @@ struct Dashboard: View {
     }
 
     /// The lead's charts: the library's breakdowns, and for an asset
-    /// manager its return on equity (the last four quarters') after them.
+    /// manager its return on equity after them (moved from Flows).
     private func leadPanels(_ business: Business) -> [PanelSpec] {
-        guard business == .assetManager else { return productLinePanels }
-        return productLinePanels + [
-            PanelSpec(title: "return on equity (last four quarters)", lines: [
-                ("return on equity", .market(.returnOnEquity)),
-            ], format: .percent),
-        ]
+        business == .assetManager ? productLinePanels + [returnOnEquity] : productLinePanels
     }
 
     /// How a library panel's figures read: in dollars, in percent (a
@@ -591,33 +591,26 @@ struct Dashboard: View {
             ("investing", flow(.netCashUsedInInvestingActivities)),
             ("financing", flow(.netCashUsedInFinancingActivities)),
         ]),
-        // Every company's: its people, as its filings state them (labor).
-        PanelSpec(title: "people: employees (each 10-K)", lines: [
-            ("employees", .labor(.employees)),
-        ], format: .ratio),
-        PanelSpec(title: "pay: the median employee's (each proxy) and revenue per employee ($)", lines: [
-            ("median employee's pay", .labor(.medianPay)),
-            ("revenue per employee", .labor(.revenuePerEmployee)),
-        ], format: .money("USD"), log: true),
-        PanelSpec(title: "the CEO's pay over the median employee's (each proxy)", lines: [
-            ("pay ratio", .labor(.payRatio)),
-        ], format: .ratio),
-        // Every company's: how much of its earnings arrive as cash.
-        PanelSpec(title: "cash conversion: cash from operations against net income", lines: [
-            ("cash from operations", flow(.netCashProvidedByOperatingActivities)),
-            ("net income", flow(.netIncome)),
-        ]),
+        // Its people are the card's at the top (PeopleCard), not charts.
         PanelSpec(title: "investment", lines: [
             ("capex", flow(.purchasesRelatedToPropertyAndEquipmentAndIntangibleAssets)),
             ("depreciation and amortization", flow(.depreciationAndAmoritization)),
             ("acquisitions", flow(.acquisitionsNetOfCashAcquired)),
         ]),
-        // Always the last four quarters, whatever the period picked.
+    ] + (leadsWithReturnOnEquity ? [] : [returnOnEquity]) }
+
+    /// Return on equity and earnings yield, always the last four quarters
+    /// whatever the period picked: last on Flows, or in an asset manager's
+    /// lead.
+    private var returnOnEquity: PanelSpec {
         PanelSpec(title: "return on equity and earnings yield (last four quarters)", lines: [
             ("return on equity", .market(.returnOnEquity)),
             ("earnings yield", .market(.earningsYield)),
-        ], format: .percent),
-    ]}
+        ], format: .percent)
+    }
+
+    /// Whether the lead shows return on equity (an asset manager's does).
+    private var leadsWithReturnOnEquity: Bool { leads && business == .assetManager }
 
     /// A stored time as a date, for a DatePicker.
     private func date(_ seconds: Binding<Double>) -> Binding<Date> {

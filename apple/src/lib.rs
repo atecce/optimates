@@ -402,7 +402,7 @@ mod tests {
         assert!(berkshire.iter().any(|p| p.unit == super::PanelUnit::Money && p.title == "holdings at fair value by industry, each quarter"),
                 "{:?}", berkshire.iter().map(|p| &p.title).collect::<Vec<_>>());
         let jpmorgan = super::library_breakdown_panels("JPM".into());
-        assert_eq!(jpmorgan.iter().map(|p| p.title.as_str()).collect::<Vec<_>>(), ["revenue by kind, each quarter", "assets by kind, each quarter"]);
+        assert_eq!(jpmorgan.iter().map(|p| p.title.as_str()).collect::<Vec<_>>(), ["assets by kind, each quarter", "revenue by kind, each quarter"]);
     }
 
     /// Where the closes are compiled in (this workspace's
