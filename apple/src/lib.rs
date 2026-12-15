@@ -201,7 +201,8 @@ fn item_words(item: equities::item::Item) -> String {
     for (i, c) in name.chars().enumerate() {
         if c.is_uppercase() && i > 0 { out.push(' '); out.extend(c.to_lowercase()) } else { out.push(c) }
     }
-    out
+    // lib's DepreciationAndAmoritization, spelled as the filings spell it.
+    out.replace("amoritization", "amortization")
 }
 
 /// One statement's last `columns` periods of the kind `keep` takes, as a
