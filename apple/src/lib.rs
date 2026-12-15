@@ -158,6 +158,31 @@ pub fn library_breakdown_panels(ticker: String) -> Vec<BreakdownPanel> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum Business { Operator, AssetManager }
 
+/// What of a bank's deposits the money stock counts, each quarter's end
+/// (lib's banking: its Call Reports by the Fed's H.6 definitions), in
+/// dollars: M1's and M2's.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct MoneyCounted {
+    /// The bank, as its charter names it.
+    pub bank: String,
+    pub times: Vec<i64>,
+    pub m1: Vec<f64>,
+    pub m2: Vec<f64>,
+}
+
+/// The banks the library reads Call Reports of, and what M1 and M2 count
+/// of their deposits: JPMorgan Chase Bank's from 1984.
+#[uniffi::export]
+pub fn library_money_counted() -> Vec<MoneyCounted> {
+    let counted = equities::companies::jpm::statements::money_counted();
+    vec![MoneyCounted {
+        bank: "JPMorgan Chase Bank".into(),
+        times: counted.iter().map(|(d, _, _)| d.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp()).collect(),
+        m1: counted.iter().map(|c| c.1).collect(),
+        m2: counted.iter().map(|c| c.2).collect(),
+    }]
+}
+
 /// `ticker`'s business, as the library's module for it declares it; none
 /// for a company the library doesn't carry.
 #[uniffi::export]
@@ -403,10 +428,18 @@ mod tests {
         assert!(berkshire.iter().any(|p| p.unit == super::PanelUnit::Money && p.title == "holdings at fair value by industry, each quarter"),
                 "{:?}", berkshire.iter().map(|p| &p.title).collect::<Vec<_>>());
         for bank in ["JPM", "GS"] {
-            let panels = super::library_breakdown_panels(bank.into());
-            assert_eq!(panels.iter().map(|p| p.title.as_str()).collect::<Vec<_>>(), ["assets by kind, each quarter", "revenue by kind, each quarter"], "{bank}");
             assert_eq!(super::library_business(bank.into()), Some(AssetManager), "{bank}");
         }
+        let titles = |t: &str| super::library_breakdown_panels(t.into()).into_iter().map(|p| p.title).collect::<Vec<_>>();
+        // JPMorgan's deposits by what the money stock counts, from its bank's
+        // Call Reports; Goldman's bank isn't read.
+        assert_eq!(titles("JPM"), ["assets by kind, each quarter", "deposits by kind, each quarter", "revenue by kind, each quarter"]);
+        assert_eq!(titles("GS"), ["assets by kind, each quarter", "revenue by kind, each quarter"]);
+        let counted = super::library_money_counted();
+        assert_eq!(counted.len(), 1);
+        let jpm = &counted[0];
+        assert!(jpm.times.len() >= 170 && jpm.m1.len() == jpm.times.len() && jpm.m2.len() == jpm.times.len());
+        assert!(jpm.m1.iter().zip(&jpm.m2).all(|(m1, m2)| 0.0 < *m1 && m1 <= m2));
     }
 
     /// Where the closes are compiled in (this workspace's
