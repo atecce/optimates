@@ -501,6 +501,28 @@ impl LocalStore {
 mod tests {
     use super::compiled_prices;
 
+    /// Each typed company's three statements, up to eight columns, every
+    /// row with a figure in its latest column or an earlier one; none for
+    /// a company the library doesn't type.
+    #[test]
+    fn statements_of_the_typed_companies() {
+        for t in ["AAPL", "NVDA", "TSLA", "BRK-B", "GS"] {
+            let tables = super::library_statements(t.to_string());
+            assert_eq!(tables.len(), 3, "{t}: {:?}", tables.iter().map(|s| &s.title).collect::<Vec<_>>());
+            for s in &tables {
+                assert!((2..=8).contains(&s.times.len()), "{t} {}: {} columns", s.title, s.times.len());
+                assert!(s.times.windows(2).all(|w| w[0] < w[1]), "{t} {}", s.title);
+                assert!(s.rows.len() >= 4, "{t} {}: {} rows", s.title, s.rows.len());
+                for r in &s.rows {
+                    assert_eq!(r.values.len(), s.times.len());
+                    assert!(r.values.iter().any(|v| v.is_some()), "{t} {} {}", s.title, r.label);
+                }
+            }
+            eprintln!("{t}: {}", tables.iter().map(|s| format!("{} ({} rows)", s.title, s.rows.len())).collect::<Vec<_>>().join("; "));
+        }
+        assert!(super::library_statements("MSFT".to_string()).is_empty());
+    }
+
     /// The breakdown charts the library composes: Apple's by product and
     /// by region, its regions' operating income; Tesla's segments'
     /// margins in percent; none for a company it doesn't carry. Each line's
