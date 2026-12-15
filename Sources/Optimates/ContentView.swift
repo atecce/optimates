@@ -482,7 +482,10 @@ struct Dashboard: View {
 
     /// A panel of the page: its lines from the data, in the range picked.
     private func chart(_ spec: PanelSpec, on part: String) -> some View {
-        Panel(title: "\(ticker.uppercased()) \(part): \(spec.title) (\(currency))",
+        // The currency in the title, unless the figures aren't money
+        // (vehicles delivered).
+        let counted: Bool = { if case .count = spec.format { return true } else { return false } }()
+        return Panel(title: "\(ticker.uppercased()) \(part): \(spec.title)" + (counted ? "" : " (\(currency))"),
               series: spec.lines.map { name, source in
                   Series(name: name, points: data?[currency]?[source] ?? [])
               },
