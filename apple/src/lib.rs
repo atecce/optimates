@@ -117,14 +117,20 @@ pub fn library_breakdowns(ticker: String) -> Vec<LibrarySeries> {
 
 /// A chart of a company's breakdowns, as the library composes it: its
 /// title ("revenue by product, each quarter", "Data Center revenue by part,
-/// each quarter"), whether its figures are percents (a margin) rather than
-/// money, and its lines, largest first by the latest quarter.
+/// each quarter", "deliveries by model, each quarter"), what its figures
+/// count, and its lines, largest first by the latest quarter (another
+/// measure's in its revenue's order).
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct BreakdownPanel {
     pub title: String,
-    pub percent: bool,
+    pub unit: PanelUnit,
     pub lines: Vec<LibrarySeries>,
 }
+
+/// What a panel's figures count (lib's breakdown::Unit): money, percent
+/// (a margin), or units (vehicles delivered).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum PanelUnit { Money, Percent, Units }
 
 /// `ticker`'s breakdown charts from the library (lib's breakdown::panels):
 /// one per measure and axis, one per line's parts (NVIDIA's data center),
@@ -133,10 +139,10 @@ pub struct BreakdownPanel {
 /// library carries; none for others.
 #[uniffi::export]
 pub fn library_breakdown_panels(ticker: String) -> Vec<BreakdownPanel> {
-    use equities::breakdown::{panels, Measure};
+    use equities::breakdown::{panels, Unit};
     panels(&library_series(&ticker)).iter().map(|p| BreakdownPanel {
         title: p.title(),
-        percent: p.measure == Measure::GrossMargin,
+        unit: match p.measure.unit() { Unit::Money => PanelUnit::Money, Unit::Percent => PanelUnit::Percent, Unit::Units => PanelUnit::Units },
         lines: p.lines.iter().map(LibrarySeries::of).collect(),
     }).collect()
 }
@@ -380,7 +386,8 @@ mod tests {
         assert!(products.lines.iter().all(|l| l.name == format!("revenue:product={}", l.label)));
         assert!(!products.lines.iter().any(|l| l.label == "iPod"));
         let tesla = super::library_breakdown_panels("tsla".into());
-        assert!(tesla.iter().any(|p| p.percent && p.title == "gross margin (%) by segment, each quarter"));
+        assert!(tesla.iter().any(|p| p.unit == super::PanelUnit::Percent && p.title == "gross margin (%) by segment, each quarter"));
+        assert!(tesla.iter().any(|p| p.unit == super::PanelUnit::Units && p.title == "deliveries by model, each quarter"));
         assert!(super::library_breakdown_panels("MSFT".into()).is_empty());
         use super::{library_business, Business::*};
         assert_eq!(library_business("aapl".into()), Some(Operator));

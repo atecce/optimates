@@ -470,6 +470,16 @@ struct Dashboard: View {
         }
     }
 
+    /// How a library panel's figures read: in dollars, in percent (a
+    /// margin), or as counts (vehicles delivered).
+    private func format(_ unit: PanelUnit) -> Format {
+        switch unit {
+        case .money: return .money("USD")
+        case .percent: return .points
+        case .units: return .count
+        }
+    }
+
     /// A panel of the page: its lines from the data, in the range picked.
     private func chart(_ spec: PanelSpec, on part: String) -> some View {
         Panel(title: "\(ticker.uppercased()) \(part): \(spec.title) (\(currency))",
@@ -498,7 +508,7 @@ struct Dashboard: View {
         if !library.isEmpty {
             return library.map { p in
                 PanelSpec(title: p.title, lines: p.lines.map { ($0.label, .metric($0.name)) },
-                          format: p.percent ? .points : .money("USD"))
+                          format: format(p.unit))
             }
         }
         let lines = data?["USD"] ?? [:]
@@ -803,11 +813,13 @@ struct Dashboard: View {
 
 enum Format {
     /// `percent` for fractions (0.03), `points` for values already in percent
-    /// (3, as FRED publishes rates).
-    case money(String), ratio, percent, points
+    /// (3, as FRED publishes rates); `count` for things counted (vehicles
+    /// delivered: "457K").
+    case money(String), ratio, percent, points, count
 
     func label(_ v: Double) -> String {
         switch self {
+        case .count: return v.formatted(.number.notation(.compactName))
         case let .money(code): return "\(code) " + v.formatted(.number.notation(.compactName))
         case .ratio: return v.formatted(.number.precision(.fractionLength(0...1)))
         case .percent: return v.formatted(.percent.precision(.fractionLength(0)))
