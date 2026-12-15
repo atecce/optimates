@@ -1473,6 +1473,79 @@ public func FfiConverterTypeModelValue_lower(_ value: ModelValue) -> RustBuffer 
 
 
 /**
+ * What of a bank's deposits the money stock counts, each quarter's end
+ * (lib's banking: its Call Reports by the Fed's H.6 definitions), in
+ * dollars: M1's and M2's.
+ */
+public struct MoneyCounted: Equatable, Hashable {
+    /**
+     * The bank, as its charter names it.
+     */
+    public var bank: String
+    public var times: [Int64]
+    public var m1: [Double]
+    public var m2: [Double]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The bank, as its charter names it.
+         */bank: String, times: [Int64], m1: [Double], m2: [Double]) {
+        self.bank = bank
+        self.times = times
+        self.m1 = m1
+        self.m2 = m2
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension MoneyCounted: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeMoneyCounted: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> MoneyCounted {
+        return
+            try MoneyCounted(
+                bank: FfiConverterString.read(from: &buf), 
+                times: FfiConverterSequenceInt64.read(from: &buf), 
+                m1: FfiConverterSequenceDouble.read(from: &buf), 
+                m2: FfiConverterSequenceDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: MoneyCounted, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.bank, into: &buf)
+        FfiConverterSequenceInt64.write(value.times, into: &buf)
+        FfiConverterSequenceDouble.write(value.m1, into: &buf)
+        FfiConverterSequenceDouble.write(value.m2, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMoneyCounted_lift(_ buf: RustBuffer) throws -> MoneyCounted {
+    return try FfiConverterTypeMoneyCounted.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMoneyCounted_lower(_ value: MoneyCounted) -> RustBuffer {
+    return FfiConverterTypeMoneyCounted.lower(value)
+}
+
+
+/**
  * A company's pin: whether the cache keeps it (highlighted), and the
  * user's mark, if any (true: kept whatever its rank; false: dropped first).
  */
@@ -2241,6 +2314,31 @@ fileprivate struct FfiConverterSequenceTypeModelValue: FfiConverterRustBuffer {
         return seq
     }
 }
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeMoneyCounted: FfiConverterRustBuffer {
+    typealias SwiftType = [MoneyCounted]
+
+    public static func write(_ value: [MoneyCounted], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeMoneyCounted.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [MoneyCounted] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [MoneyCounted]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeMoneyCounted.read(from: &buf))
+        }
+        return seq
+    }
+}
 private let UNIFFI_RUST_FUTURE_POLL_READY: Int8 = 0
 private let UNIFFI_RUST_FUTURE_POLL_WAKE: Int8 = 1
 
@@ -2343,6 +2441,16 @@ public func libraryCarries(ticker: String) -> Bool  {
 })
 }
 /**
+ * The banks the library reads Call Reports of, and what M1 and M2 count
+ * of their deposits: JPMorgan Chase Bank's from 1984.
+ */
+public func libraryMoneyCounted() -> [MoneyCounted]  {
+    return try!  FfiConverterSequenceTypeMoneyCounted.lift(try! rustCall() {
+    uniffi_equities_apple_fn_func_library_money_counted($0
+    )
+})
+}
+/**
  * The budget when the app sets none (exported, so the app and the store
  * agree).
  */
@@ -2378,6 +2486,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_func_library_carries() != 3458) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_apple_checksum_func_library_money_counted() != 52775) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_apple_checksum_func_default_cache_budget() != 35887) {
