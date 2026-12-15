@@ -101,20 +101,24 @@ struct MoneyView: View {
         }
     }
 
-    /// Each bank the library reads Call Reports of (library_money_counted):
-    /// what M1 and M2 count of its deposits, as a share of M1 and M2 not
-    /// seasonally adjusted (as the Call Report isn't), its quarter's end
-    /// against that month's average. FRED's are in billions.
+    /// The largest banks' deposits, as their Call Reports give them
+    /// (library_money_counted: the ten largest together, then JPMorgan Chase
+    /// Bank's alone): what M1 and M2 count of them, as a share of M1 and M2
+    /// not seasonally adjusted (as the Call Report isn't), each quarter's
+    /// end against that month's average. FRED's are in billions.
     private func bankShares(m1: [Point], m2: [Point]) -> [FREDPanel] {
-        libraryMoneyCounted().map { b in
+        let counted = libraryMoneyCounted()
+        guard !counted.isEmpty else { return [] }
+        let lines: [Series] = counted.flatMap { b -> [Series] in
             let points = { (values: [Double]) in
                 zip(b.times, values).map { Point(time: Date(timeIntervalSince1970: TimeInterval($0)), value: $1) }
             }
-            return FREDPanel(title: "\(b.bank)'s deposits: its share of M1 and M2 (%), from its Call Reports", lines: [
-                Series(name: "of M2", points: percentOf(points(b.m2), m2, scale: 1e-9)),
-                Series(name: "of M1", points: percentOf(points(b.m1), m1, scale: 1e-9)),
-            ])
+            return [
+                Series(name: "\(b.bank): of M2", points: percentOf(points(b.m2), m2, scale: 1e-9)),
+                Series(name: "\(b.bank): of M1", points: percentOf(points(b.m1), m1, scale: 1e-9)),
+            ]
         }
+        return [FREDPanel(title: "the largest banks' share of M1 and M2 (%), from their Call Reports", lines: lines)]
     }
 }
 

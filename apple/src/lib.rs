@@ -176,17 +176,29 @@ pub struct MoneyCounted {
     pub m2: Vec<f64>,
 }
 
-/// The banks the library reads Call Reports of, and what M1 and M2 count
-/// of their deposits: JPMorgan Chase Bank's from 1984.
+/// What M1 and M2 count of the largest banks' deposits (lib's banking:
+/// their Call Reports): the ten largest together (each from when it
+/// reported: Morgan Stanley's from 1990, Goldman Sachs's from 2008), then
+/// JPMorgan Chase Bank's alone, from 1984.
 #[uniffi::export]
 pub fn library_money_counted() -> Vec<MoneyCounted> {
-    let counted = equities::companies::jpm::statements::money_counted();
-    vec![MoneyCounted {
-        bank: "JPMorgan Chase Bank".into(),
-        times: counted.iter().map(|(d, _, _)| d.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp()).collect(),
-        m1: counted.iter().map(|c| c.1).collect(),
-        m2: counted.iter().map(|c| c.2).collect(),
-    }]
+    let time = |d: &chrono::NaiveDate| d.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp();
+    let together = equities::banking::money_counted();
+    let jpm = equities::companies::jpm::statements::money_counted();
+    vec![
+        MoneyCounted {
+            bank: format!("the {} largest banks", equities::banking::BANKS.len()),
+            times: together.iter().map(|c| time(&c.0)).collect(),
+            m1: together.iter().map(|c| c.1).collect(),
+            m2: together.iter().map(|c| c.2).collect(),
+        },
+        MoneyCounted {
+            bank: "JPMorgan Chase Bank".into(),
+            times: jpm.iter().map(|c| time(&c.0)).collect(),
+            m1: jpm.iter().map(|c| c.1).collect(),
+            m2: jpm.iter().map(|c| c.2).collect(),
+        },
+    ]
 }
 
 /// `ticker`'s business, as the library's module for it declares it; none
@@ -444,10 +456,17 @@ mod tests {
         assert_eq!(titles("JPM"), ["assets by kind, each quarter", "deposits by kind, each quarter", "revenue by kind, each quarter"]);
         assert_eq!(titles("GS"), ["assets by kind, each quarter", "revenue by kind, each quarter"]);
         let counted = super::library_money_counted();
-        assert_eq!(counted.len(), 1);
-        let jpm = &counted[0];
-        assert!(jpm.times.len() >= 170 && jpm.m1.len() == jpm.times.len() && jpm.m2.len() == jpm.times.len());
-        assert!(jpm.m1.iter().zip(&jpm.m2).all(|(m1, m2)| 0.0 < *m1 && m1 <= m2));
+        assert_eq!(counted.iter().map(|c| c.bank.as_str()).collect::<Vec<_>>(), ["the 10 largest banks", "JPMorgan Chase Bank"]);
+        for c in &counted {
+            assert!(c.times.len() >= 170 && c.m1.len() == c.times.len() && c.m2.len() == c.times.len(), "{}", c.bank);
+            assert!(c.m1.iter().zip(&c.m2).all(|(m1, m2)| 0.0 < *m1 && 0.0 < *m2), "{}", c.bank);
+        }
+        // The ten together count more than JPMorgan's alone, each quarter.
+        let (all, jpm) = (&counted[0], &counted[1]);
+        for (t, m2) in jpm.times.iter().zip(&jpm.m2) {
+            let i = all.times.iter().position(|u| u == t).unwrap();
+            assert!(all.m2[i] > *m2);
+        }
     }
 
     /// Where the closes are compiled in (this workspace's
