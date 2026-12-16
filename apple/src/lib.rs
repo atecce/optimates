@@ -232,7 +232,7 @@ fn statement_table(title: &str, statements: Vec<Vec<equities::item::Reported>>, 
 /// Tesla's, Berkshire's and Goldman's; none for others.
 #[uniffi::export]
 pub fn library_statements(ticker: String) -> Vec<StatementTable> {
-    use equities::companies::{aapl, brk, gs, nvda, tsla};
+    use equities::companies::{aapl, brk, gs, jpm, nvda, tsla};
     use equities::Period;
     let (income, balance, flows): (Vec<_>, Vec<_>, Vec<_>) = match ticker.to_uppercase().as_str() {
         "AAPL" => (aapl::filed::income_statements().iter().map(|s| s.reported()).collect(),
@@ -244,6 +244,9 @@ pub fn library_statements(ticker: String) -> Vec<StatementTable> {
         "TSLA" => (tsla::filed::income_statements().iter().map(|s| s.reported()).collect(),
                    tsla::filed::balance_sheets().iter().map(|s| s.reported()).collect(),
                    tsla::filed::cash_flow_statements().iter().map(|s| s.reported()).collect()),
+        "JPM" => (jpm::filed::income_statements().iter().map(|s| s.reported()).collect(),
+                  jpm::filed::balance_sheets().iter().map(|s| s.reported()).collect(),
+                  Vec::new()),
         "GS" => (gs::filed::income_statements().iter().map(|s| s.reported()).collect(),
                  gs::filed::balance_sheets().iter().map(|s| s.reported()).collect(),
                  gs::filed::cash_flow_statements().iter().map(|s| s.reported()).collect()),
