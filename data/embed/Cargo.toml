@@ -1,0 +1,20 @@
+[package]
+name = "embed"
+version = "0.1.0"
+edition = "2024"
+description = "Text embeddings with candle (MiniLM, on Metal): companies' business descriptions as vectors, against Apple's NaturalLanguage"
+
+[dependencies]
+candle-core = { version = "0.9", features = ["metal"] }
+candle-nn = { version = "0.9", features = ["metal"] }
+candle-transformers = { version = "0.9", features = ["metal"] }
+tokenizers = { version = "0.22", default-features = false, features = ["onig"] }
+serde_json = "1"
+
+[[bin]]
+name = "embed-texts"
+path = "src/bin/embed_texts.rs"
+
+[[bin]]
+name = "embed-compare"
+path = "src/bin/embed_compare.rs"

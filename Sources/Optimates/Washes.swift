@@ -1,3 +1,4 @@
+import Equities
 import SwiftUI
 
 // Wash sales on the Portfolio screen (the API's WashWatch, lib's
@@ -30,6 +31,8 @@ extension Equities_V1_WashWatch {
 /// still claimable, then this year's total.
 struct WashSales: View {
     let watch: [Equities_V1_WashWatch]
+    /// Computed on this device, from the records mirrored in iCloud.
+    var onDevice = false
     @State private var showDeferred = false
 
     var body: some View {
@@ -70,10 +73,140 @@ struct WashSales: View {
             } header: {
                 Text("Wash sales")
             } footer: {
-                Text("A loss is washed by a purchase of the same security 30 days either side, in any account (the IRA and the managed account too); washed, it rides in the new shares until they're sold clean. Washed this year: \(money(washed)). From the brokerage records; the 1099-B is the record.")
+                Text("A loss is washed by a purchase of the same security 30 days either side, in any account (the IRA and the managed account too); washed, it rides in the new shares until they're sold clean. Washed this year: \(money(washed)). From the brokerage records\(onDevice ? ", computed on this device" : ""); the 1099-B is the record.")
             }
         }
     }
 }
 
 private func money(_ v: Double) -> String { v.formatted(.currency(code: "USD")) }
+
+/// The owner's position in one company, on its page: shown only where
+/// there are brokerage records (lib's lots::position), so only to the owner.
+/// Stocks for now: options are securities of their own (their OCC symbols),
+/// and pairs come later.
+struct PositionCard: View {
+    let position: Equities.Position
+    let price: Double?
+    @State private var allLots = false
+
+    private func day(_ d: Int32) -> Date { Date(timeIntervalSince1970: TimeInterval(d) * 86_400) }
+    private func date(_ d: Int32) -> String { day(d).formatted(date: .abbreviated, time: .omitted) }
+    private func signed(_ v: Double) -> String { (v >= 0 ? "+" : "") + money(v) }
+    private func shares(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(0...4))) }
+
+    var body: some View {
+        let p = position
+        let today = Int32(Date.now.timeIntervalSince1970 / 86_400)
+        let unrealized = p.unrealizedShort + p.unrealizedLong
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Your position", systemImage: "briefcase").font(.headline)
+            if !p.lots.isEmpty {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(shares(p.shares)) shares").font(.title3.bold()).monospacedDigit()
+                    if let price {
+                        Text("worth \(money(p.shares * price)), cost \(money(p.cost))").foregroundStyle(.secondary)
+                    } else {
+                        Text("cost \(money(p.cost))").foregroundStyle(.secondary)
+                    }
+                }
+                if price != nil {
+                    Text("Unrealized \(signed(unrealized)): short-term \(signed(p.unrealizedShort)), long-term \(signed(p.unrealizedLong))")
+                        .font(.subheadline).monospacedDigit()
+                }
+            }
+            if p.iraShares > 1e-9 {
+                Text("And \(shares(p.iraShares)) shares in the IRA, not taxed.").font(.subheadline).foregroundStyle(.secondary)
+            }
+            if p.realizedShortThisYear != 0 || p.realizedLongThisYear != 0 {
+                Text("Realized this year: short-term \(signed(p.realizedShortThisYear)), long-term \(signed(p.realizedLongThisYear))")
+                    .font(.subheadline).monospacedDigit()
+            }
+            if let w = p.watch {
+                if let d = w.noBuyUntil, d > today {
+                    note("exclamationmark.triangle", .orange, "Sold at a loss of \(money(w.recentLoss)) in the last 30 days: a purchase in any account before \(date(d)) washes it.")
+                }
+                if let d = w.noLossSaleUntil, d > today {
+                    note("exclamationmark.triangle", .orange, "Bought in the last 30 days (\(w.boughtIn.joined(separator: ", "))): a sale at a loss before \(date(d)) would be washed.")
+                }
+                if w.deferred >= 1 {
+                    note("arrow.uturn.forward", .secondary, "\(money(w.deferred)) of washed losses ride in these shares, claimed when they're sold with no purchase 30 days either side.")
+                }
+                if w.washedThisYear >= 1 {
+                    note("drop", .secondary, "Washed this year: \(money(w.washedThisYear)).")
+                }
+            }
+            if !p.lots.isEmpty {
+                let shown = allLots ? p.lots : Array(p.lots.prefix(6))
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
+                    GridRow {
+                        Text("bought").foregroundStyle(.secondary)
+                        Text("shares").foregroundStyle(.secondary)
+                        Text("cost").foregroundStyle(.secondary)
+                        if price != nil { Text("gain").foregroundStyle(.secondary) }
+                        Text("long-term").foregroundStyle(.secondary)
+                    }
+                    ForEach(Array(shown.enumerated()), id: \.offset) { _, l in
+                        GridRow {
+                            Text(date(l.acquired))
+                            Text(shares(l.quantity)).monospacedDigit()
+                            Text(money(l.cost)).monospacedDigit()
+                            if let g = l.gain {
+                                Text(signed(g)).monospacedDigit().foregroundStyle(g >= 0 ? .green : .orange)
+                            }
+                            Text(l.longTermFrom <= today ? "yes" : "from \(date(l.longTermFrom))")
+                                .foregroundStyle(l.longTermFrom <= today ? .secondary : .primary)
+                        }
+                    }
+                }
+                .font(.caption)
+                if p.lots.count > 6 {
+                    Button(allLots ? "Fewer lots" : "All \(p.lots.count) lots") { allLots.toggle() }
+                        .font(.caption).buttonStyle(.borderless)
+                }
+            }
+            if !p.options.isEmpty || p.optionsRealizedThisYear != 0 || p.optionsDeferred >= 1 {
+                Text("Its options").font(.subheadline.bold()).padding(.top, 4)
+                if !p.options.isEmpty {
+                    Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
+                        GridRow {
+                            Text("contract").foregroundStyle(.secondary)
+                            Text("contracts").foregroundStyle(.secondary)
+                            Text("cost").foregroundStyle(.secondary)
+                            Text("bought").foregroundStyle(.secondary)
+                        }
+                        ForEach(Array(p.options.enumerated()), id: \.offset) { _, o in
+                            GridRow {
+                                Text("\(o.call ? "call" : "put") \(money(o.strike)), \(date(o.expires))")
+                                    .foregroundStyle(o.expires < today ? .secondary : .primary)
+                                // The records count the shares a contract covers, 100 each.
+                                Text((o.quantity < 0 ? "written " : "") + shares(abs(o.quantity) / 100)).monospacedDigit()
+                                Text(money(o.cost)).monospacedDigit()
+                                Text(date(o.acquired))
+                            }
+                        }
+                    }
+                    .font(.caption)
+                    if p.options.contains(where: { $0.expires < today }) {
+                        Text("A contract past its expiry is still open in the records: its expiry wasn't recorded, so the 1099-B is the one to check.")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+                if p.optionsRealizedThisYear != 0 {
+                    Text("Realized on them this year: \(signed(p.optionsRealizedThisYear))").font(.caption).monospacedDigit()
+                }
+                if p.optionsDeferred >= 1 {
+                    note("arrow.uturn.forward", .secondary, "\(money(p.optionsDeferred)) of washed losses ride in them.")
+                }
+            }
+            Text("Your brokerage records, first in, first out\(p.incomplete ? "; they miss some of the stock's trades, so the broker's basis is the one to trust" : ""). A call bought on the stock washes a loss on it, as a purchase of the stock would. The 1099-B is the record. Not tax advice.")
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding(12)
+        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func note(_ symbol: String, _ color: Color, _ text: String) -> some View {
+        Label { Text(text).font(.caption) } icon: { Image(systemName: symbol).foregroundStyle(color) }
+    }
+}

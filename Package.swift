@@ -22,6 +22,18 @@ let protobuf: Package.Dependency = swift510
     ? .package(url: "https://github.com/apple/swift-protobuf", exact: "1.34.1")
     : .package(url: "https://github.com/apple/swift-protobuf", from: "1.41.0")
 
+// Apple's MLX (mlx-swift), for the benchmark's neural network: gated, off
+// unless OPTIMATES_MLX is set (December 2026: its Metal kernels were most of
+// the app's warnings and, likely, of its size and build time). To run the
+// benchmark on the phone again, set it and add the package and its MLX,
+// MLXNN and MLXOptimizers products back to Optimates.xcodeproj's target
+// (as before commit "Gate MLX"); Benchmark.swift's MLX code is under
+// canImport(MLX). Xcode Cloud writes the project's resolved file from this
+// package's resolution (ci_scripts/ci_post_clone.sh). Its manifest needs
+// tools 6.3, so never with OPTIMATES_SWIFT_5_10.
+let mlx: [Package.Dependency] = !swift510 && ProcessInfo.processInfo.environment["OPTIMATES_MLX"] != nil
+    ? [.package(url: "https://github.com/ml-explore/mlx-swift", from: "0.33.1")] : []
+
 let package = Package(
     name: "Optimates",
     platforms: [.macOS(.v14)],
@@ -38,7 +50,7 @@ let package = Package(
         .package(path: ProcessInfo.processInfo.environment["OPTIMATES_EQUITIES_LOCAL"] ?? "Equities"),
         // Keybase's client library, released on GitHub (KeybaseLibrary/).
         .package(path: "KeybaseLibrary"),
-    ],
+    ] + mlx,
     targets: [
         .executableTarget(
             name: "Optimates",

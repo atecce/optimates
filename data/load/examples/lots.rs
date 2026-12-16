@@ -6,7 +6,7 @@
 //! The lots are the taxable accounts' (an IRA's trades aren't taxed); the wash
 //! sales look at every account's purchases, the IRA's too.
 //!
-//!     cargo run --release -p load --example lots [-- [YEAR] [--carry-short N] [--carry-long N] [--limit 3000]] > ~/.plaid/reports/lots.txt
+//!     cargo run --release -p load --example lots [-- [YEAR] [--carry-short N] [--carry-long N] [--monthly FROM TO] [--limit 3000]] > ~/.plaid/reports/lots.txt
 //!
 //! With the losses carried in from last year (the Capital Loss Carryover
 //! Worksheet's short- and long-term lines), it nets the year as Schedule D
@@ -154,6 +154,33 @@ fn main() -> Result<(), Box<dyn Error>> {
         rows.sort_by(|a, b| (b.1[0] + b.1[1]).abs().total_cmp(&(a.1[0] + a.1[1]).abs()));
         println!("Largest gains and losses realized in {}:", y);
         for (s, [st, lt, p]) in rows.iter().take(15) { println!("  {:22} short {:>12.2} long {:>12.2} proceeds {:>12.2}", s, st, lt, p) }
+        println!();
+    }
+    // --monthly FROM TO (years): each month's realized gains, its washed
+    // losses and the securities washed most.
+    if let Some(i) = args.iter().position(|a| a == "--monthly") {
+        let from: i32 = args.get(i + 1).ok_or("--monthly needs two years")?.parse()?;
+        let to: i32 = args.get(i + 2).ok_or("--monthly needs two years")?.parse()?;
+        let mut months: BTreeMap<(i32, u32), [f64; 4]> = BTreeMap::new();
+        for r in b.realized.iter().filter(|r| (from..=to).contains(&r.closed.year())) {
+            let e = months.entry((r.closed.year(), r.closed.month())).or_default();
+            e[r.long_term as usize] += r.gain();
+            if r.gain() < 0.0 { e[3] += r.gain() }
+        }
+        let mut washed_by: BTreeMap<(i32, u32), BTreeMap<String, f64>> = BTreeMap::new();
+        for w in all_washes.iter().filter(|w| (from..=to).contains(&w.sold.year())) {
+            let k = (w.sold.year(), w.sold.month());
+            months.entry(k).or_default()[2] += w.disallowed;
+            *washed_by.entry(k).or_default().entry(name(&w.security)).or_default() += w.disallowed;
+        }
+        println!("By month, {} to {} (taxable accounts):", from, to);
+        println!("  {:7} {:>12} {:>12} {:>12} {:>12}   {}", "month", "short-term", "long-term", "losses", "washed", "washed most");
+        for ((y, m), [st, lt, washed, losses]) in &months {
+            let mut most: Vec<(String, f64)> = washed_by.get(&(*y, *m)).map(|s| s.clone().into_iter().collect()).unwrap_or_default();
+            most.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let most: Vec<String> = most.iter().take(3).map(|(s, v)| format!("{} {:.0}", s, v)).collect();
+            println!("  {}-{:02} {:>12.2} {:>12.2} {:>12.2} {:>12.2}   {}", y, m, st, lt, losses, washed, most.join(", "));
+        }
         println!();
     }
 

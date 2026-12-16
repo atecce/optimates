@@ -94,7 +94,12 @@ func companyDirect(_ ticker: String, sources: [Source], periods: [Equities_V1_Pe
         do { _ = try await store.indexEdinet(http: http, key: edinetKey, days: kept ? 14 : 400) }
         catch { lines.line(text: "EDINET not reached: \(error)") }
     }
-    if !kept {
+    if !kept && libraryCarries(ticker: ticker) {
+        // The library carries its statements and closes: a sync adds the
+        // rest (cover pages' shares, other items) when it can.
+        do { _ = try await store.sync(http: http, contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker, progress: lines) }
+        catch { lines.line(text: "\(source) not reached: the library's own statements and closes") }
+    } else if !kept {
         _ = try await store.sync(http: http, contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker, progress: lines)
     } else if sync {
         // Only the filings it lacks; offline, what's kept is read.
@@ -148,11 +153,25 @@ extension LocalCompanies {
         return await Task.detached { (try? store.has(ticker: ticker)) ?? false }.value
     }
 
+    /// Whether the device can show the company without a network: it keeps
+    /// it, or the library carries it (Apple, NVIDIA, Tesla).
+    static func available(_ ticker: String) async -> Bool {
+        if libraryCarries(ticker: ticker) { return store != nil }
+        return await has(ticker)
+    }
+
     /// After a visit to the company's screen, however it was shown: the
     /// store's `keep`, in Rust, in the background (the EDINET index a little
     /// further back, the company brought up to date from its register, its
     /// prices, the visit counted, the store kept under budget), with the
     /// keys the device has.
+    /// A visit counted, nothing fetched: when the company came from the
+    /// device, iCloud or the API, so the sources aren't asked.
+    static func visit(_ ticker: String) async {
+        guard let store else { return }
+        await Task.detached { try? store.visit(ticker: ticker) }.value
+    }
+
     static func keep(_ ticker: String) async {
         guard let store else { return }
         await Credentials.refresh()
@@ -164,10 +183,17 @@ extension LocalCompanies {
         Habits.changed(ticker)
     }
 
-    /// A company marked to keep on another device: brought here from its
-    /// register, with its prices, without counting a visit.
+    /// A company marked to keep on another device: brought here without
+    /// counting a visit, from iCloud (this morning's export of the API's
+    /// reply, kept as the device's copy) when it's there, else from its
+    /// register, with its prices.
     static func fetch(_ ticker: String) async {
         guard let store else { return }
+        if let cloud = await dashboardFromCloud(ticker) {
+            await MainActor.run { ReplyCache.shared.put("dashboard/\(ticker.uppercased())", cloud) }
+            _ = await Task.detached { try? store.foldPendingHabits() }.value
+            return
+        }
         await Credentials.refresh()
         let http = URLSessionHttp()
         _ = try? await store.sync(http: http, contact: edgarContact, edinetKey: EdinetKey.value, ticker: ticker,

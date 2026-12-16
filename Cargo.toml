@@ -9,6 +9,10 @@ edition = "2024"
 # comes from the sources and store under data/. The app beside it (Sources/,
 # Optimates.xcodeproj) links the same library as an xcframework.
 
+[[bin]]
+name = "export-dashboards"
+path = "src/bin/export_dashboards.rs"
+
 [dependencies]
 equities.workspace = true
 backtest.workspace = true
@@ -52,6 +56,13 @@ members = [
     "data/bea",
     # Daily prices for every US stock and fund, adjusted (Stooq's bulk file).
     "data/stooq",
+    # Public data as files in iCloud: CloudKit's public database (Web
+    # Services, a server-to-server key).
+    "data/cloudkit",
+    # Text embeddings with candle, against Apple's NaturalLanguage.
+    "data/embed",
+    # Apple's MLX from Rust: a neural valuation model on the GPU.
+    "data/mlx",
     # ISINs to US tickers (OpenFIGI): funds' holdings to listings.
     "data/figi",
     # The portfolio, read-only, through Plaid.
@@ -68,10 +79,10 @@ members = [
 # The pure library, atecce/lib's equities, valuation and backtest, at one
 # revision for the server and every source.
 [workspace.dependencies]
-equities = { git = "https://github.com/atecce/lib", rev = "11458613007a2084fdf827a4b49d0932abadc4b0" }
-valuation = { git = "https://github.com/atecce/lib", rev = "11458613007a2084fdf827a4b49d0932abadc4b0" }
-backtest = { git = "https://github.com/atecce/lib", rev = "11458613007a2084fdf827a4b49d0932abadc4b0" }
-stats = { git = "https://github.com/atecce/lib", rev = "11458613007a2084fdf827a4b49d0932abadc4b0" }
+equities = { git = "https://github.com/atecce/lib", rev = "7e762995d5ae1108ba13932906119dd61fc0c461" }
+valuation = { git = "https://github.com/atecce/lib", rev = "7e762995d5ae1108ba13932906119dd61fc0c461" }
+backtest = { git = "https://github.com/atecce/lib", rev = "7e762995d5ae1108ba13932906119dd61fc0c461" }
+stats = { git = "https://github.com/atecce/lib", rev = "7e762995d5ae1108ba13932906119dd61fc0c461" }
 
 [profile.dev.package."*"]
 opt-level = 3

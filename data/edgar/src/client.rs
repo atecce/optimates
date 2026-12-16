@@ -267,6 +267,60 @@ impl Client {
         }
         Ok(dir)
     }
+
+    /// Download the filing's primary document (the 10-K's or the proxy's
+    /// text) into its directory, unless it's there, and return its path.
+    pub fn fetch_document(&self, f: &Filing) -> Result<PathBuf, Box<dyn Error>> {
+        if f.primary_document.is_empty() {
+            return Err(format!("{}: no primary document named", f.accession).into());
+        }
+        let dir = self.cache.filing_path(f);
+        fs::create_dir_all(&dir)?;
+        let path = dir.join(&f.primary_document);
+        if !path.exists() {
+            let url = format!("https://www.sec.gov/Archives/edgar/data/{}/{}/{}", f.cik, f.accession_dir(), f.primary_document);
+            let bytes = self.get(&url)?.error_for_status()?.bytes()?;
+            write_atomic(&path, &bytes)?;
+        }
+        Ok(path)
+    }
+
+    /// Download the filing's press-release exhibits (EX-99: an 8-K's
+    /// earnings release, a shareholder letter), found by name in its index
+    /// (index.json, cached as exhibits.json), unless they're there; their paths.
+    pub fn fetch_exhibits(&self, f: &Filing) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+        let dir = self.cache.filing_path(f);
+        fs::create_dir_all(&dir)?;
+        let index = dir.join("exhibits.json");
+        if !index.exists() {
+            let url = format!("https://www.sec.gov/Archives/edgar/data/{}/{}/index.json", f.cik, f.accession_dir());
+            let bytes = self.get(&url)?.error_for_status()?.bytes()?;
+            write_atomic(&index, &bytes)?;
+        }
+        let listing: serde_json::Value = serde_json::from_slice(&fs::read(&index)?)?;
+        let names: Vec<String> = listing["directory"]["item"].as_array().into_iter().flatten()
+            .filter_map(|i| i["name"].as_str().map(String::from))
+            // Every HTML document but the 8-K's own cover, the index and the
+            // rendered statement pages (R1.htm…): exhibits aren't always
+            // named for their number.
+            .filter(|n| {
+                let l = n.to_lowercase();
+                let statement = l.starts_with('r') && l[1..].trim_end_matches(".htm").parse::<u32>().is_ok();
+                (l.ends_with(".htm") || l.ends_with(".html")) && *n != f.primary_document && !l.contains("index") && !statement
+            })
+            .collect();
+        let mut paths = Vec::new();
+        for name in names {
+            let path = dir.join(&name);
+            if !path.exists() {
+                let url = format!("https://www.sec.gov/Archives/edgar/data/{}/{}/{}", f.cik, f.accession_dir(), name);
+                let bytes = self.get(&url)?.error_for_status()?.bytes()?;
+                write_atomic(&path, &bytes)?;
+            }
+            paths.push(path);
+        }
+        Ok(paths)
+    }
 }
 
 /// Funds (see `crate::funds`).

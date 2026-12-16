@@ -1,0 +1,8 @@
+# Daily closes compiled into lib's equities::prices for the binaries built
+# here (the API, the loaders, the Mac app's Rust): data/prices/export.sh
+# writes them from the store into data/prices/cache/: a clone of the
+# private keybase://private/atec/prices, not committed here. A clean clone
+# has none and builds the same; release-library.sh compiles them into the
+# published library from here.
+[env]
+EQUITIES_PRICES = { value = "data/prices/cache", relative = true }

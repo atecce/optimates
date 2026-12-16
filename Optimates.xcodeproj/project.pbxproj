@@ -15,6 +15,18 @@
 		E0000000000000000000A00D /* Habits.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B00D /* Habits.swift */; };
 		E0000000000000000000A00E /* Companies.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B00E /* Companies.swift */; };
 		E0000000000000000000A00F /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B00F /* ReportView.swift */; };
+		E0000000000000000000A033 /* BenchmarkValuation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B033 /* BenchmarkValuation.swift */; };
+		E0000000000000000000A032 /* Benchmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B032 /* Benchmark.swift */; };
+		E0000000000000000000A031 /* Learners.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B031 /* Learners.swift */; };
+		E0000000000000000000A030 /* Attention.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B030 /* Attention.swift */; };
+		E0000000000000000000A029 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B029 /* Notifications.swift */; };
+		E0000000000000000000A028 /* LeaseTerms.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B028 /* LeaseTerms.swift */; };
+		E0000000000000000000A027 /* ShortLeases.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B027 /* ShortLeases.swift */; };
+		E0000000000000000000A026 /* CloudData.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B026 /* CloudData.swift */; };
+		E0000000000000000000A025 /* Labor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B025 /* Labor.swift */; };
+		E0000000000000000000A024 /* PortfolioMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B024 /* PortfolioMirror.swift */; };
+		E0000000000000000000A023 /* Commodities.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B023 /* Commodities.swift */; };
+		E0000000000000000000A022 /* MetroRents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B022 /* MetroRents.swift */; };
 		E0000000000000000000A021 /* Washes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B021 /* Washes.swift */; };
 		E0000000000000000000A020 /* Brief.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B020 /* Brief.swift */; };
 		E0000000000000000000A00C /* Keybase in Frameworks */ = {isa = PBXBuildFile; productRef = E0000000000000000000C004 /* Keybase */; };
@@ -32,12 +44,15 @@
 		E0000000000000000000A017 /* RealEstate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B015 /* RealEstate.swift */; };
 		E0000000000000000000A018 /* YieldCurve.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B016 /* YieldCurve.swift */; };
 		E0000000000000000000A0FF /* Housing.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B0FF /* Housing.swift */; };
+		E0000000000000000000A109 /* Statements.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B109 /* Statements.swift */; };
 		E0000000000000000000A100 /* Money.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B100 /* Money.swift */; };
 		E0000000000000000000C101 /* Funds.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B101 /* Funds.swift */; };
 		E0000000000000000000C102 /* Auto.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B102 /* Auto.swift */; };
 		E0000000000000000000C104 /* Semis.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B104 /* Semis.swift */; };
 		E0000000000000000000C105 /* Direct.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B105 /* Direct.swift */; };
 		E0000000000000000000C106 /* Characteristics.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B106 /* Characteristics.swift */; };
+		E0000000000000000000C107 /* Pairs.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B107 /* Pairs.swift */; };
+		E0000000000000000000C108 /* RateTrade.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0000000000000000000B108 /* RateTrade.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -59,6 +74,18 @@
 		E0000000000000000000B00D /* Habits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Habits.swift; sourceTree = "<group>"; };
 		E0000000000000000000B00E /* Companies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Companies.swift; sourceTree = "<group>"; };
 		E0000000000000000000B00F /* ReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportView.swift; sourceTree = "<group>"; };
+		E0000000000000000000B033 /* BenchmarkValuation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchmarkValuation.swift; sourceTree = "<group>"; };
+		E0000000000000000000B032 /* Benchmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Benchmark.swift; sourceTree = "<group>"; };
+		E0000000000000000000B031 /* Learners.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Learners.swift; sourceTree = "<group>"; };
+		E0000000000000000000B030 /* Attention.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Attention.swift; sourceTree = "<group>"; };
+		E0000000000000000000B029 /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
+		E0000000000000000000B028 /* LeaseTerms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaseTerms.swift; sourceTree = "<group>"; };
+		E0000000000000000000B027 /* ShortLeases.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortLeases.swift; sourceTree = "<group>"; };
+		E0000000000000000000B026 /* CloudData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudData.swift; sourceTree = "<group>"; };
+		E0000000000000000000B025 /* Labor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Labor.swift; sourceTree = "<group>"; };
+		E0000000000000000000B024 /* PortfolioMirror.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioMirror.swift; sourceTree = "<group>"; };
+		E0000000000000000000B023 /* Commodities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Commodities.swift; sourceTree = "<group>"; };
+		E0000000000000000000B022 /* MetroRents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetroRents.swift; sourceTree = "<group>"; };
 		E0000000000000000000B021 /* Washes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Washes.swift; sourceTree = "<group>"; };
 		E0000000000000000000B020 /* Brief.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brief.swift; sourceTree = "<group>"; };
 		E0000000000000000000B007 /* AccessLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessLogin.swift; sourceTree = "<group>"; };
@@ -74,12 +101,15 @@
 		E0000000000000000000B015 /* RealEstate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealEstate.swift; sourceTree = "<group>"; };
 		E0000000000000000000B016 /* YieldCurve.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YieldCurve.swift; sourceTree = "<group>"; };
 		E0000000000000000000B0FF /* Housing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Housing.swift; sourceTree = "<group>"; };
+		E0000000000000000000B109 /* Statements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Statements.swift; sourceTree = "<group>"; };
 		E0000000000000000000B100 /* Money.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Money.swift; sourceTree = "<group>"; };
 		E0000000000000000000B101 /* Funds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Funds.swift; sourceTree = "<group>"; };
 		E0000000000000000000B102 /* Auto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Auto.swift; sourceTree = "<group>"; };
 		E0000000000000000000B104 /* Semis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Semis.swift; sourceTree = "<group>"; };
 		E0000000000000000000B105 /* Direct.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Direct.swift; sourceTree = "<group>"; };
 		E0000000000000000000B106 /* Characteristics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Characteristics.swift; sourceTree = "<group>"; };
+		E0000000000000000000B107 /* Pairs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairs.swift; sourceTree = "<group>"; };
+		E0000000000000000000B108 /* RateTrade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RateTrade.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -125,6 +155,18 @@
 				E0000000000000000000B00D /* Habits.swift */,
 				E0000000000000000000B00E /* Companies.swift */,
 				E0000000000000000000B00F /* ReportView.swift */,
+				E0000000000000000000B033 /* BenchmarkValuation.swift */,
+				E0000000000000000000B032 /* Benchmark.swift */,
+				E0000000000000000000B031 /* Learners.swift */,
+				E0000000000000000000B030 /* Attention.swift */,
+				E0000000000000000000B029 /* Notifications.swift */,
+				E0000000000000000000B028 /* LeaseTerms.swift */,
+				E0000000000000000000B027 /* ShortLeases.swift */,
+				E0000000000000000000B026 /* CloudData.swift */,
+				E0000000000000000000B025 /* Labor.swift */,
+				E0000000000000000000B024 /* PortfolioMirror.swift */,
+				E0000000000000000000B023 /* Commodities.swift */,
+				E0000000000000000000B022 /* MetroRents.swift */,
 				E0000000000000000000B021 /* Washes.swift */,
 				E0000000000000000000B020 /* Brief.swift */,
 				E0000000000000000000B007 /* AccessLogin.swift */,
@@ -134,12 +176,15 @@
 				E0000000000000000000B015 /* RealEstate.swift */,
 				E0000000000000000000B016 /* YieldCurve.swift */,
 				E0000000000000000000B0FF /* Housing.swift */,
+				E0000000000000000000B109 /* Statements.swift */,
 				E0000000000000000000B100 /* Money.swift */,
 				E0000000000000000000B101 /* Funds.swift */,
 				E0000000000000000000B102 /* Auto.swift */,
 				E0000000000000000000B104 /* Semis.swift */,
 				E0000000000000000000B105 /* Direct.swift */,
 				E0000000000000000000B106 /* Characteristics.swift */,
+				E0000000000000000000B107 /* Pairs.swift */,
+				E0000000000000000000B108 /* RateTrade.swift */,
 				E0000000000000000000E005 /* Generated */,
 			);
 			path = Sources/Optimates;
@@ -282,6 +327,18 @@
 				E0000000000000000000A00D /* Habits.swift in Sources */,
 				E0000000000000000000A00E /* Companies.swift in Sources */,
 				E0000000000000000000A00F /* ReportView.swift in Sources */,
+				E0000000000000000000A033 /* BenchmarkValuation.swift in Sources */,
+				E0000000000000000000A032 /* Benchmark.swift in Sources */,
+				E0000000000000000000A031 /* Learners.swift in Sources */,
+				E0000000000000000000A030 /* Attention.swift in Sources */,
+				E0000000000000000000A029 /* Notifications.swift in Sources */,
+				E0000000000000000000A028 /* LeaseTerms.swift in Sources */,
+				E0000000000000000000A027 /* ShortLeases.swift in Sources */,
+				E0000000000000000000A026 /* CloudData.swift in Sources */,
+				E0000000000000000000A025 /* Labor.swift in Sources */,
+				E0000000000000000000A024 /* PortfolioMirror.swift in Sources */,
+				E0000000000000000000A023 /* Commodities.swift in Sources */,
+				E0000000000000000000A022 /* MetroRents.swift in Sources */,
 				E0000000000000000000A021 /* Washes.swift in Sources */,
 				E0000000000000000000A020 /* Brief.swift in Sources */,
 				E0000000000000000000A007 /* AccessLogin.swift in Sources */,
@@ -293,12 +350,15 @@
 				E0000000000000000000A017 /* RealEstate.swift in Sources */,
 				E0000000000000000000A018 /* YieldCurve.swift in Sources */,
 				E0000000000000000000A0FF /* Housing.swift in Sources */,
+				E0000000000000000000A109 /* Statements.swift in Sources */,
 				E0000000000000000000A100 /* Money.swift in Sources */,
 				E0000000000000000000C101 /* Funds.swift in Sources */,
 				E0000000000000000000C102 /* Auto.swift in Sources */,
 				E0000000000000000000C104 /* Semis.swift in Sources */,
 				E0000000000000000000C105 /* Direct.swift in Sources */,
 				E0000000000000000000C106 /* Characteristics.swift in Sources */,
+				E0000000000000000000C107 /* Pairs.swift in Sources */,
+				E0000000000000000000C108 /* RateTrade.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

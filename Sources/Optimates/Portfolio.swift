@@ -14,6 +14,9 @@ struct PortfolioView: View {
     @State private var error: String?
     /// Accounts showing every position, not just the largest.
     @State private var expanded: Set<String> = []
+    /// The wash watch computed on this device from the records mirrored in
+    /// iCloud (lib's wash_watch); the server's until it's ready.
+    @State private var deviceWatch: [Equities_V1_WashWatch]?
 
     private static let shownAtFirst = 15
 
@@ -35,7 +38,7 @@ struct PortfolioView: View {
                         Text("Synced with the brokerage \(Date(timeIntervalSince1970: TimeInterval(reply.syncedUnix)).formatted(.relative(presentation: .named))). Pull to refresh.")
                     }
                 }
-                WashSales(watch: reply.washWatch)
+                WashSales(watch: deviceWatch ?? reply.washWatch, onDevice: deviceWatch != nil)
                 ForEach(reply.accounts, id: \.name) { account in
                     Section {
                         Totals(positions: account.positions, balance: account.balance, baseline: reply.baseline, market: reply.market,
@@ -43,7 +46,7 @@ struct PortfolioView: View {
                         let positions = ordered(account.positions)
                         let all = expanded.contains(account.name)
                         ForEach(Array((all ? positions : Array(positions.prefix(Self.shownAtFirst))).enumerated()), id: \.offset) { _, p in
-                            PositionRow(position: p, wash: reply.washWatch.first { $0.security == p.ticker }?.flag)
+                            PositionRow(position: p, wash: (deviceWatch ?? reply.washWatch).first { $0.security == p.ticker }?.flag)
                         }
                         if positions.count > Self.shownAtFirst {
                             Button(all ? "Show the largest \(Self.shownAtFirst)" : "Show all \(positions.count)") {
@@ -59,7 +62,7 @@ struct PortfolioView: View {
             }
         }
         .navigationTitle("Portfolio")
-        .refreshable { await load(refresh: true) }
+        .refreshable { await load(refresh: true); deviceWatch = await PortfolioMirror.washWatch() }
         .task {
             TenYear.keep()
             if reply == nil, let (kept, fetched) = ReplyCache.shared.get(Equities_V1_HoldingsResponse.self, "holdings") {
@@ -67,6 +70,7 @@ struct PortfolioView: View {
                 keptFrom = fetched
             }
             await load(refresh: false)
+            deviceWatch = await PortfolioMirror.washWatch()
         }
     }
 

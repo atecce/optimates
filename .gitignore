@@ -15,3 +15,7 @@ xcuserdata/
 
 # The API server's log (pub.atec.equities-api.plist).
 /api.log
+data/models/
+
+# Daily closes exported from the store for the local builds (data/prices/export.sh).
+/data/prices/cache/

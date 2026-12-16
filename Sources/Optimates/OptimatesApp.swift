@@ -18,6 +18,8 @@ struct OptimatesApp: App {
         #endif
         // The habits' iCloud mirror: what other devices did, here.
         Habits.start()
+        PortfolioMirror.start()
+        Notifications.start()
     }
 
     var body: some Scene {

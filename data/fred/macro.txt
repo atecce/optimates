@@ -35,6 +35,8 @@ M2SL                    # M2 ($bn), 1959–
 M2V                     # velocity of M2, quarterly, 1959–
 BOGMBASE                # monetary base ($bn), 1959–
 M1SL                    # M1 ($bn), 1959–; savings deposits join it in May 2020
+M1NS                    # M1, not seasonally adjusted ($bn), 1959–: against banks' Call Reports
+M2NS                    # M2, not seasonally adjusted ($bn), 1959–: against banks' Call Reports
 M1V                     # velocity of M1, quarterly, 1959–
 CURRCIR                 # currency in circulation ($bn), 1917–
 WRESBAL                 # reserve balances with the Fed ($m), weekly, 1984–

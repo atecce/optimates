@@ -1,0 +1,24 @@
+# The labor market, for `fred-fetch --list labor.txt`: slack, who works,
+# turnover (JOLTS), pay, jobs by industry, postings (Indeed), and labor's
+# share of what's made.
+U6RATE                  # unemployment plus the marginally attached and part-time for economic reasons, %, monthly, 1994–
+LNS14027662             # unemployment, bachelor's degree and higher, 25+, %, monthly, 1992–
+CIVPART                 # labor force participation, %, monthly, 1948–
+LNS12300060             # employment-population ratio, 25–54, %, monthly, 1948–
+PAYEMS                  # nonfarm payrolls, thousands, monthly, 1939–
+USINFO                  # information industry employees, thousands, monthly, 1939–
+CES6054150001           # computer systems design and related services employees, thousands, monthly, 1990–
+UNEMPLOY                # the unemployed, thousands, monthly, 1948–
+JTSJOL                  # job openings, thousands, monthly, 2000–
+JTSHIR                  # hires rate, %, monthly, 2000–
+JTSQUR                  # quits rate, %, monthly, 2000–
+JTSLDR                  # layoffs and discharges rate, %, monthly, 2000–
+ICSA                    # initial unemployment claims, weekly, 1967–
+CCSA                    # continued claims, weekly, 1967–
+CES0500000003           # average hourly earnings, private, $, monthly, 2006–
+ECIWAG                  # employment cost index, wages and salaries, private, quarterly, 2001–
+IHLIDXUS                # Indeed job postings, all, Feb 1 2020 = 100, daily, 2020–
+IHLIDXUSTPSOFTDEVE      # Indeed job postings, software development, Feb 1 2020 = 100, daily, 2020–
+OPHNFB                  # output per hour, nonfarm business, quarterly, 1947–
+ULCNFB                  # unit labor costs, nonfarm business, quarterly, 1947–
+PRS85006173             # labor share, nonfarm business, quarterly, 1947–

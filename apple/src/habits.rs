@@ -122,6 +122,18 @@ impl LocalStore {
         Ok(all)
     }
 
+    /// Every visit this device keeps, by ticker (all of them, not a habit's
+    /// last few): what lib's attention rows are made from.
+    pub fn visit_log(&self) -> Result<Vec<equities::attention::Visit>, LocalError> {
+        let store = self.store.lock().unwrap();
+        let mut statement = store.db.prepare(
+            "SELECT l.ticker, v.at FROM visit v JOIN (SELECT issuer_id, min(ticker) AS ticker FROM listing GROUP BY issuer_id) l USING (issuer_id) ORDER BY v.at"
+        ).map_err(store_error)?;
+        let visits = statement.query_map([], |r| Ok(equities::attention::Visit { ticker: r.get(0)?, at: r.get(1)? }))
+            .map_err(store_error)?.collect::<Result<Vec<_>, _>>().map_err(store_error)?;
+        Ok(visits)
+    }
+
     /// Other devices' habits, merged into this one's. Returns the tickers
     /// marked to keep that this device doesn't keep yet: the app syncs
     /// them, and their habits are folded in then.

@@ -8,7 +8,16 @@ struct ContentView: View {
     @State private var search = ""
     @State private var error: String?
     @State private var loading = true
+    /// Asking the API now, and when it last failed.
+    @State private var trying = false
+    @State private var lastTried: Date?
     @State private var showSettings = false
+    /// The server couldn't be reached, or wants a sign-in: said in a line at
+    /// the top of the list, never in a sheet over it. The app keeps working
+    /// from what's on the device.
+    @State private var needsSignIn = false
+    /// What the device has learned the owner opens (Attention.swift).
+    @State private var attention: AttentionModel?
     /// Bumped after the settings change, to load the companies again.
     @State private var loads = 0
 
@@ -20,31 +29,56 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $ticker) {
+                if let error {
+                    // Offline or signed out: a line, not a wall.
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: needsSignIn ? "person.crop.circle.badge.exclamationmark" : "wifi.slash")
+                            .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(needsSignIn ? "Signed out of the server: showing what's on this device" : "Server unreachable: showing what's on this device")
+                                .font(.caption)
+                            Text(error + (lastTried.map { " · tried \($0.formatted(date: .omitted, time: .standard))" } ?? ""))
+                                .font(.caption2).foregroundStyle(.secondary).lineLimit(3)
+                        }
+                        Spacer()
+                        if trying {
+                            ProgressView().controlSize(.small)
+                        } else if needsSignIn {
+                            Button("Sign in") { showSettings = true }.font(.caption).buttonStyle(.borderless)
+                        } else {
+                            Button("Retry") { loads += 1 }.font(.caption).buttonStyle(.borderless)
+                        }
+                    }
+                    .selectionDisabled()
+                }
                 if search.isEmpty {
                     Label("Portfolio", systemImage: "chart.pie").tag(PortfolioView.tag)
                     Label("Money", systemImage: "banknote").tag(MoneyView.tag)
                     Label("π and r", systemImage: "percent").tag(MacroView.tag)
+                    Label("Labor", systemImage: "person.3").tag(LaborView.tag)
                     Label("Real estate", systemImage: "house").tag(RealEstateView.tag)
+                    Label("Short leases", systemImage: "map").tag(ShortLeasesView.tag)
                     Label("Auto", systemImage: "car").tag(AutoView.tag)
                     Label("Semiconductors", systemImage: "cpu").tag(SemisView.tag)
                     Label("Funds", systemImage: "square.stack.3d.up").tag(FundsView.tag)
+                    Label("Commodities", systemImage: "drop").tag(CommoditiesView.tag)
+                    Label("Pairs", systemImage: "arrow.left.arrow.right").tag(PairsView.tag)
+                    Label("Rate trade", systemImage: "chart.line.uptrend.xyaxis").tag(RateTradeView.tag)
+                    Label("Apple against Rust", systemImage: "gauge.with.dots.needle.50percent").tag(BenchmarkView.tag)
+                }
+                if search.isEmpty, let attention, !attention.ranked.isEmpty {
+                    LikelyNext(model: attention)
                 }
                 ForEach(filtered, id: \.self) { Text($0.uppercased()).tag($0) }
             }
                 .searchable(text: $search, placement: .sidebar)
+                // Pulled down: the API asked again (offline, or after the server's back).
+                .refreshable { loads += 1 }
                 .navigationSplitViewColumnWidth(min: 120, ideal: 150)
                 // In the list, so a phone shows it too (its detail pane is
                 // hidden until a company is picked).
                 .overlay {
-                    if loading {
-                        ProgressView()
-                    } else if let error {
-                        VStack(spacing: 12) {
-                            Text(error).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                            Button("Server settings") { showSettings = true }
-                        }
-                        .padding()
-                    }
+                    if loading && tickers.isEmpty { ProgressView() }
                 }
                 .toolbar {
                     ToolbarItem {
@@ -58,12 +92,24 @@ struct ContentView: View {
                 MoneyView()
             } else if ticker == MacroView.tag {
                 MacroView()
+            } else if ticker == LaborView.tag {
+                LaborView()
             } else if ticker == RealEstateView.tag {
                 RealEstateView()
+            } else if ticker == ShortLeasesView.tag {
+                ShortLeasesView()
             } else if ticker == AutoView.tag {
                 AutoView()
             } else if ticker == SemisView.tag {
                 SemisView()
+            } else if ticker == CommoditiesView.tag {
+                CommoditiesView()
+            } else if ticker == PairsView.tag {
+                PairsView()
+            } else if ticker == RateTradeView.tag {
+                RateTradeView()
+            } else if ticker == BenchmarkView.tag {
+                BenchmarkView()
             } else if ticker == FundsView.tag {
                 FundsView { listing in ticker = listing }
             } else if let ticker {
@@ -72,51 +118,68 @@ struct ContentView: View {
                 Text("Choose a company").foregroundStyle(.secondary)
             }
         }
+        .task { attention = await Attention.fit() }
         .sheet(isPresented: $showSettings) {
             SettingsView { loads += 1 }
         }
         .task(id: loads) {
-            // The list kept from last time, at once; then the API's.
-            if tickers.isEmpty, let (kept, _) = ReplyCache.shared.get(Equities_V1_TickersResponse.self, "tickers") {
-                tickers = kept.tickers
+            // The read layers: the device first (the companies it keeps, and
+            // the list kept from last time), at once; then the API's.
+            if tickers.isEmpty {
+                tickers = Self.onDevice()
                 openFromEnvironment()
             }
             loading = tickers.isEmpty
-            defer { loading = false }
+            // Shown at the line, so a retry that fails again is seen to have tried.
+            trying = true
+            defer { (loading, trying) = (false, false) }
             do {
                 let reply = try await ReplyCache.shared.fetch("tickers", .tickers, Equities_V1_TickersRequest())
-                tickers = reply.tickers
-                error = nil
+                tickers = reply.tickers + Self.onDevice().filter { !reply.tickers.contains($0) }
+                (error, needsSignIn) = (nil, false)
                 openFromEnvironment()
                 // Through to the API: bring the pinned replies up to date.
                 await ReplyCache.shared.refreshPinned()
             } catch where isCancellation(error) {
                 // A newer load replaces this one.
             } catch {
-                // With a kept list, keep showing it (offline, say).
-                if tickers.isEmpty { self.error = describe(error) }
-                // Nothing configured, as on a new phone: ask.
-                switch error {
-                case APIError.signIn: showSettings = true
-                default: break
-                }
+                // Said in a line at the top; the list stays what the device
+                // has. The settings open only when asked (the line's button).
+                self.error = describe(error)
+                lastTried = .now
+                if case APIError.signIn = error { needsSignIn = true } else { needsSignIn = false }
             }
         }
     }
 
     /// EQUITIES_TICKER=aapl opens a company at launch (simulator.sh), and
     /// EQUITIES_TICKER=portfolio the portfolio, EQUITIES_TICKER=macro π and r.
+    /// The companies this device has without the server: the list kept from
+    /// the last reply, and every company it keeps or has visited (its
+    /// habits, in its own store, synced across the owner's devices).
+    @MainActor static func onDevice() -> [String] {
+        var all = ReplyCache.shared.get(Equities_V1_TickersResponse.self, "tickers")?.0.tickers ?? []
+        let visited = ((try? LocalCompanies.store?.habits()) ?? []).map { $0.ticker.uppercased() }
+        for t in visited where !all.contains(t) { all.append(t) }
+        return all
+    }
+
     private func openFromEnvironment() {
         guard ticker == nil, let t = ProcessInfo.processInfo.environment["EQUITIES_TICKER"]?.uppercased() else { return }
         switch t {
         case "PORTFOLIO": ticker = PortfolioView.tag
         case "MONEY": ticker = MoneyView.tag
         case "MACRO": ticker = MacroView.tag
+        case "LABOR": ticker = LaborView.tag
         case "REALESTATE": ticker = RealEstateView.tag
+        case "LEASES": ticker = ShortLeasesView.tag
         case "AUTO": ticker = AutoView.tag
         case "SEMIS": ticker = SemisView.tag
         case "YIELDCURVE": ticker = MacroView.tag   // folded into π and r
         case "FUNDS": ticker = FundsView.tag
+        case "COMMODITIES": ticker = CommoditiesView.tag
+        case "PAIRS": ticker = PairsView.tag
+        case "RATETRADE": ticker = RateTradeView.tag
         default: if tickers.contains(t) { ticker = t }
         }
     }
@@ -172,6 +235,9 @@ struct PanelSpec {
     let lines: [(String, Source)]
     var format: Format? = nil   // money in the company's currency unless set
     var log = false
+    /// Under the tab's "More charts", closed by default: what answers a
+    /// question the tab's first charts already answer in brief.
+    var more = false
 }
 
 /// The panels of equities.json for one company, stocks and flows on two
@@ -183,6 +249,12 @@ struct Dashboard: View {
     /// Everything the two tabs draw, fetched in one query when the company
     /// opens: switching tabs, periods or currencies fetches nothing.
     @State private var data: CompanyData?
+    /// The conditional factor model's reading of the company, when the reply had one.
+    @State private var factorReading: Equities_V1_FactorReading?
+    /// The owner's position in it, where there are brokerage records (Washes.swift).
+    @State private var position: Equities.Position?
+    /// The last market day's close, in dollars: what the position is valued at.
+    private var latestClose: Double? { data?["USD"]?[.market(.close)]?.last?.value }
     /// When the API sent what's shown, if it came from the device's cache and
     /// the API hasn't answered since; why not, if it failed.
     @State private var keptFrom: Date?
@@ -217,14 +289,22 @@ struct Dashboard: View {
 
     /// Every line of both tabs, for both flow periods: what to fetch.
     private var allSources: [Source] {
-        (stocks + flows).flatMap { $0.lines.map(\.1) }
-            // Every model's market values come together, so the menu switches
-            // without a fetch.
-            + [.valuation(chosenModel)]
-            + flows.flatMap { $0.lines.map(\.1) }.compactMap {
-                if case let .reported(item, _) = $0 { return .reported(item, .year) }
-                return nil
-            }
+        // What the page's learners read (Learners.swift).
+        let learned: [Source] = CompanyPages.page(for: ticker).learners.flatMap(\.sources)
+        // The lead's (return on equity, for an asset manager) and the
+        // People card's, which aren't the tabs' charts.
+        let leading: [PanelSpec] = leads ? (business.map(leadPanels) ?? []) : []
+        let lead: [Source] = leading.flatMap { $0.lines.map(\.1) }
+        let tabs: [Source] = (stocks + flows).flatMap { $0.lines.map(\.1) }
+        // Every model's market values come together, so the menu switches
+        // without a fetch.
+        let valuation: [Source] = [.valuation(chosenModel)]
+        // Flows' lines over the year too, for the period picker.
+        let years: [Source] = flows.flatMap { $0.lines.map(\.1) }.compactMap {
+            if case let .reported(item, _) = $0 { return .reported(item, .year) }
+            return nil
+        }
+        return tabs + lead + PeopleCard.sources + valuation + learned + years
     }
 
     private var currencies: [String] { (data?.keys).map { $0.sorted() } ?? [] }
@@ -242,29 +322,43 @@ struct Dashboard: View {
 
     /// This company's own charts (Companies.swift), first on their tab.
     private func companyPanels(_ kind: CompanyPanel.Kind) -> [PanelSpec] {
-        CompanyPages.page(for: ticker).panels.filter { $0.kind == kind }.map { p in
+        CompanyPages.page(for: ticker).allPanels.filter { $0.kind == kind }.map { p in
             PanelSpec(title: p.title, lines: p.lines.map { ($0.0, kind == .stock ? pit($0.1) : flow($0.1)) }, log: p.log)
         }
     }
 
-    private var stocks: [PanelSpec] { companyPanels(.stock) + [
+    // Price-to-book and its models first (the card above, then these two):
+    // what the market pays for the book, and what the models say it's
+    // worth; then the company's own, then the balance sheet.
+    private var stocks: [PanelSpec] { [
+        // The valuation model (VALUATION.md 2 in atecce/lib's equities), each day from
+        // what was known that day: Ohlson's price-to-book at the estimated r
+        // and ω, against the market's.
+        PanelSpec(title: "price-to-book: the market's and the model's", lines: [
+            ("the market's", .market(.priceToBook)),
+            ("the model's (Ohlson, estimated r and ω)", .market(.fairPriceToBook)),
+        ], format: .ratio),
         // The model's expected market value beside the market's, each day
         // from what was known that day (its price-to-book times book value).
         PanelSpec(title: "market value: the market's and the model's, and book value (log scale)", lines: [
             ("market cap", .market(.marketCap)),
             ("the model's: " + (models.first { $0.name == chosenModel }?.description_p ?? chosenModel), .valuation(chosenModel)),
             ("book value", pit(.stockholdersEquity)),
-        ], log: true),
+        ], log: true, more: true),
+    ] + companyPanels(.stock) + [
+        // What it owns and owes, its cash among them; the rest of the
+        // balance sheet under "More charts".
         PanelSpec(title: "equity and debt", lines: [
             ("total assets", pit(.totalAssets)),
             ("total liabilities", pit(.totalLiabilities)),
             ("stockholders' equity", pit(.stockholdersEquity)),
             ("total debt", pit(.totalDebt)),
+            ("cash", pit(.cashAndCashEquivalents)),
         ]),
         PanelSpec(title: "cash", lines: [
             ("cash", pit(.cashAndCashEquivalents)),
             ("marketable securities", pit(.marketableSecurities)),
-        ]),
+        ], more: true),
         // Every company's: what its operations tie up, and what its
         // suppliers finance.
         PanelSpec(title: "working capital", lines: [
@@ -273,19 +367,12 @@ struct Dashboard: View {
             ("receivables", pit(.accountsReceivableNet)),
             ("inventories", pit(.inventories)),
             ("payables", pit(.accountsPayable)),
-        ]),
+        ], more: true),
         PanelSpec(title: "long-lived assets", lines: [
             ("property and equipment", pit(.propertyAndEquipmentNet)),
             ("goodwill", pit(.goodwill)),
             ("intangibles", pit(.intangibleAssetsNet)),
-        ]),
-        // The valuation model (VALUATION.md 2 in atecce/lib's equities), each day from
-        // what was known that day: Ohlson's price-to-book at the estimated r
-        // and ω, against the market's.
-        PanelSpec(title: "price-to-book: the market's and the model's", lines: [
-            ("the market's", .market(.priceToBook)),
-            ("the model's (Ohlson, estimated r and ω)", .market(.fairPriceToBook)),
-        ], format: .ratio),
+        ], more: true),
         // No chart of the market over the model: tested, it predicts nothing
         // beyond the Fama-French factors (VALUATION.md, "The test"), so
         // read as cheap or dear it would mislead. Nor of r and ω over time:
@@ -302,6 +389,18 @@ struct Dashboard: View {
             ValuationModel(ticker: ticker.uppercased(), priceToBook: pb, roe: roe, r: r, omega: omega,
                            marketCap: today(.marketCap), modelMarketCap: data?["USD"]?[.valuation(chosenModel)]?.last?.value,
                            modelName: models.first { $0.name == chosenModel }?.description_p ?? chosenModel)
+        }
+    }
+
+    /// Flows' counterpart: price-to-earnings, the market's and the models'
+    /// (the last four quarters, in dollars); none until the server has them.
+    @ViewBuilder private var earningsModel: some View {
+        let today = { (m: MarketField) in data?["USD"]?[.market(m)]?.last?.value }
+        if let ey = today(.earningsYield), let cap = today(.marketCap) {
+            EarningsModel(ticker: ticker.uppercased(), earnings: ey * cap, marketCap: cap,
+                          fairPriceToEarnings: today(.fairPriceToEarnings),
+                          industryMarketCap: data?["USD"]?[.valuation("industry_pe")]?.last?.value,
+                          industryName: models.first { $0.name == "industry_pe" }?.description_p ?? "the industry's price-to-earnings")
         }
     }
 
@@ -338,6 +437,15 @@ struct Dashboard: View {
         return lead + specs.filter { s in !lead.contains { $0.title == s.title } }
     }
 
+    /// A tab's charts in view and under "More charts": a chart a standout
+    /// points to stays in view, wherever it would be.
+    private func split(_ specs: [PanelSpec]) -> (shown: [PanelSpec], more: [PanelSpec]) {
+        let first = standoutList.filter { $0.side == side }.map(\.chart)
+        let standing = { (s: PanelSpec) in first.contains { s.title.hasPrefix($0) } }
+        let ordered = ordered(specs)
+        return (ordered.filter { !$0.more || standing($0) }, ordered.filter { $0.more && !standing($0) })
+    }
+
     @ViewBuilder private var characteristicsLine: some View {
         if let breakpoints, let p = placement {
             let parts = [("size", p.size), ("book-to-market", p.bookToMarket), ("profitability", p.profitability), ("investment", p.investment)]
@@ -353,7 +461,157 @@ struct Dashboard: View {
         }
     }
 
-    private var flows: [PanelSpec] { companyPanels(.flow) + [
+    /// This company's operating metrics' charts (Companies.swift), first on
+    /// Flows; then its product lines' and geographies', unless its page
+    /// leads with them (lead).
+    private var metricPanels: [PanelSpec] {
+        CompanyPages.page(for: ticker).metricPanels.map { p in
+            PanelSpec(title: p.title, lines: p.lines.map { ($0.0, .metric($0.1)) }, format: .ratio)
+        } + (leads ? [] : productLinePanels)
+    }
+
+    /// What the company does with its capital, as the library declares it
+    /// (library_business): none for a company it doesn't carry.
+    private var business: Business? { libraryBusiness(ticker: ticker) }
+
+    /// Whether the page leads with the library's breakdowns: for a company
+    /// whose business it declares and whose tables it types.
+    private var leads: Bool { business != nil && !libraryBreakdownPanels(ticker: ticker).isEmpty }
+
+    /// A company's page leads with what it is, on either tab. An operator:
+    /// how it makes its money, revenue by product line and by geography,
+    /// the margins it earns and its operating income, each quarter. An
+    /// asset manager: what it holds (by industry and by company; a bank's
+    /// assets by kind), what it earns (its businesses beside its investment
+    /// gains; a bank's net interest income beside its fees), and its return
+    /// on equity.
+    @ViewBuilder private var lead: some View {
+        if leads, let business {
+            VStack(alignment: .leading, spacing: 24) {
+                Text(business == .operator ? "What it sells, where, and what it earns on it"
+                                           : "What it holds, and what it earns on it")
+                    .font(.headline)
+                ForEach(leadPanels(business), id: \.title) { spec in
+                    chart(spec, on: business == .operator ? "operations" : "portfolio")
+                }
+            }
+        }
+    }
+
+    /// What else there is to know about the company, closed by default (as
+    /// "More charts" is): its people (each 10-K, each proxy), the
+    /// conditional factor model's tilt, the models this device learns it
+    /// with, and its percentiles among the listings.
+    @ViewBuilder private var moreAbout: some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 16) {
+                if let lines = data?["USD"] { PeopleCard(lines: lines) }
+                if let factorReading { FactorModelCard(reading: factorReading) }
+                LearnersView(page: CompanyPages.page(for: ticker), data: data)
+                characteristicsLine
+            }
+            .padding(.top, 12)
+        } label: {
+            Text("More about \(ticker.uppercased())").font(.callout)
+        }
+    }
+
+    /// The lead's charts: the library's breakdowns, and for an asset
+    /// manager its return on equity after them (moved from Flows).
+    private func leadPanels(_ business: Business) -> [PanelSpec] {
+        business == .assetManager ? productLinePanels + [returnOnEquity()] : productLinePanels
+    }
+
+    /// How a library panel's figures read: in dollars, in percent (a
+    /// margin), or as counts (vehicles delivered).
+    private func format(_ unit: PanelUnit) -> Format {
+        switch unit {
+        case .money: return .money("USD")
+        case .percent: return .points
+        case .units: return .count
+        }
+    }
+
+    /// A panel of the page: its lines from the data, in the range picked.
+    private func chart(_ spec: PanelSpec, on part: String) -> some View {
+        // The currency in the title, unless the figures aren't money
+        // (vehicles delivered).
+        let counted: Bool = { if case .count = spec.format { return true } else { return false } }()
+        return Panel(title: "\(ticker.uppercased()) \(part): \(spec.title)" + (counted ? "" : " (\(currency))"),
+              series: spec.lines.map { name, source in
+                  Series(name: name, points: data?[currency]?[source] ?? [])
+              },
+              loading: data == nil && error == nil,
+              format: spec.format ?? .money(currency), log: spec.log,
+              range: range.dates(from: Date(timeIntervalSince1970: rangeFrom), to: Date(timeIntervalSince1970: rangeTo)),
+              selected: $selected)
+    }
+
+    /// The library's breakdowns of the companies it carries (Apple's,
+    /// NVIDIA's, Tesla's: typed in lib, read from their filed tables);
+    /// for the others, the lines their filings tag (lib's ixbrl): revenue, gross margin
+    /// (where the cost is given too) and operating income, each quarter, by
+    /// product, geography, business segment, or a pair of them; a panel
+    /// for each, its ten largest lines first. Other axes (consolidation
+    /// items, related parties) stay in the store, uncharted; lines the
+    /// filings stopped tagging two years before the latest are left out.
+    private var productLinePanels: [PanelSpec] {
+        // The library's own, typed, where it carries the company: its
+        // tables' lines as charts (library_breakdown_panels), whose points
+        // withLibraryBreakdowns put in the data.
+        let library = libraryBreakdownPanels(ticker: ticker)
+        if !library.isEmpty {
+            return library.map { p in
+                PanelSpec(title: p.title, lines: p.lines.map { ($0.label, .metric($0.name)) },
+                          format: format(p.unit))
+            }
+        }
+        let lines = data?["USD"] ?? [:]
+        let shown: Set<String> = ["product", "geography", "segment"]
+        // (measure, axes) → [(name, source, latest)]
+        var groups: [String: [String: [(String, Source, Point)]]] = [:]
+        for (source, points) in lines {
+            guard case let .metric(name) = source, let last = points.last,
+                  let colon = name.firstIndex(of: ":") else { continue }
+            let measure = String(name[..<colon])
+            guard ["revenue", "margin", "income"].contains(measure) else { continue }
+            let rest = String(name[name.index(after: colon)...])
+            // "IPhone" is a product line; "geography=US|product=Mac", axes and members.
+            let pairs: [(String, String)] = rest.contains("=")
+                ? rest.split(separator: "|").compactMap { p in
+                    let kv = p.split(separator: "=", maxSplits: 1)
+                    return kv.count == 2 ? (String(kv[0]), String(kv[1])) : nil }
+                : [("product", rest)]
+            guard !pairs.isEmpty, pairs.allSatisfy({ shown.contains($0.0) }) else { continue }
+            let axes = pairs.map(\.0).joined(separator: " and ")
+            let label = pairs.map { productLineName($0.1) }.joined(separator: " · ")
+            groups[measure, default: [:]][axes, default: []].append((label, source, last))
+        }
+        var out: [PanelSpec] = []
+        let titles = ["revenue": "revenue", "margin": "gross margin (%)", "income": "operating income"]
+        for measure in ["revenue", "margin", "income"] {
+            for (axes, found) in (groups[measure] ?? [:]).sorted(by: { $0.key < $1.key }) {
+                guard let newest = found.map(\.2.time).max() else { continue }
+                let lines = found.filter { $0.2.time >= newest.addingTimeInterval(-2 * 365 * 86_400) }
+                    .sorted { $0.2.value > $1.2.value }.prefix(10).map { ($0.0, $0.1) }
+                guard !lines.isEmpty else { continue }
+                out.append(PanelSpec(title: "\(titles[measure]!) by \(axes), each quarter", lines: Array(lines),
+                                     format: measure == "margin" ? .points : .money("USD")))
+            }
+        }
+        return out
+    }
+
+    // Price-to-earnings first (the card above, then the chart), as
+    // price-to-book is on Stocks; then what the company is about.
+    private var flows: [PanelSpec] { [
+        // Always the last four quarters, whatever the period picked: the
+        // market's against Ohlson's (its fair value over the same earnings).
+        PanelSpec(title: "price-to-earnings: the market's and the model's (last four quarters)", lines: [
+            ("the market's", .market(.priceToEarnings)),
+            ("the model's (Ohlson, estimated r and ω)", .market(.fairPriceToEarnings)),
+        ], format: .ratio),
+    ] + metricPanels + companyPanels(.flow) + [
         PanelSpec(title: "income and returns to shareholders", lines: [
             ("revenue", flow(.revenue)),
             ("operating income", flow(.operatingIncome)),
@@ -361,27 +619,32 @@ struct Dashboard: View {
             ("buybacks", flow(.paymentsRelatedToRepurchasesOfCommonStock)),
             ("dividends", flow(.dividendsPaid)),
         ]),
+        // Its people are the card's at the top (PeopleCard), not charts.
+        // What it earns, in view; where the cash goes, under "More charts".
         PanelSpec(title: "cash", lines: [
             ("operating", flow(.netCashProvidedByOperatingActivities)),
             ("investing", flow(.netCashUsedInInvestingActivities)),
             ("financing", flow(.netCashUsedInFinancingActivities)),
-        ]),
-        // Every company's: how much of its earnings arrive as cash.
-        PanelSpec(title: "cash conversion: cash from operations against net income", lines: [
-            ("cash from operations", flow(.netCashProvidedByOperatingActivities)),
-            ("net income", flow(.netIncome)),
-        ]),
+        ], more: true),
         PanelSpec(title: "investment", lines: [
             ("capex", flow(.purchasesRelatedToPropertyAndEquipmentAndIntangibleAssets)),
             ("depreciation and amortization", flow(.depreciationAndAmoritization)),
             ("acquisitions", flow(.acquisitionsNetOfCashAcquired)),
-        ]),
-        // Always the last four quarters, whatever the period picked.
+        ], more: true),
+    ] + (leadsWithReturnOnEquity ? [] : [returnOnEquity(more: true)]) }
+
+    /// Return on equity and earnings yield, always the last four quarters
+    /// whatever the period picked: under Flows' "More charts", or in an
+    /// asset manager's lead.
+    private func returnOnEquity(more: Bool = false) -> PanelSpec {
         PanelSpec(title: "return on equity and earnings yield (last four quarters)", lines: [
             ("return on equity", .market(.returnOnEquity)),
             ("earnings yield", .market(.earningsYield)),
-        ], format: .percent),
-    ]}
+        ], format: .percent, more: more)
+    }
+
+    /// Whether the lead shows return on equity (an asset manager's does).
+    private var leadsWithReturnOnEquity: Bool { leads && business == .assetManager }
 
     /// A stored time as a date, for a DatePicker.
     private func date(_ seconds: Binding<Double>) -> Binding<Date> {
@@ -392,14 +655,23 @@ struct Dashboard: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                // The owner's own position first, where they hold or traded it.
+                if let position { PositionCard(position: position, price: latestClose) }
+                // The company in brief (Companies.swift), and what sets it
+                // apart; which valuation model fits it best is the Stocks
+                // tab's picker's.
+                CompanyBrief(page: CompanyPages.page(for: ticker), data: data)
+                StandoutsView(standouts: standoutList)
+                // What the company is: an operator's product lines,
+                // geographies, margins and operating income; an asset
+                // manager's holdings and its businesses' earnings.
+                lead
                 // What this company's page adds: its report, its own views
                 // (Companies.swift).
                 CompanyBranches(page: CompanyPages.page(for: ticker))
-                CompanyBrief(ticker: ticker, data: data)
-                // Every company's (Companies.swift): what sets it apart,
-                // and which models value it best.
-                StandoutsView(standouts: standoutList)
-                ModelFitsView(fits: modelFits, describe: describeModel, chosen: $chosenModel)
+                // The rest about it, closed: its people, its factor tilt,
+                // what learns it, its percentiles.
+                moreAbout
                 Picker("Side", selection: $side) {
                     ForEach(Side.allCases) { Text($0.rawValue.capitalized).tag($0) }
                 }
@@ -429,7 +701,9 @@ struct Dashboard: View {
                         }, id: \.name) { m in
                             let all = "typically ×" + m.typicalError.formatted(.number.precision(.fractionLength(2)))
                             if let fit = fits.first(where: { $0.name == m.name }) {
-                                Text("\(m.description_p) (×\(fit.typical.formatted(.number.precision(.fractionLength(2)))) here, \(all))").tag(m.name)
+                                // Here: its typical error and which way it leans.
+                                let here = "×\(fit.typical.formatted(.number.precision(.fractionLength(2)))) here" + (lean(fit).map { ", \($0)" } ?? "")
+                                Text("\(m.description_p) (\(here); \(all))").tag(m.name)
                             } else {
                                 Text("\(m.description_p) (\(all))").tag(m.name)
                             }
@@ -438,7 +712,11 @@ struct Dashboard: View {
                     .pickerStyle(.menu)
                     .font(.callout)
                 }
-                if side == .stocks { characteristicsLine }
+                // Price-to-book and its models, first on Stocks: the card
+                // (today's P/B, return on equity, r, ω, and the ω the price implies).
+                if side == .stocks { valuationModel }
+                // And price-to-earnings, first on Flows.
+                if side == .flows { earningsModel }
                 if side == .stocks, models.isEmpty, let first = deviceModels.first {
                     // Valued here: each published model's value today, and
                     // the market's over it.
@@ -470,19 +748,22 @@ struct Dashboard: View {
                     // couldn't be reached): where its figures are from.
                     Text(notUpdated).font(.caption).foregroundStyle(.secondary)
                 }
-                ForEach(ordered(side == .stocks ? stocks : flows), id: \.title) { spec in
-                    Panel(title: "\(ticker.uppercased()) \(side.rawValue): \(spec.title) (\(currency))",
-                          series: spec.lines.map { name, source in
-                              Series(name: name, points: data?[currency]?[source] ?? [])
-                          },
-                          loading: data == nil && error == nil,
-                          format: spec.format ?? .money(currency), log: spec.log,
-                          range: range.dates(from: Date(timeIntervalSince1970: rangeFrom), to: Date(timeIntervalSince1970: rangeTo)),
-                          selected: $selected)
+                let tab = split(side == .stocks ? stocks : flows)
+                ForEach(tab.shown, id: \.title) { spec in
+                    chart(spec, on: side.rawValue)
                 }
-                // Market values are in dollars, whatever the statements'
-                // currency.
-                if side == .stocks { valuationModel }
+                if !tab.more.isEmpty {
+                    DisclosureGroup {
+                        VStack(alignment: .leading, spacing: 24) {
+                            ForEach(tab.more, id: \.title) { spec in
+                                chart(spec, on: side.rawValue)
+                            }
+                        }
+                        .padding(.top, 12)
+                    } label: {
+                        Text("More charts (\(tab.more.count))").font(.callout)
+                    }
+                }
             }
             .padding()
         }
@@ -497,17 +778,27 @@ struct Dashboard: View {
         }
         .refreshable { reloads += 1 }
         .task { if breakpoints == nil { breakpoints = await PublishedBreakpoints.latest() } }
+        // Again once the price is in, to value the lots at it.
+        .task(id: latestClose) {
+            let p = await PortfolioMirror.position(ticker, price: latestClose)
+            // A load the price has overtaken mustn't overwrite the newer one.
+            if !Task.isCancelled { position = p }
+        }
         .task(id: reloads) {
-            // The device first (LRU.md: the data's read layers): the API's
-            // last reply, kept, or else the company as the device's store
-            // keeps it; then the API's; then the sources themselves. Every
-            // way, the company is kept on the device afterwards, brought up
-            // to date from EDGAR, and the visit counted (its pin).
+            // The read layers, in order (LRU.md): the device (the last reply,
+            // kept, or the company as the device's store keeps it); then
+            // iCloud (this morning's export of the API's reply); then the
+            // API (atec.pub); and only when all of those fail, the sources
+            // themselves (EDGAR, from the phone). The visit is counted every
+            // way; the device's store is brought up to date from the sources
+            // only when they were the ones read.
             let key = "dashboard/\(ticker.uppercased())"
             let periods: [Equities_V1_Period] = [.pointInTime, .quarter, .year]
+            var fromSources = false
             defer {
+                let synced = fromSources
                 Task {
-                    await LocalCompanies.keep(ticker)
+                    if synced { await LocalCompanies.keep(ticker) } else { await LocalCompanies.visit(ticker) }
                     if models.isEmpty { deviceModels = await LocalCompanies.modelValues(ticker) }
                     localLoads += 1
                 }
@@ -515,8 +806,9 @@ struct Dashboard: View {
             if data == nil, let (kept, fetched) = ReplyCache.shared.get(Equities_V1_DashboardResponse.self, key) {
                 show(companyData(kept))
                 models = kept.valuationModels
+                factorReading = kept.hasFactorModel ? kept.factorModel : nil
                 keptFrom = fetched
-            } else if data == nil, await LocalCompanies.has(ticker),
+            } else if data == nil, await LocalCompanies.available(ticker),
                       let (local, note) = try? await companyDirect(ticker, sources: allSources, periods: periods, sync: false, progress: { _ in }) {
                 show(local)
                 notUpdated = note
@@ -527,6 +819,7 @@ struct Dashboard: View {
             // what only the API serves (market lines without a Tiingo key,
             // the valuation models) stays as it was kept.
             let direct = {
+                fromSources = true
                 let saved = keptFrom
                 notUpdated = "reading from \(register(of: ticker))…"
                 let (local, note) = try await companyDirect(ticker, sources: allSources, periods: periods) { notUpdated = $0 }
@@ -538,11 +831,21 @@ struct Dashboard: View {
                 do { try await direct() } catch { self.error = describe(error) }
                 return
             }
+            // iCloud: this morning's export of the API's whole reply.
+            if let cloud = await dashboardFromCloud(ticker) {
+                ReplyCache.shared.put(key, cloud)
+                show(companyData(cloud))
+                models = cloud.valuationModels
+                factorReading = cloud.hasFactorModel ? cloud.factorModel : nil
+                (keptFrom, notUpdated) = (nil, "from iCloud, as of this morning")
+                return
+            }
             do {
                 let request = dashboardRequest(ticker, sources: allSources, periods: periods)
                 let reply = try await ReplyCache.shared.fetch(key, .dashboard, request)
                 show(companyData(reply))
                 models = reply.valuationModels
+                factorReading = reply.hasFactorModel ? reply.factorModel : nil
                 (keptFrom, notUpdated) = (nil, nil)
             } catch where isCancellation(error) {
                 // Shown again, the view loads again.
@@ -558,6 +861,8 @@ struct Dashboard: View {
     }
 
     private func show(_ fetched: CompanyData) {
+        // The library's own breakdowns, where it carries the company.
+        let fetched = withLibraryBreakdowns(ticker, fetched)
         // On first showing, the company's reporting currency: the one with
         // the most series (Toyota's yen, not the dollars of two old 20-Fs);
         // after that, whichever was picked, unless the data lacks it.
@@ -570,11 +875,13 @@ struct Dashboard: View {
 
 enum Format {
     /// `percent` for fractions (0.03), `points` for values already in percent
-    /// (3, as FRED publishes rates).
-    case money(String), ratio, percent, points
+    /// (3, as FRED publishes rates); `count` for things counted (vehicles
+    /// delivered: "457K").
+    case money(String), ratio, percent, points, count
 
     func label(_ v: Double) -> String {
         switch self {
+        case .count: return v.formatted(.number.notation(.compactName))
         case let .money(code): return "\(code) " + v.formatted(.number.notation(.compactName))
         case .ratio: return v.formatted(.number.precision(.fractionLength(0...1)))
         case .percent: return v.formatted(.percent.precision(.fractionLength(0)))
@@ -775,6 +1082,64 @@ func utcDay(_ date: Date) -> String {
 /// market's. The models are equities::valuation (Rust), the code the server
 /// runs. Tested, the model predicts no returns beyond the Fama-French factors
 /// (VALUATION.md, "The test"): it describes, it doesn't advise.
+/// Price-to-earnings, Flows' counterpart to the valuation card: the last
+/// four quarters' earnings, the market's multiple of them, Ohlson's multiple (its
+/// fair value over the same earnings), and the industry P/E model's.
+struct EarningsModel: View {
+    let ticker: String
+    let earnings: Double
+    let marketCap: Double
+    var fairPriceToEarnings: Double? = nil
+    /// The industry P/E model's market value, and its description.
+    var industryMarketCap: Double? = nil
+    var industryName = ""
+
+    private func number(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(1))) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("\(ticker) price-to-earnings").font(.headline)
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
+                GridRow {
+                    Text("earnings, last four quarters")
+                    Text(compactDollars(earnings)).monospacedDigit()
+                }
+                if earnings > 0 {
+                    GridRow {
+                        Text("the market's price-to-earnings").bold()
+                        Text(number(marketCap / earnings)).bold().monospacedDigit()
+                    }
+                    Divider().gridCellUnsizedAxes(.horizontal)
+                    if let fairPriceToEarnings {
+                        GridRow {
+                            Text("the model's (Ohlson, estimated r and ω)")
+                            Text(number(fairPriceToEarnings)).monospacedDigit()
+                        }
+                    }
+                    if let industryMarketCap {
+                        GridRow {
+                            Text("by \(industryName)").lineLimit(2)
+                            Text(number(industryMarketCap / earnings)).monospacedDigit()
+                        }
+                        GridRow {
+                            Text("the market over it")
+                            Text("×" + (marketCap / industryMarketCap).formatted(.number.precision(.fractionLength(2)))).monospacedDigit()
+                        }
+                    }
+                } else {
+                    GridRow {
+                        Text("no price-to-earnings: the last four quarters lost money").foregroundStyle(.secondary)
+                        Text("")
+                    }
+                }
+            }
+            .font(.callout)
+        }
+        .padding(12)
+        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
 struct ValuationModel: View {
     let ticker: String
     /// The market's, and return on equity over the last four quarters.

@@ -1,3 +1,4 @@
+import Equities
 import Foundation
 import SwiftUI
 
@@ -35,7 +36,7 @@ struct MoneyView: View {
 
     var body: some View {
         FREDScreen(title: "Money", cacheKey: "money",
-                   series: ["BOGMBASE", "CURRCIR", "M1SL", "M2SL", "M1V", "M2V", "GDP",
+                   series: ["BOGMBASE", "CURRCIR", "M1SL", "M2SL", "M1NS", "M2NS", "M1V", "M2V", "GDP",
                             "WALCL", "WRESBAL", "RRPONTSYD", "IOER", "IORB", "FEDFUNDS"]
                        + countries.flatMap { iso, _ in ["MONEY", "NARROWM", "GDP", "CPI", "PEG"].map { "JST_\($0)_\(iso)" } },
                    source: "the Fed (H.6, H.4.1, H.3), BEA; since 1870, Jordà, Schularick and Taylor's Macrohistory Database",
@@ -55,6 +56,7 @@ struct MoneyView: View {
                     Series(name: "M2", points: yearOverYear(s("M2SL"))),
                     Series(name: "the monetary base", points: yearOverYear(s("BOGMBASE"))),
                 ]),
+            ] + bankShares(m1: s("M1NS"), m2: s("M2NS")) + [
                 // Fisher's V: spending per dollar.
                 FREDPanel(title: "velocity: nominal GDP per dollar of money", lines: [
                     Series(name: "M2", points: s("M2V")),
@@ -97,6 +99,26 @@ struct MoneyView: View {
                 }, format: .ratio, span: year(1925)...year(1940)),
             ]
         }
+    }
+
+    /// The largest banks' deposits, as their Call Reports give them
+    /// (library_money_counted: the ten largest together, then JPMorgan Chase
+    /// Bank's alone): what M1 and M2 count of them, as a share of M1 and M2
+    /// not seasonally adjusted (as the Call Report isn't), each quarter's
+    /// end against that month's average. FRED's are in billions.
+    private func bankShares(m1: [Point], m2: [Point]) -> [FREDPanel] {
+        let counted = libraryMoneyCounted()
+        guard !counted.isEmpty else { return [] }
+        let lines: [Series] = counted.flatMap { b -> [Series] in
+            let points = { (values: [Double]) in
+                zip(b.times, values).map { Point(time: Date(timeIntervalSince1970: TimeInterval($0)), value: $1) }
+            }
+            return [
+                Series(name: "\(b.bank): of M2", points: percentOf(points(b.m2), m2, scale: 1e-9)),
+                Series(name: "\(b.bank): of M1", points: percentOf(points(b.m1), m1, scale: 1e-9)),
+            ]
+        }
+        return [FREDPanel(title: "the largest banks' share of M1 and M2 (%), from their Call Reports", lines: lines)]
     }
 }
 

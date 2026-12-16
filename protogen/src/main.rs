@@ -39,11 +39,19 @@ fn main() -> anyhow::Result<()> {
     writeln!(out, "syntax = \"proto3\";")?;
     writeln!(out)?;
     writeln!(out, "package equities.records.v1;")?;
+    // The types the proto has: the records and the enums without data. A
+    // field of another (an enum with data, as the reports' Block) isn't on
+    // the wire: left out, its number kept.
+    let known: std::collections::BTreeSet<String> = records.keys().chain(enums.keys()).cloned().collect();
     for (name, r) in &records {
         writeln!(out)?;
         doc(&mut out, r.docstring.as_deref(), "")?;
         writeln!(out, "message {} {{", name)?;
         for (i, f) in r.fields.iter().enumerate() {
+            if let Some(missing) = named(&f.ty).filter(|n| !known.contains(n)) {
+                writeln!(out, "  // {} = {}: a {}, not on the wire.", f.name, i + 1, missing)?;
+                continue;
+            }
             doc(&mut out, f.docstring.as_deref(), "  ")?;
             writeln!(out, "  {} {} = {};", field_type(&f.ty), f.name, i + 1)?;
         }
@@ -62,8 +70,40 @@ fn main() -> anyhow::Result<()> {
         }
         writeln!(out, "}}")?;
     }
+    // The wrappers lists of lists use (proto has no repeated repeated).
+    let mut lists = std::collections::BTreeSet::new();
+    for r in records.values() {
+        for f in &r.fields {
+            if let Type::Sequence { inner_type } | Type::Optional { inner_type } = &f.ty {
+                if let Type::Sequence { inner_type: element } = &**inner_type { lists.insert(scalar(element)); }
+            }
+        }
+    }
+    for element in lists {
+        writeln!(out)?;
+        writeln!(out, "// A list within a list.")?;
+        writeln!(out, "message {} {{", list_message(&element))?;
+        writeln!(out, "  repeated {} values = 1;", element)?;
+        writeln!(out, "}}")?;
+    }
     print!("{}", out);
     Ok(())
+}
+
+/// The record or enum a type names, through lists and options.
+fn named(ty: &Type) -> Option<String> {
+    match ty {
+        Type::Record { name, .. } | Type::Enum { name, .. } => Some(name.clone()),
+        Type::Optional { inner_type } | Type::Sequence { inner_type } => named(inner_type),
+        _ => None,
+    }
+}
+
+/// The wrapper message of a list of `element` within a list: "double" →
+/// "DoubleList".
+fn list_message(element: &str) -> String {
+    let mut c = element.chars();
+    c.next().map(|f| f.to_ascii_uppercase().to_string() + c.as_str()).unwrap_or_default() + "List"
 }
 
 /// A field's type: `optional` for a scalar that may be missing, `repeated`
@@ -75,7 +115,10 @@ fn field_type(ty: &Type) -> String {
             Type::Sequence { .. } | Type::Map { .. } | Type::Record { .. } => field_type(inner_type),
             inner => format!("optional {}", scalar(inner)),
         },
-        Type::Sequence { inner_type } => format!("repeated {}", scalar(inner_type)),
+        Type::Sequence { inner_type } => match &**inner_type {
+            Type::Sequence { inner_type: element } => format!("repeated {}", list_message(&scalar(element))),
+            inner => format!("repeated {}", scalar(inner)),
+        },
         Type::Map { key_type, value_type } => format!("map<{}, {}>", scalar(key_type), scalar(value_type)),
         other => scalar(other),
     }

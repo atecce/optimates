@@ -1,0 +1,17 @@
+[package]
+name = "cloudkit"
+version = "0.1.0"
+edition = "2024"
+description = "CloudKit Web Services with a server-to-server key: public data as files in the container's public database"
+
+[dependencies]
+reqwest = { version = "0.13.4", features = ["blocking", "json"] }
+serde_json = "1"
+sha2 = "0.10"
+base64 = "0.22"
+p256 = { version = "0.13", features = ["ecdsa", "pem"] }
+chrono = "0.4.44"
+
+[[bin]]
+name = "cloudkit-upload"
+path = "src/bin/upload.rs"

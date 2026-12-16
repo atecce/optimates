@@ -46,7 +46,13 @@ work=$ROOT/target/library-worktree
 git worktree remove --force $work 2>/dev/null || rm -rf $work
 git worktree add -q --detach $work $sha
 trap 'git -C $ROOT worktree remove --force $work 2>/dev/null || true' EXIT
-(cd $work/apple && IPHONEOS_DEPLOYMENT_TARGET=17.0 MACOSX_DEPLOYMENT_TARGET=14.0 CARGO_TARGET_DIR=$ROOT/target cargo swift package -p macos@14 ios@17 -n Equities -y -r --swift-tools-version 5.9)
+# The published library with the daily closes compiled in (lib's
+# equities::prices), from this checkout's data/prices/cache (a clone of
+# the private keybase://private/atec/prices, which the worktree hasn't):
+# the device has the companies' price history without a network.
+prices=$ROOT/data/prices/cache
+ls $prices/*.csv >/dev/null 2>&1 || { echo "no closes in $prices: clone keybase://private/atec/prices there, or run data/prices/export.sh" >&2; exit 1 }
+(cd $work/apple && EQUITIES_PRICES=$prices IPHONEOS_DEPLOYMENT_TARGET=17.0 MACOSX_DEPLOYMENT_TARGET=14.0 CARGO_TARGET_DIR=$ROOT/target cargo swift package -p macos@14 ios@17 -n Equities -y -r --swift-tools-version 5.9)
 crate=$work/apple
 
 framework=$(cd $crate/Equities && ls -d *.xcframework | head -1)

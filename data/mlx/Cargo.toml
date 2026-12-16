@@ -1,0 +1,18 @@
+[package]
+name = "mlx"
+version = "0.1.0"
+edition = "2024"
+description = "Apple's MLX from Rust (mlx-rs): a neural valuation model on the Mac's GPU, against boosted trees and candle"
+
+[dependencies]
+mlx-rs = "=0.21.0"
+csv = "1"
+equities.workspace = true
+
+[[bin]]
+name = "mlx-valuation"
+path = "src/bin/valuation.rs"
+
+[[bin]]
+name = "mlx-factors"
+path = "src/bin/factors.rs"

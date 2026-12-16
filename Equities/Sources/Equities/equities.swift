@@ -1303,6 +1303,187 @@ public func FfiConverterTypeKeybaseTransport_lower(_ value: KeybaseTransport) ->
 
 
 /**
+ * One account's holding of a security: its open lots' shares (negative:
+ * short) and cost, when the oldest was opened, and the distributions it
+ * received on the security (negative: paid, as a short pays them).
+ */
+public struct AccountHolding: Equatable, Hashable {
+    public var account: String
+    public var ira: Bool
+    public var shares: Double
+    public var cost: Double
+    public var opened: NaiveDate?
+    public var distributions: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(account: String, ira: Bool, shares: Double, cost: Double, opened: NaiveDate?, distributions: Double) {
+        self.account = account
+        self.ira = ira
+        self.shares = shares
+        self.cost = cost
+        self.opened = opened
+        self.distributions = distributions
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AccountHolding: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAccountHolding: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AccountHolding {
+        return
+            try AccountHolding(
+                account: FfiConverterString.read(from: &buf), 
+                ira: FfiConverterBool.read(from: &buf), 
+                shares: FfiConverterDouble.read(from: &buf), 
+                cost: FfiConverterDouble.read(from: &buf), 
+                opened: FfiConverterOptionTypeNaiveDate.read(from: &buf), 
+                distributions: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AccountHolding, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.account, into: &buf)
+        FfiConverterBool.write(value.ira, into: &buf)
+        FfiConverterDouble.write(value.shares, into: &buf)
+        FfiConverterDouble.write(value.cost, into: &buf)
+        FfiConverterOptionTypeNaiveDate.write(value.opened, into: &buf)
+        FfiConverterDouble.write(value.distributions, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAccountHolding_lift(_ buf: RustBuffer) throws -> AccountHolding {
+    return try FfiConverterTypeAccountHolding.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAccountHolding_lower(_ value: AccountHolding) -> RustBuffer {
+    return FfiConverterTypeAccountHolding.lower(value)
+}
+
+
+/**
+ * A company on a day: what its history said then, and (for training)
+ * whether it was opened within the horizon after.
+ */
+public struct AttentionRow: Equatable, Hashable {
+    public var ticker: String
+    /**
+     * Days since 1970.
+     */
+    public var day: Int32
+    public var visits7: UInt32
+    public var visits30: UInt32
+    public var visits90: UInt32
+    /**
+     * Days since the last visit before the day, 365 at most (never).
+     */
+    public var daysSince: UInt32
+    /**
+     * Marked to keep.
+     */
+    public var marked: Bool
+    /**
+     * Opened within the horizon after the day; false for today's rows.
+     */
+    public var opened: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ticker: String, 
+        /**
+         * Days since 1970.
+         */day: Int32, visits7: UInt32, visits30: UInt32, visits90: UInt32, 
+        /**
+         * Days since the last visit before the day, 365 at most (never).
+         */daysSince: UInt32, 
+        /**
+         * Marked to keep.
+         */marked: Bool, 
+        /**
+         * Opened within the horizon after the day; false for today's rows.
+         */opened: Bool) {
+        self.ticker = ticker
+        self.day = day
+        self.visits7 = visits7
+        self.visits30 = visits30
+        self.visits90 = visits90
+        self.daysSince = daysSince
+        self.marked = marked
+        self.opened = opened
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AttentionRow: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAttentionRow: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AttentionRow {
+        return
+            try AttentionRow(
+                ticker: FfiConverterString.read(from: &buf), 
+                day: FfiConverterInt32.read(from: &buf), 
+                visits7: FfiConverterUInt32.read(from: &buf), 
+                visits30: FfiConverterUInt32.read(from: &buf), 
+                visits90: FfiConverterUInt32.read(from: &buf), 
+                daysSince: FfiConverterUInt32.read(from: &buf), 
+                marked: FfiConverterBool.read(from: &buf), 
+                opened: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AttentionRow, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ticker, into: &buf)
+        FfiConverterInt32.write(value.day, into: &buf)
+        FfiConverterUInt32.write(value.visits7, into: &buf)
+        FfiConverterUInt32.write(value.visits30, into: &buf)
+        FfiConverterUInt32.write(value.visits90, into: &buf)
+        FfiConverterUInt32.write(value.daysSince, into: &buf)
+        FfiConverterBool.write(value.marked, into: &buf)
+        FfiConverterBool.write(value.opened, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAttentionRow_lift(_ buf: RustBuffer) throws -> AttentionRow {
+    return try FfiConverterTypeAttentionRow.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAttentionRow_lower(_ value: AttentionRow) -> RustBuffer {
+    return FfiConverterTypeAttentionRow.lower(value)
+}
+
+
+/**
  * One date's cross-section: each characteristic's distribution across the
  * companies with it (size in dollars only, across currencies otherwise
  * incomparable). What the batch publishes, a few kilobytes a date.
@@ -1561,6 +1742,63 @@ public func FfiConverterTypeCharacteristics_lower(_ value: Characteristics) -> R
 
 
 /**
+ * A day's close.
+ */
+public struct DailyClose: Equatable, Hashable {
+    public var day: NaiveDate
+    public var close: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(day: NaiveDate, close: Double) {
+        self.day = day
+        self.close = close
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension DailyClose: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDailyClose: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DailyClose {
+        return
+            try DailyClose(
+                day: FfiConverterTypeNaiveDate.read(from: &buf), 
+                close: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: DailyClose, into buf: inout [UInt8]) {
+        FfiConverterTypeNaiveDate.write(value.day, into: &buf)
+        FfiConverterDouble.write(value.close, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDailyClose_lift(_ buf: RustBuffer) throws -> DailyClose {
+    return try FfiConverterTypeDailyClose.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDailyClose_lower(_ value: DailyClose) -> RustBuffer {
+    return FfiConverterTypeDailyClose.lower(value)
+}
+
+
+/**
  * What the rule says: whom to drop (first to go first), and whom the
  * cache keeps (their pins highlighted).
  */
@@ -1685,6 +1923,218 @@ public func FfiConverterTypeDistribution_lift(_ buf: RustBuffer) throws -> Distr
 #endif
 public func FfiConverterTypeDistribution_lower(_ value: Distribution) -> RustBuffer {
     return FfiConverterTypeDistribution.lower(value)
+}
+
+
+/**
+ * One taxable event and the year's state after it.
+ */
+public struct Entry: Equatable, Hashable {
+    public var day: NaiveDate
+    public var account: String
+    public var security: String
+    /**
+     * "sale", "expiry", "claim" (a deferred loss claimed with no sale on
+     * record), "dividend".
+     */
+    public var what: String
+    /**
+     * Its own gain or income, as reported: after the loss it had washed
+     * added back, and the deferred losses it claimed taken off.
+     */
+    public var shortTerm: Double
+    public var longTerm: Double
+    public var ordinary: Double
+    /**
+     * Loss disallowed at it (deferred into a replacement), and deferred
+     * loss it claimed.
+     */
+    public var washed: Double
+    public var claimed: Double
+    /**
+     * The year so far, after it: netted with the losses carried in.
+     */
+    public var taxedShort: Double
+    public var taxedLong: Double
+    public var deduction: Double
+    public var ordinarySoFar: Double
+    /**
+     * What it changed.
+     */
+    public var changeTaxedShort: Double
+    public var changeTaxedLong: Double
+    public var changeDeduction: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(day: NaiveDate, account: String, security: String, 
+        /**
+         * "sale", "expiry", "claim" (a deferred loss claimed with no sale on
+         * record), "dividend".
+         */what: String, 
+        /**
+         * Its own gain or income, as reported: after the loss it had washed
+         * added back, and the deferred losses it claimed taken off.
+         */shortTerm: Double, longTerm: Double, ordinary: Double, 
+        /**
+         * Loss disallowed at it (deferred into a replacement), and deferred
+         * loss it claimed.
+         */washed: Double, claimed: Double, 
+        /**
+         * The year so far, after it: netted with the losses carried in.
+         */taxedShort: Double, taxedLong: Double, deduction: Double, ordinarySoFar: Double, 
+        /**
+         * What it changed.
+         */changeTaxedShort: Double, changeTaxedLong: Double, changeDeduction: Double) {
+        self.day = day
+        self.account = account
+        self.security = security
+        self.what = what
+        self.shortTerm = shortTerm
+        self.longTerm = longTerm
+        self.ordinary = ordinary
+        self.washed = washed
+        self.claimed = claimed
+        self.taxedShort = taxedShort
+        self.taxedLong = taxedLong
+        self.deduction = deduction
+        self.ordinarySoFar = ordinarySoFar
+        self.changeTaxedShort = changeTaxedShort
+        self.changeTaxedLong = changeTaxedLong
+        self.changeDeduction = changeDeduction
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Entry: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEntry: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Entry {
+        return
+            try Entry(
+                day: FfiConverterTypeNaiveDate.read(from: &buf), 
+                account: FfiConverterString.read(from: &buf), 
+                security: FfiConverterString.read(from: &buf), 
+                what: FfiConverterString.read(from: &buf), 
+                shortTerm: FfiConverterDouble.read(from: &buf), 
+                longTerm: FfiConverterDouble.read(from: &buf), 
+                ordinary: FfiConverterDouble.read(from: &buf), 
+                washed: FfiConverterDouble.read(from: &buf), 
+                claimed: FfiConverterDouble.read(from: &buf), 
+                taxedShort: FfiConverterDouble.read(from: &buf), 
+                taxedLong: FfiConverterDouble.read(from: &buf), 
+                deduction: FfiConverterDouble.read(from: &buf), 
+                ordinarySoFar: FfiConverterDouble.read(from: &buf), 
+                changeTaxedShort: FfiConverterDouble.read(from: &buf), 
+                changeTaxedLong: FfiConverterDouble.read(from: &buf), 
+                changeDeduction: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Entry, into buf: inout [UInt8]) {
+        FfiConverterTypeNaiveDate.write(value.day, into: &buf)
+        FfiConverterString.write(value.account, into: &buf)
+        FfiConverterString.write(value.security, into: &buf)
+        FfiConverterString.write(value.what, into: &buf)
+        FfiConverterDouble.write(value.shortTerm, into: &buf)
+        FfiConverterDouble.write(value.longTerm, into: &buf)
+        FfiConverterDouble.write(value.ordinary, into: &buf)
+        FfiConverterDouble.write(value.washed, into: &buf)
+        FfiConverterDouble.write(value.claimed, into: &buf)
+        FfiConverterDouble.write(value.taxedShort, into: &buf)
+        FfiConverterDouble.write(value.taxedLong, into: &buf)
+        FfiConverterDouble.write(value.deduction, into: &buf)
+        FfiConverterDouble.write(value.ordinarySoFar, into: &buf)
+        FfiConverterDouble.write(value.changeTaxedShort, into: &buf)
+        FfiConverterDouble.write(value.changeTaxedLong, into: &buf)
+        FfiConverterDouble.write(value.changeDeduction, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEntry_lift(_ buf: RustBuffer) throws -> Entry {
+    return try FfiConverterTypeEntry.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEntry_lower(_ value: Entry) -> RustBuffer {
+    return FfiConverterTypeEntry.lower(value)
+}
+
+
+/**
+ * An event: its day and what happened.
+ */
+public struct Event: Equatable, Hashable {
+    /**
+     * "2025-06-13"
+     */
+    public var date: String
+    public var what: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * "2025-06-13"
+         */date: String, what: String) {
+        self.date = date
+        self.what = what
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Event: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEvent: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Event {
+        return
+            try Event(
+                date: FfiConverterString.read(from: &buf), 
+                what: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Event, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.date, into: &buf)
+        FfiConverterString.write(value.what, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEvent_lift(_ buf: RustBuffer) throws -> Event {
+    return try FfiConverterTypeEvent.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEvent_lower(_ value: Event) -> RustBuffer {
+    return FfiConverterTypeEvent.lower(value)
 }
 
 
@@ -2020,6 +2470,97 @@ public func FfiConverterTypeHeld_lower(_ value: Held) -> RustBuffer {
 
 
 /**
+ * A lot still held, as a device shows it under its company.
+ */
+public struct HeldLot: Equatable, Hashable {
+    public var account: String
+    public var acquired: NaiveDate
+    /**
+     * Negative: short.
+     */
+    public var quantity: Double
+    public var cost: Double
+    /**
+     * The first day a sale is long-term.
+     */
+    public var longTermFrom: NaiveDate
+    /**
+     * At `price`, where one was given.
+     */
+    public var gain: Double?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(account: String, acquired: NaiveDate, 
+        /**
+         * Negative: short.
+         */quantity: Double, cost: Double, 
+        /**
+         * The first day a sale is long-term.
+         */longTermFrom: NaiveDate, 
+        /**
+         * At `price`, where one was given.
+         */gain: Double?) {
+        self.account = account
+        self.acquired = acquired
+        self.quantity = quantity
+        self.cost = cost
+        self.longTermFrom = longTermFrom
+        self.gain = gain
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension HeldLot: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHeldLot: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> HeldLot {
+        return
+            try HeldLot(
+                account: FfiConverterString.read(from: &buf), 
+                acquired: FfiConverterTypeNaiveDate.read(from: &buf), 
+                quantity: FfiConverterDouble.read(from: &buf), 
+                cost: FfiConverterDouble.read(from: &buf), 
+                longTermFrom: FfiConverterTypeNaiveDate.read(from: &buf), 
+                gain: FfiConverterOptionDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: HeldLot, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.account, into: &buf)
+        FfiConverterTypeNaiveDate.write(value.acquired, into: &buf)
+        FfiConverterDouble.write(value.quantity, into: &buf)
+        FfiConverterDouble.write(value.cost, into: &buf)
+        FfiConverterTypeNaiveDate.write(value.longTermFrom, into: &buf)
+        FfiConverterOptionDouble.write(value.gain, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHeldLot_lift(_ buf: RustBuffer) throws -> HeldLot {
+    return try FfiConverterTypeHeldLot.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHeldLot_lower(_ value: HeldLot) -> RustBuffer {
+    return FfiConverterTypeHeldLot.lower(value)
+}
+
+
+/**
  * A reply: its status and body.
  */
 public struct HttpReply: Equatable, Hashable {
@@ -2073,6 +2614,147 @@ public func FfiConverterTypeHttpReply_lift(_ buf: RustBuffer) throws -> HttpRepl
 #endif
 public func FfiConverterTypeHttpReply_lower(_ value: HttpReply) -> RustBuffer {
     return FfiConverterTypeHttpReply.lower(value)
+}
+
+
+public struct Lagged: Equatable, Hashable {
+    /**
+     * Oldest first: every quarter with the target and all the features.
+     */
+    public var rows: [LaggedRow]
+    /**
+     * The quarter after the latest with all the features, to predict:
+     * None when its target is already known, or a feature is missing.
+     */
+    public var next: LaggedRow?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Oldest first: every quarter with the target and all the features.
+         */rows: [LaggedRow], 
+        /**
+         * The quarter after the latest with all the features, to predict:
+         * None when its target is already known, or a feature is missing.
+         */next: LaggedRow?) {
+        self.rows = rows
+        self.next = next
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Lagged: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeLagged: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Lagged {
+        return
+            try Lagged(
+                rows: FfiConverterSequenceTypeLaggedRow.read(from: &buf), 
+                next: FfiConverterOptionTypeLaggedRow.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Lagged, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeLaggedRow.write(value.rows, into: &buf)
+        FfiConverterOptionTypeLaggedRow.write(value.next, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLagged_lift(_ buf: RustBuffer) throws -> Lagged {
+    return try FfiConverterTypeLagged.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLagged_lower(_ value: Lagged) -> RustBuffer {
+    return FfiConverterTypeLagged.lower(value)
+}
+
+
+/**
+ * One quarter's target and the features `lag` quarters before it.
+ */
+public struct LaggedRow: Equatable, Hashable {
+    /**
+     * The target's quarter: year × 4 + (quarter − 1).
+     */
+    public var quarter: Int32
+    /**
+     * NaN for the quarter to come.
+     */
+    public var target: Double
+    public var features: [Double]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The target's quarter: year × 4 + (quarter − 1).
+         */quarter: Int32, 
+        /**
+         * NaN for the quarter to come.
+         */target: Double, features: [Double]) {
+        self.quarter = quarter
+        self.target = target
+        self.features = features
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension LaggedRow: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeLaggedRow: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> LaggedRow {
+        return
+            try LaggedRow(
+                quarter: FfiConverterInt32.read(from: &buf), 
+                target: FfiConverterDouble.read(from: &buf), 
+                features: FfiConverterSequenceDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: LaggedRow, into buf: inout [UInt8]) {
+        FfiConverterInt32.write(value.quarter, into: &buf)
+        FfiConverterDouble.write(value.target, into: &buf)
+        FfiConverterSequenceDouble.write(value.features, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLaggedRow_lift(_ buf: RustBuffer) throws -> LaggedRow {
+    return try FfiConverterTypeLaggedRow.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLaggedRow_lower(_ value: LaggedRow) -> RustBuffer {
+    return FfiConverterTypeLaggedRow.lower(value)
 }
 
 
@@ -2535,6 +3217,79 @@ public func FfiConverterTypeModelSeries_lower(_ value: ModelSeries) -> RustBuffe
 
 
 /**
+ * An asset's move around an event.
+ */
+public struct Move: Equatable, Hashable {
+    /**
+     * From the last close before the event to `after` closes later, as a
+     * fraction (0.36: up 36%).
+     */
+    public var change: Double
+    /**
+     * The change over the standard deviation of such moves in the year
+     * before (daily returns' over 250 days, times √(after)).
+     */
+    public var sigmas: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * From the last close before the event to `after` closes later, as a
+         * fraction (0.36: up 36%).
+         */change: Double, 
+        /**
+         * The change over the standard deviation of such moves in the year
+         * before (daily returns' over 250 days, times √(after)).
+         */sigmas: Double) {
+        self.change = change
+        self.sigmas = sigmas
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Move: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeMove: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Move {
+        return
+            try Move(
+                change: FfiConverterDouble.read(from: &buf), 
+                sigmas: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Move, into buf: inout [UInt8]) {
+        FfiConverterDouble.write(value.change, into: &buf)
+        FfiConverterDouble.write(value.sigmas, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMove_lift(_ buf: RustBuffer) throws -> Move {
+    return try FfiConverterTypeMove.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMove_lower(_ value: Move) -> RustBuffer {
+    return FfiConverterTypeMove.lower(value)
+}
+
+
+/**
  * One point of a series: `time` in seconds since 1970 UTC.
  */
 public struct Observation: Equatable, Hashable {
@@ -2588,6 +3343,99 @@ public func FfiConverterTypeObservation_lift(_ buf: RustBuffer) throws -> Observ
 #endif
 public func FfiConverterTypeObservation_lower(_ value: Observation) -> RustBuffer {
     return FfiConverterTypeObservation.lower(value)
+}
+
+
+/**
+ * An open option lot on a stock.
+ */
+public struct OptionLot: Equatable, Hashable {
+    /**
+     * "ABC261218C00050000"
+     */
+    public var contract: String
+    public var call: Bool
+    public var strike: Double
+    public var expires: NaiveDate
+    public var account: String
+    public var acquired: NaiveDate
+    /**
+     * Contracts; negative: written.
+     */
+    public var quantity: Double
+    public var cost: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * "ABC261218C00050000"
+         */contract: String, call: Bool, strike: Double, expires: NaiveDate, account: String, acquired: NaiveDate, 
+        /**
+         * Contracts; negative: written.
+         */quantity: Double, cost: Double) {
+        self.contract = contract
+        self.call = call
+        self.strike = strike
+        self.expires = expires
+        self.account = account
+        self.acquired = acquired
+        self.quantity = quantity
+        self.cost = cost
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension OptionLot: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeOptionLot: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> OptionLot {
+        return
+            try OptionLot(
+                contract: FfiConverterString.read(from: &buf), 
+                call: FfiConverterBool.read(from: &buf), 
+                strike: FfiConverterDouble.read(from: &buf), 
+                expires: FfiConverterTypeNaiveDate.read(from: &buf), 
+                account: FfiConverterString.read(from: &buf), 
+                acquired: FfiConverterTypeNaiveDate.read(from: &buf), 
+                quantity: FfiConverterDouble.read(from: &buf), 
+                cost: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: OptionLot, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.contract, into: &buf)
+        FfiConverterBool.write(value.call, into: &buf)
+        FfiConverterDouble.write(value.strike, into: &buf)
+        FfiConverterTypeNaiveDate.write(value.expires, into: &buf)
+        FfiConverterString.write(value.account, into: &buf)
+        FfiConverterTypeNaiveDate.write(value.acquired, into: &buf)
+        FfiConverterDouble.write(value.quantity, into: &buf)
+        FfiConverterDouble.write(value.cost, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOptionLot_lift(_ buf: RustBuffer) throws -> OptionLot {
+    return try FfiConverterTypeOptionLot.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOptionLot_lower(_ value: OptionLot) -> RustBuffer {
+    return FfiConverterTypeOptionLot.lower(value)
 }
 
 
@@ -2654,6 +3502,132 @@ public func FfiConverterTypePlacement_lift(_ buf: RustBuffer) throws -> Placemen
 #endif
 public func FfiConverterTypePlacement_lower(_ value: Placement) -> RustBuffer {
     return FfiConverterTypePlacement.lower(value)
+}
+
+
+/**
+ * One security as the owner holds it on `today`: the taxable accounts'
+ * open lots, oldest first, and what they'd realize at `price`, short- and
+ * long-term; the shares in IRAs (not taxed); the gains realized this year;
+ * and its wash-sale watch, if it has one.
+ */
+public struct Position: Equatable, Hashable {
+    public var security: String
+    public var shares: Double
+    public var cost: Double
+    public var lots: [HeldLot]
+    public var unrealizedShort: Double
+    public var unrealizedLong: Double
+    public var iraShares: Double
+    public var realizedShortThisYear: Double
+    public var realizedLongThisYear: Double
+    public var watch: Watch?
+    /**
+     * The records don't cover some of its trades (shares transferred in,
+     * a sale beyond the lots): the broker's basis is the one to trust.
+     */
+    public var incomplete: Bool
+    /**
+     * Its options' open lots (contracts on it, by their OCC symbols),
+     * soonest to expire first; their gains realized this year; and the
+     * washed losses riding in them.
+     */
+    public var options: [OptionLot]
+    public var optionsRealizedThisYear: Double
+    public var optionsDeferred: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(security: String, shares: Double, cost: Double, lots: [HeldLot], unrealizedShort: Double, unrealizedLong: Double, iraShares: Double, realizedShortThisYear: Double, realizedLongThisYear: Double, watch: Watch?, 
+        /**
+         * The records don't cover some of its trades (shares transferred in,
+         * a sale beyond the lots): the broker's basis is the one to trust.
+         */incomplete: Bool, 
+        /**
+         * Its options' open lots (contracts on it, by their OCC symbols),
+         * soonest to expire first; their gains realized this year; and the
+         * washed losses riding in them.
+         */options: [OptionLot], optionsRealizedThisYear: Double, optionsDeferred: Double) {
+        self.security = security
+        self.shares = shares
+        self.cost = cost
+        self.lots = lots
+        self.unrealizedShort = unrealizedShort
+        self.unrealizedLong = unrealizedLong
+        self.iraShares = iraShares
+        self.realizedShortThisYear = realizedShortThisYear
+        self.realizedLongThisYear = realizedLongThisYear
+        self.watch = watch
+        self.incomplete = incomplete
+        self.options = options
+        self.optionsRealizedThisYear = optionsRealizedThisYear
+        self.optionsDeferred = optionsDeferred
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Position: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePosition: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Position {
+        return
+            try Position(
+                security: FfiConverterString.read(from: &buf), 
+                shares: FfiConverterDouble.read(from: &buf), 
+                cost: FfiConverterDouble.read(from: &buf), 
+                lots: FfiConverterSequenceTypeHeldLot.read(from: &buf), 
+                unrealizedShort: FfiConverterDouble.read(from: &buf), 
+                unrealizedLong: FfiConverterDouble.read(from: &buf), 
+                iraShares: FfiConverterDouble.read(from: &buf), 
+                realizedShortThisYear: FfiConverterDouble.read(from: &buf), 
+                realizedLongThisYear: FfiConverterDouble.read(from: &buf), 
+                watch: FfiConverterOptionTypeWatch.read(from: &buf), 
+                incomplete: FfiConverterBool.read(from: &buf), 
+                options: FfiConverterSequenceTypeOptionLot.read(from: &buf), 
+                optionsRealizedThisYear: FfiConverterDouble.read(from: &buf), 
+                optionsDeferred: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Position, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.security, into: &buf)
+        FfiConverterDouble.write(value.shares, into: &buf)
+        FfiConverterDouble.write(value.cost, into: &buf)
+        FfiConverterSequenceTypeHeldLot.write(value.lots, into: &buf)
+        FfiConverterDouble.write(value.unrealizedShort, into: &buf)
+        FfiConverterDouble.write(value.unrealizedLong, into: &buf)
+        FfiConverterDouble.write(value.iraShares, into: &buf)
+        FfiConverterDouble.write(value.realizedShortThisYear, into: &buf)
+        FfiConverterDouble.write(value.realizedLongThisYear, into: &buf)
+        FfiConverterOptionTypeWatch.write(value.watch, into: &buf)
+        FfiConverterBool.write(value.incomplete, into: &buf)
+        FfiConverterSequenceTypeOptionLot.write(value.options, into: &buf)
+        FfiConverterDouble.write(value.optionsRealizedThisYear, into: &buf)
+        FfiConverterDouble.write(value.optionsDeferred, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePosition_lift(_ buf: RustBuffer) throws -> Position {
+    return try FfiConverterTypePosition.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePosition_lower(_ value: Position) -> RustBuffer {
+    return FfiConverterTypePosition.lower(value)
 }
 
 
@@ -2899,6 +3873,167 @@ public func FfiConverterTypeReport_lower(_ value: Report) -> RustBuffer {
 
 
 /**
+ * A brokerage's transaction as the store keeps it (portfolio_transaction:
+ * Plaid's and Robinhood's reports): the trades are read from these.
+ */
+public struct Row: Equatable, Hashable {
+    public var account: String
+    /**
+     * By ticker: the brokers give one holding several ids over time.
+     */
+    public var security: String
+    /**
+     * The security's type: "equity", "etf", "derivative".
+     */
+    public var kind: String
+    public var date: NaiveDate
+    /**
+     * "buy", "sell", "split", "transfer"…
+     */
+    public var ty: String
+    public var quantity: Double
+    public var amount: Double
+    public var ira: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(account: String, 
+        /**
+         * By ticker: the brokers give one holding several ids over time.
+         */security: String, 
+        /**
+         * The security's type: "equity", "etf", "derivative".
+         */kind: String, date: NaiveDate, 
+        /**
+         * "buy", "sell", "split", "transfer"…
+         */ty: String, quantity: Double, amount: Double, ira: Bool) {
+        self.account = account
+        self.security = security
+        self.kind = kind
+        self.date = date
+        self.ty = ty
+        self.quantity = quantity
+        self.amount = amount
+        self.ira = ira
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Row: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRow: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Row {
+        return
+            try Row(
+                account: FfiConverterString.read(from: &buf), 
+                security: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterString.read(from: &buf), 
+                date: FfiConverterTypeNaiveDate.read(from: &buf), 
+                ty: FfiConverterString.read(from: &buf), 
+                quantity: FfiConverterDouble.read(from: &buf), 
+                amount: FfiConverterDouble.read(from: &buf), 
+                ira: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Row, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.account, into: &buf)
+        FfiConverterString.write(value.security, into: &buf)
+        FfiConverterString.write(value.kind, into: &buf)
+        FfiConverterTypeNaiveDate.write(value.date, into: &buf)
+        FfiConverterString.write(value.ty, into: &buf)
+        FfiConverterDouble.write(value.quantity, into: &buf)
+        FfiConverterDouble.write(value.amount, into: &buf)
+        FfiConverterBool.write(value.ira, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRow_lift(_ buf: RustBuffer) throws -> Row {
+    return try FfiConverterTypeRow.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRow_lower(_ value: Row) -> RustBuffer {
+    return FfiConverterTypeRow.lower(value)
+}
+
+
+/**
+ * Friedman's first benchmark (Friedman 1991; Breiman 1996): ten features
+ * uniform on [0, 1], five of which matter, y = 10 sin(π x₁ x₂) + 20 (x₃ −
+ * ½)² + 10 x₄ + 5 x₅ + noise (standard normal). Rows by a seeded
+ * generator, so every device makes the same table. With `classify`, the
+ * label is y above its median (14.4).
+ */
+public struct Table: Equatable, Hashable {
+    public var x: [[Double]]
+    public var y: [Double]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(x: [[Double]], y: [Double]) {
+        self.x = x
+        self.y = y
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Table: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeTable: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Table {
+        return
+            try Table(
+                x: FfiConverterSequenceSequenceDouble.read(from: &buf), 
+                y: FfiConverterSequenceDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Table, into buf: inout [UInt8]) {
+        FfiConverterSequenceSequenceDouble.write(value.x, into: &buf)
+        FfiConverterSequenceDouble.write(value.y, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTable_lift(_ buf: RustBuffer) throws -> Table {
+    return try FfiConverterTypeTable.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTable_lower(_ value: Table) -> RustBuffer {
+    return FfiConverterTypeTable.lower(value)
+}
+
+
+/**
  * One company at a date: what the models value it from. The fields of
  * `valuation::Company`.
  */
@@ -3122,6 +4257,170 @@ public func FfiConverterTypeValuationModel_lift(_ buf: RustBuffer) throws -> Val
 #endif
 public func FfiConverterTypeValuationModel_lower(_ value: ValuationModel) -> RustBuffer {
     return FfiConverterTypeValuationModel.lower(value)
+}
+
+
+/**
+ * One visit to a company's screen: seconds since 1970.
+ */
+public struct Visit: Equatable, Hashable {
+    public var ticker: String
+    public var at: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ticker: String, at: Int64) {
+        self.ticker = ticker
+        self.at = at
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Visit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeVisit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Visit {
+        return
+            try Visit(
+                ticker: FfiConverterString.read(from: &buf), 
+                at: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Visit, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ticker, into: &buf)
+        FfiConverterInt64.write(value.at, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeVisit_lift(_ buf: RustBuffer) throws -> Visit {
+    return try FfiConverterTypeVisit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeVisit_lower(_ value: Visit) -> RustBuffer {
+    return FfiConverterTypeVisit.lower(value)
+}
+
+
+/**
+ * What to watch about one security today, for wash sales.
+ */
+public struct Watch: Equatable, Hashable {
+    public var security: String
+    /**
+     * Sold at a loss in the last 30 days: buying it in any account before
+     * this day washes that loss (the first safe day), and the loss.
+     */
+    public var noBuyUntil: NaiveDate?
+    public var recentLoss: Double
+    /**
+     * Bought in the last 30 days, in these accounts: a sale at a loss
+     * before this day is washed by that purchase (the first safe day).
+     */
+    public var noLossSaleUntil: NaiveDate?
+    public var boughtIn: [String]
+    /**
+     * Washed losses riding in shares still held (`follow`): claimed when
+     * they're sold with no purchase 30 days either side.
+     */
+    public var deferred: Double
+    /**
+     * Losses washed this year.
+     */
+    public var washedThisYear: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(security: String, 
+        /**
+         * Sold at a loss in the last 30 days: buying it in any account before
+         * this day washes that loss (the first safe day), and the loss.
+         */noBuyUntil: NaiveDate?, recentLoss: Double, 
+        /**
+         * Bought in the last 30 days, in these accounts: a sale at a loss
+         * before this day is washed by that purchase (the first safe day).
+         */noLossSaleUntil: NaiveDate?, boughtIn: [String], 
+        /**
+         * Washed losses riding in shares still held (`follow`): claimed when
+         * they're sold with no purchase 30 days either side.
+         */deferred: Double, 
+        /**
+         * Losses washed this year.
+         */washedThisYear: Double) {
+        self.security = security
+        self.noBuyUntil = noBuyUntil
+        self.recentLoss = recentLoss
+        self.noLossSaleUntil = noLossSaleUntil
+        self.boughtIn = boughtIn
+        self.deferred = deferred
+        self.washedThisYear = washedThisYear
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Watch: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWatch: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Watch {
+        return
+            try Watch(
+                security: FfiConverterString.read(from: &buf), 
+                noBuyUntil: FfiConverterOptionTypeNaiveDate.read(from: &buf), 
+                recentLoss: FfiConverterDouble.read(from: &buf), 
+                noLossSaleUntil: FfiConverterOptionTypeNaiveDate.read(from: &buf), 
+                boughtIn: FfiConverterSequenceString.read(from: &buf), 
+                deferred: FfiConverterDouble.read(from: &buf), 
+                washedThisYear: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Watch, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.security, into: &buf)
+        FfiConverterOptionTypeNaiveDate.write(value.noBuyUntil, into: &buf)
+        FfiConverterDouble.write(value.recentLoss, into: &buf)
+        FfiConverterOptionTypeNaiveDate.write(value.noLossSaleUntil, into: &buf)
+        FfiConverterSequenceString.write(value.boughtIn, into: &buf)
+        FfiConverterDouble.write(value.deferred, into: &buf)
+        FfiConverterDouble.write(value.washedThisYear, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWatch_lift(_ buf: RustBuffer) throws -> Watch {
+    return try FfiConverterTypeWatch.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWatch_lower(_ value: Watch) -> RustBuffer {
+    return FfiConverterTypeWatch.lower(value)
 }
 
 // Note that we don't yet support `indirect` for enums.
@@ -3502,6 +4801,13 @@ public enum Item: Equatable, Hashable {
     case principalPaymentsOnPropertyAndEquipmentAndIntangibleAssets
     case repaymentOfDebt
     case changeInCashAndCashEquivalents
+    case restrictedCashCurrent
+    case restrictedCashNoncurrent
+    case longTermAccountsNotesAndLoansReceivableNetNoncurrent
+    case equitySecuritiesFvNi
+    case minorityInterest
+    case redeemableNoncontrollingInterestEquityCarryingAmount
+    case temporaryEquityCarryingAmountAttributableToParent
 
 
 
@@ -3718,6 +5024,20 @@ public struct FfiConverterTypeItem: FfiConverterRustBuffer {
         case 97: return .repaymentOfDebt
         
         case 98: return .changeInCashAndCashEquivalents
+        
+        case 99: return .restrictedCashCurrent
+        
+        case 100: return .restrictedCashNoncurrent
+        
+        case 101: return .longTermAccountsNotesAndLoansReceivableNetNoncurrent
+        
+        case 102: return .equitySecuritiesFvNi
+        
+        case 103: return .minorityInterest
+        
+        case 104: return .redeemableNoncontrollingInterestEquityCarryingAmount
+        
+        case 105: return .temporaryEquityCarryingAmountAttributableToParent
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -4118,6 +5438,34 @@ public struct FfiConverterTypeItem: FfiConverterRustBuffer {
         case .changeInCashAndCashEquivalents:
             writeInt(&buf, Int32(98))
         
+        
+        case .restrictedCashCurrent:
+            writeInt(&buf, Int32(99))
+        
+        
+        case .restrictedCashNoncurrent:
+            writeInt(&buf, Int32(100))
+        
+        
+        case .longTermAccountsNotesAndLoansReceivableNetNoncurrent:
+            writeInt(&buf, Int32(101))
+        
+        
+        case .equitySecuritiesFvNi:
+            writeInt(&buf, Int32(102))
+        
+        
+        case .minorityInterest:
+            writeInt(&buf, Int32(103))
+        
+        
+        case .redeemableNoncontrollingInterestEquityCarryingAmount:
+            writeInt(&buf, Int32(104))
+        
+        
+        case .temporaryEquityCarryingAmountAttributableToParent:
+            writeInt(&buf, Int32(105))
+        
         }
     }
 }
@@ -4247,6 +5595,99 @@ public func FfiConverterTypeKeybaseError_lift(_ buf: RustBuffer) throws -> Keyba
 public func FfiConverterTypeKeybaseError_lower(_ value: KeybaseError) -> RustBuffer {
     return FfiConverterTypeKeybaseError.lower(value)
 }
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Which learner, and its settings.
+ */
+
+public enum Learner: Equatable, Hashable {
+    
+    /**
+     * Least squares, with a constant (stats::least_squares).
+     */
+    case linear
+    /**
+     * Logistic regression, with a constant, by Newton's method.
+     */
+    case logistic
+    /**
+     * Gradient-boosted trees: `classify` for log loss (the chance of the
+     * positive class), else squared loss.
+     */
+    case boostedTrees(rounds: UInt32, depth: UInt32, learningRate: Double, classify: Bool
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Learner: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeLearner: FfiConverterRustBuffer {
+    typealias SwiftType = Learner
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Learner {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .linear
+        
+        case 2: return .logistic
+        
+        case 3: return .boostedTrees(rounds: try FfiConverterUInt32.read(from: &buf), depth: try FfiConverterUInt32.read(from: &buf), learningRate: try FfiConverterDouble.read(from: &buf), classify: try FfiConverterBool.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: Learner, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .linear:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .logistic:
+            writeInt(&buf, Int32(2))
+        
+        
+        case let .boostedTrees(rounds,depth,learningRate,classify):
+            writeInt(&buf, Int32(3))
+            FfiConverterUInt32.write(rounds, into: &buf)
+            FfiConverterUInt32.write(depth, into: &buf)
+            FfiConverterDouble.write(learningRate, into: &buf)
+            FfiConverterBool.write(classify, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLearner_lift(_ buf: RustBuffer) throws -> Learner {
+    return try FfiConverterTypeLearner.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLearner_lower(_ value: Learner) -> RustBuffer {
+    return FfiConverterTypeLearner.lower(value)
+}
+
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
@@ -4529,6 +5970,54 @@ fileprivate struct FfiConverterOptionTypeDistribution: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeLaggedRow: FfiConverterRustBuffer {
+    typealias SwiftType = LaggedRow?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeLaggedRow.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeLaggedRow.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeMove: FfiConverterRustBuffer {
+    typealias SwiftType = Move?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeMove.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeMove.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeReport: FfiConverterRustBuffer {
     typealias SwiftType = Report?
 
@@ -4545,6 +6034,54 @@ fileprivate struct FfiConverterOptionTypeReport: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeReport.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeWatch: FfiConverterRustBuffer {
+    typealias SwiftType = Watch?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeWatch.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeWatch.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeNaiveDate: FfiConverterRustBuffer {
+    typealias SwiftType = NaiveDate?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeNaiveDate.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeNaiveDate.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -4653,6 +6190,56 @@ fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeAccountHolding: FfiConverterRustBuffer {
+    typealias SwiftType = [AccountHolding]
+
+    public static func write(_ value: [AccountHolding], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeAccountHolding.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AccountHolding] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [AccountHolding]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeAccountHolding.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeAttentionRow: FfiConverterRustBuffer {
+    typealias SwiftType = [AttentionRow]
+
+    public static func write(_ value: [AttentionRow], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeAttentionRow.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AttentionRow] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [AttentionRow]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeAttentionRow.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeBreakpoints: FfiConverterRustBuffer {
     typealias SwiftType = [Breakpoints]
 
@@ -4695,6 +6282,81 @@ fileprivate struct FfiConverterSequenceTypeCached: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeCached.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeDailyClose: FfiConverterRustBuffer {
+    typealias SwiftType = [DailyClose]
+
+    public static func write(_ value: [DailyClose], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeDailyClose.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [DailyClose] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [DailyClose]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeDailyClose.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeEntry: FfiConverterRustBuffer {
+    typealias SwiftType = [Entry]
+
+    public static func write(_ value: [Entry], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeEntry.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Entry] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Entry]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeEntry.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeEvent: FfiConverterRustBuffer {
+    typealias SwiftType = [Event]
+
+    public static func write(_ value: [Event], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeEvent.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Event] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Event]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeEvent.read(from: &buf))
         }
         return seq
     }
@@ -4803,6 +6465,56 @@ fileprivate struct FfiConverterSequenceTypeHeld: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeHeldLot: FfiConverterRustBuffer {
+    typealias SwiftType = [HeldLot]
+
+    public static func write(_ value: [HeldLot], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeHeldLot.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [HeldLot] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [HeldLot]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeHeldLot.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeLaggedRow: FfiConverterRustBuffer {
+    typealias SwiftType = [LaggedRow]
+
+    public static func write(_ value: [LaggedRow], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeLaggedRow.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [LaggedRow] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [LaggedRow]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeLaggedRow.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeListItem: FfiConverterRustBuffer {
     typealias SwiftType = [ListItem]
 
@@ -4903,6 +6615,56 @@ fileprivate struct FfiConverterSequenceTypeObservation: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeOptionLot: FfiConverterRustBuffer {
+    typealias SwiftType = [OptionLot]
+
+    public static func write(_ value: [OptionLot], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeOptionLot.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [OptionLot] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [OptionLot]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeOptionLot.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeRow: FfiConverterRustBuffer {
+    typealias SwiftType = [Row]
+
+    public static func write(_ value: [Row], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeRow.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Row] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Row]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeRow.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeValuationInputs: FfiConverterRustBuffer {
     typealias SwiftType = [ValuationInputs]
 
@@ -4945,6 +6707,56 @@ fileprivate struct FfiConverterSequenceTypeValuationModel: FfiConverterRustBuffe
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeValuationModel.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeVisit: FfiConverterRustBuffer {
+    typealias SwiftType = [Visit]
+
+    public static func write(_ value: [Visit], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeVisit.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Visit] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Visit]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeVisit.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeWatch: FfiConverterRustBuffer {
+    typealias SwiftType = [Watch]
+
+    public static func write(_ value: [Watch], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeWatch.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Watch] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Watch]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeWatch.read(from: &buf))
         }
         return seq
     }
@@ -5003,6 +6815,31 @@ fileprivate struct FfiConverterSequenceOptionDouble: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceSequenceDouble: FfiConverterRustBuffer {
+    typealias SwiftType = [[Double]]
+
+    public static func write(_ value: [[Double]], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterSequenceDouble.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [[Double]] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [[Double]]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterSequenceDouble.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceSequenceString: FfiConverterRustBuffer {
     typealias SwiftType = [[String]]
 
@@ -5020,6 +6857,31 @@ fileprivate struct FfiConverterSequenceSequenceString: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterSequenceString.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceSequenceTypeObservation: FfiConverterRustBuffer {
+    typealias SwiftType = [[Observation]]
+
+    public static func write(_ value: [[Observation]], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterSequenceTypeObservation.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [[Observation]] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [[Observation]]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterSequenceTypeObservation.read(from: &buf))
         }
         return seq
     }
@@ -5251,6 +7113,33 @@ public func uniffiForeignFutureHandleCountEquities() -> Int {
     UNIFFI_FOREIGN_FUTURE_HANDLE_MAP.count
 }
 /**
+ * The training rows: for every company visited, every day from its first
+ * visit to `horizon` days before `today` (so each label is known), one
+ * row. `marked` names the companies marked to keep.
+ */
+public func attentionSamples(visits: [Visit], marked: [String], today: Int32, horizon: Int32) -> [AttentionRow]  {
+    return try!  FfiConverterSequenceTypeAttentionRow.lift(try! rustCall() {
+    uniffi_equities_fn_func_attention_samples(
+        FfiConverterSequenceTypeVisit.lower(visits),
+        FfiConverterSequenceString.lower(marked),
+        FfiConverterInt32.lower(today),
+        FfiConverterInt32.lower(horizon),$0
+    )
+})
+}
+/**
+ * Today's rows, to score: one for each company visited or marked.
+ */
+public func attentionToday(visits: [Visit], marked: [String], today: Int32) -> [AttentionRow]  {
+    return try!  FfiConverterSequenceTypeAttentionRow.lift(try! rustCall() {
+    uniffi_equities_fn_func_attention_today(
+        FfiConverterSequenceTypeVisit.lower(visits),
+        FfiConverterSequenceString.lower(marked),
+        FfiConverterInt32.lower(today),$0
+    )
+})
+}
+/**
  * A company's characteristics from the latest points of its series, as an
  * app has them (its market value, book equity, the year's operating income,
  * total assets): the latest of each, and total assets about a year before
@@ -5307,6 +7196,123 @@ public func readBreakpoints(file: String) -> [Breakpoints]  {
     return try!  FfiConverterSequenceTypeBreakpoints.lift(try! rustCall() {
     uniffi_equities_fn_func_read_breakpoints(
         FfiConverterString.lower(file),$0
+    )
+})
+}
+/**
+ * The Israel–Iran war's escalations, as known to mid-2025.
+ */
+public func israelIran() -> [Event]  {
+    return try!  FfiConverterSequenceTypeEvent.lift(try! rustCall() {
+    uniffi_equities_fn_func_israel_iran($0
+    )
+})
+}
+/**
+ * The move of a series of daily closes (dates as "YYYY-MM-DD", in order)
+ * around `date`: None without a close before it, `after` closes after it,
+ * or a year of history before.
+ */
+public func moveAround(dates: [String], closes: [Double], date: String, after: UInt32) -> Move?  {
+    return try!  FfiConverterOptionTypeMove.lift(try! rustCall() {
+    uniffi_equities_fn_func_move_around(
+        FfiConverterSequenceString.lower(dates),
+        FfiConverterSequenceDouble.lower(closes),
+        FfiConverterString.lower(date),
+        FfiConverterUInt32.lower(after),$0
+    )
+})
+}
+/**
+ * `train_x` rows of features (each the same length), `train_y` targets
+ * (0 or 1 for a classifier); the predictions for `test_x`. Empty when it
+ * can't be fitted (too few rows, a singular system).
+ */
+public func fitPredict(learner: Learner, trainX: [[Double]], trainY: [Double], testX: [[Double]]) -> [Double]  {
+    return try!  FfiConverterSequenceDouble.lift(try! rustCall() {
+    uniffi_equities_fn_func_fit_predict(
+        FfiConverterTypeLearner_lower(learner),
+        FfiConverterSequenceSequenceDouble.lower(trainX),
+        FfiConverterSequenceDouble.lower(trainY),
+        FfiConverterSequenceSequenceDouble.lower(testX),$0
+    )
+})
+}
+public func friedman(rows: UInt32, seed: UInt64, classify: Bool) -> Table  {
+    return try!  FfiConverterTypeTable_lift(try! rustCall() {
+    uniffi_equities_fn_func_friedman(
+        FfiConverterUInt32.lower(rows),
+        FfiConverterUInt64.lower(seed),
+        FfiConverterBool.lower(classify),$0
+    )
+})
+}
+/**
+ * The target and features lined up, the features `lag` quarters earlier.
+ */
+public func lagged(target: [Observation], features: [[Observation]], lag: UInt32) -> Lagged  {
+    return try!  FfiConverterTypeLagged_lift(try! rustCall() {
+    uniffi_equities_fn_func_lagged(
+        FfiConverterSequenceTypeObservation.lower(target),
+        FfiConverterSequenceSequenceTypeObservation.lower(features),
+        FfiConverterUInt32.lower(lag),$0
+    )
+})
+}
+/**
+ * The ledger of `rows` (every account's, the IRAs' trades counting only
+ * for washes), from the losses carried into the first year (`limit`: the
+ * deduction's, 3,000 or 1,500 married filing separately).
+ */
+public func ledger(rows: [Row], shortCarryover: Double, longCarryover: Double, limit: Double) -> [Entry]  {
+    return try!  FfiConverterSequenceTypeEntry.lift(try! rustCall() {
+    uniffi_equities_fn_func_ledger(
+        FfiConverterSequenceTypeRow.lower(rows),
+        FfiConverterDouble.lower(shortCarryover),
+        FfiConverterDouble.lower(longCarryover),
+        FfiConverterDouble.lower(limit),$0
+    )
+})
+}
+/**
+ * `security` in each account that has traded it, the IRAs' too (rows of
+ * type "dividend" carry the distributions: received positive, paid
+ * negative), for a position held on both sides: long in one account,
+ * short in another.
+ */
+public func holdings(rows: [Row], security: String) -> [AccountHolding]  {
+    return try!  FfiConverterSequenceTypeAccountHolding.lift(try! rustCall() {
+    uniffi_equities_fn_func_holdings(
+        FfiConverterSequenceTypeRow.lower(rows),
+        FfiConverterString.lower(security),$0
+    )
+})
+}
+/**
+ * `security`'s position from the brokerages' rows (see `Position`); an
+ * empty one when the owner has never traded it.
+ */
+public func position(today: NaiveDate, rows: [Row], security: String, price: Double?) -> Position  {
+    return try!  FfiConverterTypePosition_lift(try! rustCall() {
+    uniffi_equities_fn_func_position(
+        FfiConverterTypeNaiveDate_lower(today),
+        FfiConverterSequenceTypeRow.lower(rows),
+        FfiConverterString.lower(security),
+        FfiConverterOptionDouble.lower(price),$0
+    )
+})
+}
+/**
+ * The whole chain from the brokerages' rows to what to watch on `today`:
+ * the lots, their washes, where the washed losses went (an IRA's
+ * purchases lose them), and each security's watch. What the server's
+ * Holdings and the phone (from the rows mirrored in iCloud) both show.
+ */
+public func washWatch(today: NaiveDate, rows: [Row]) -> [Watch]  {
+    return try!  FfiConverterSequenceTypeWatch.lift(try! rustCall() {
+    uniffi_equities_fn_func_wash_watch(
+        FfiConverterTypeNaiveDate_lower(today),
+        FfiConverterSequenceTypeRow.lower(rows),$0
     )
 })
 }
@@ -5488,6 +7494,20 @@ public func valuationModels() -> [ValuationModel]  {
 })
 }
 /**
+ * One key for a metro however a source names it: the principal city,
+ * lowercase. "Atlanta, GA", "Atlanta", "Atlanta-Sandy Springs-Roswell,
+ * GA HUD Metro FMR Area" and Inside Airbnb's "atlanta" all key to
+ * "atlanta"; "New York City" and "new-york-city" to "new york". A first
+ * cut: HUD's ZIP crosswalk will key places exactly.
+ */
+public func metroKey(name: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_equities_fn_func_metro_key(
+        FfiConverterString.lower(name),$0
+    )
+})
+}
+/**
  * `ticker`'s report, if there is one.
  */
 public func report(ticker: String) -> Report?  {
@@ -5577,6 +7597,17 @@ public func fredSeries(http: Http, ids: [String])async  -> [FredSeries]  {
         )
 }
 /**
+ * The closes in a Stooq daily file, oldest first; lines it can't read
+ * (the header, a blank) left out.
+ */
+public func stooqDaily(text: String) -> [DailyClose]  {
+    return try!  FfiConverterSequenceTypeDailyClose.lift(try! rustCall() {
+    uniffi_equities_fn_func_stooq_daily(
+        FfiConverterString.lower(text),$0
+    )
+})
+}
+/**
  * The persistence the price implies (VALUATION.md 8): ω = R (m − 1) /
  * ((ROE − r) + (m − 1)), m the price-to-book: the inverse of
  * `ohlson_price_to_book`. Meaningful only where ROE > r and m > 1 (a
@@ -5637,6 +7668,12 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
+    if (uniffi_equities_checksum_func_attention_samples() != 33774) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_attention_today() != 39615) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_equities_checksum_func_characteristics_from_series() != 38257) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -5650,6 +7687,33 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_read_breakpoints() != 6708) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_israel_iran() != 38977) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_move_around() != 40126) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_fit_predict() != 616) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_friedman() != 4501) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_lagged() != 16877) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_ledger() != 25771) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_holdings() != 5124) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_position() != 47492) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_wash_watch() != 30392) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_decide() != 42685) {
@@ -5694,6 +7758,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_equities_checksum_func_valuation_models() != 60068) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_equities_checksum_func_metro_key() != 4122) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_equities_checksum_func_report() != 9301) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -5710,6 +7777,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_fred_series() != 50613) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_equities_checksum_func_stooq_daily() != 50229) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_equities_checksum_func_implied_persistence() != 45458) {

@@ -124,6 +124,14 @@ struct FREDScreen: View {
                 (keptFrom, notUpdated) = (nil, "read from FRED directly (OPTIMATES_DIRECT)")
                 return
             }
+            // iCloud's public copies next (CloudData.swift); the server only
+            // for what they lack (its own series: r*, the computed ones).
+            let cloud = await fredFromCloud(series)
+            if Set(cloud.keys).isSuperset(of: series) {
+                data = cloud
+                (keptFrom, notUpdated, error) = (nil, nil, nil)
+                return
+            }
             var request = Equities_V1_MacroRequest()
             request.series = series
             do {
