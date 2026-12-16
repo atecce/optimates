@@ -246,7 +246,7 @@ pub fn library_statements(ticker: String) -> Vec<StatementTable> {
                    tsla::filed::cash_flow_statements().iter().map(|s| s.reported()).collect()),
         "JPM" => (jpm::filed::income_statements().iter().map(|s| s.reported()).collect(),
                   jpm::filed::balance_sheets().iter().map(|s| s.reported()).collect(),
-                  Vec::new()),
+                  jpm::filed::cash_flow_statements().iter().map(|s| s.reported()).collect()),
         "GS" => (gs::filed::income_statements().iter().map(|s| s.reported()).collect(),
                  gs::filed::balance_sheets().iter().map(|s| s.reported()).collect(),
                  gs::filed::cash_flow_statements().iter().map(|s| s.reported()).collect()),
@@ -510,7 +510,7 @@ mod tests {
     /// a company the library doesn't type.
     #[test]
     fn statements_of_the_typed_companies() {
-        for t in ["AAPL", "NVDA", "TSLA", "BRK-B", "GS"] {
+        for t in ["AAPL", "NVDA", "TSLA", "BRK-B", "GS", "JPM"] {
             let tables = super::library_statements(t.to_string());
             assert_eq!(tables.len(), 3, "{t}: {:?}", tables.iter().map(|s| &s.title).collect::<Vec<_>>());
             for s in &tables {
